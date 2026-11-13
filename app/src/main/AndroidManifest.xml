@@ -23,7 +23,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- "Open with" / "Share to" for .vrm files -->
+            <!-- "Open with" / "Share to" for .vrm files (and zips containing them) -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <action android:name="android.intent.action.SEND" />
@@ -33,6 +33,8 @@
                 <data android:mimeType="model/gltf-binary" />
                 <data android:mimeType="model/vrm" />
                 <data android:mimeType="application/vrm" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/x-zip-compressed" />
             </intent-filter>
         </activity>
     </application>

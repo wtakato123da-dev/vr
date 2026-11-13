@@ -11,7 +11,7 @@
 
 <div id="empty">
   <div class="empty-title">VRM Viewer</div>
-  <div class="empty-sub">.vrm ファイルを開いてください（VRM 0.x / 1.0 対応）</div>
+  <div class="empty-sub">.vrm ファイル（または .vrm 入りの ZIP）を開いてください<br>VRM 0.x / 1.0 対応</div>
   <button id="btn-open-empty" class="primary">VRMを開く</button>
 </div>
 
@@ -82,6 +82,12 @@
   <div id="model-info"></div>
 </div>
 
+<!-- ZIP内のファイル選択 -->
+<div id="choose-panel" class="panel" hidden>
+  <div class="panel-head"><span id="choose-title">どのモデルを開きますか？</span><button id="choose-cancel" class="small">キャンセル</button></div>
+  <div id="choose-list"></div>
+</div>
+
 <nav id="toolbar">
   <button id="btn-open"><span class="ic">📂</span>開く</button>
   <button data-panel="expr-panel"><span class="ic">😊</span>表情</button>
@@ -91,8 +97,8 @@
   <button data-panel="settings-panel"><span class="ic">⚙️</span>設定</button>
 </nav>
 
-<input type="file" id="file-vrm" accept=".vrm,.glb" hidden>
-<input type="file" id="file-vrma" accept=".vrma,.glb" hidden>
+<input type="file" id="file-vrm" accept=".vrm,.glb,.zip" hidden>
+<input type="file" id="file-vrma" accept=".vrma,.glb,.zip" hidden>
 <script type="module" src="viewer.js"></script>
 </body>
 </html>

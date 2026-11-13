@@ -17,6 +17,7 @@ import {
   HAND_SHAPE_LABELS,
   applyHandShape,
 } from './motions.js';
+import { readModelFile } from './archive.js';
 
 // ---------- DOM ----------
 const $ = (id) => document.getElementById(id);
@@ -140,9 +141,15 @@ function disposeCurrent() {
 async function loadVRM(url, name = '') {
   setStatus('VRMを読み込み中…');
   try {
-    const gltf = await loader.loadAsync(url, (e) => {
-      if (e.total) setStatus(`VRMを読み込み中… ${Math.round((e.loaded / e.total) * 100)}%`);
-    });
+    const file = await readModelFile(url, name, 'vrm', setStatus, chooseFile);
+    if (!file) {
+      setStatus('');
+      return;
+    }
+    if (file.kind === 'vrma') return loadVRMA(file.data);
+    name = file.name;
+    setStatus('VRMを読み込み中…');
+    const gltf = await loader.parseAsync(file.data, '');
     const loaded = gltf.userData.vrm;
     if (!loaded) throw new Error('VRMデータが見つかりません（通常のglTF/GLBの可能性があります）');
 
@@ -178,14 +185,27 @@ async function loadVRM(url, name = '') {
   }
 }
 
-async function loadVRMA(url, silent = false) {
+async function loadVRMA(url, silent = false, name = '') {
   if (!vrm) {
     setStatus('先にVRMモデルを開いてください', true);
     return;
   }
   if (!silent) setStatus('アニメーションを読み込み中…');
   try {
-    const gltf = await loader.loadAsync(url);
+    let data = typeof url === 'string' ? null : url;
+    if (!data) {
+      const file = await readModelFile(url, name, 'vrma', setStatus, chooseFile);
+      if (!file) {
+        setStatus('');
+        return;
+      }
+      if (file.kind === 'vrm') {
+        const blobUrl = URL.createObjectURL(new Blob([file.data]));
+        return loadVRM(blobUrl, file.name);
+      }
+      data = file.data;
+    }
+    const gltf = await loader.parseAsync(data, '');
     const anim = gltf.userData.vrmAnimations && gltf.userData.vrmAnimations[0];
     if (!anim) throw new Error('VRMAアニメーションが見つかりません');
     const clip = createVRMAnimationClip(anim, vrm);
@@ -193,7 +213,7 @@ async function loadVRMA(url, silent = false) {
     mixer.stopAllAction();
     vrmaAction = mixer.clipAction(clip);
     vrmaAction.play();
-    lastVrmaUrl = url;
+    lastVrmaUrl = data; // keep the bytes so it can be re-applied to the next model
     updateMotionButtons();
     setStatus('');
   } catch (err) {
@@ -261,6 +281,30 @@ function showInfo(fileName) {
   add('作者', authors);
   add('形式', version);
   add('ライセンス', meta.licenseUrl || meta.licenseName || '');
+}
+
+// Let the user pick one file when an archive contains several models.
+function chooseFile(names, kind) {
+  return new Promise((resolve) => {
+    const panel = $('choose-panel');
+    const list = $('choose-list');
+    $('choose-title').textContent = kind === 'vrma' ? 'どのアニメーションを開きますか？' : 'どのモデルを開きますか？';
+    list.innerHTML = '';
+    const done = (v) => {
+      panel.hidden = true;
+      resolve(v);
+    };
+    names.forEach((n, i) => {
+      const b = document.createElement('button');
+      b.className = 'choose-item';
+      b.textContent = n;
+      b.addEventListener('click', () => done(i));
+      list.append(b);
+    });
+    $('choose-cancel').onclick = () => done(-1);
+    panels.forEach((p) => (p.hidden = true));
+    panel.hidden = false;
+  });
 }
 
 // ---------- pose evaluation ----------
@@ -336,15 +380,28 @@ function applyBody(dt) {
     finalRot.set(b, base.clone().multiply(off));
   }
 
+  // Motions are authored for VRM 1.0 (facing +Z). VRM 0.x normalized rigs face -Z,
+  // so mirror the rotation (negate x/z) — same as three-vrm-animation does.
+  const flip = isVRM0() && !usingVRMA;
   for (const [b, q] of finalRot) {
     const node = h.getNormalizedBoneNode(b);
-    if (node) node.quaternion.copy(q);
+    if (!node) continue;
+    node.quaternion.copy(q);
+    if (flip) {
+      node.quaternion.x *= -1;
+      node.quaternion.z *= -1;
+    }
   }
   const hips = h.getNormalizedBoneNode('hips');
   if (hips && hipsRest && !usingVRMA) {
-    hips.position.set(hipsRest.x + hipsOff[0], hipsRest.y + hipsOff[1], hipsRest.z + hipsOff[2]);
+    const sx = flip ? -1 : 1;
+    hips.position.set(hipsRest.x + sx * hipsOff[0], hipsRest.y + hipsOff[1], hipsRest.z + sx * hipsOff[2]);
   }
   return motionExpr;
+}
+
+function isVRM0() {
+  return !!vrm && vrm.meta && vrm.meta.metaVersion === '0';
 }
 
 function currentBoneQuat(b) {
@@ -677,7 +734,7 @@ fileVrm.addEventListener('change', () => {
 });
 fileVrma.addEventListener('change', () => {
   const f = fileVrma.files[0];
-  if (f) loadVRMA(URL.createObjectURL(f));
+  if (f) loadVRMA(URL.createObjectURL(f), false, f.name);
   fileVrma.value = '';
 });
 
@@ -732,14 +789,14 @@ window.addEventListener('drop', (e) => {
   const f = e.dataTransfer.files[0];
   if (!f) return;
   const url = URL.createObjectURL(f);
-  if (/\.vrma$/i.test(f.name)) loadVRMA(url);
+  if (/\.vrma$/i.test(f.name)) loadVRMA(url, false, f.name);
   else loadVRM(url, f.name);
 });
 
 // ---------- API for the Android side ----------
 window.viewer = {
   loadVRM: (url, name) => loadVRM(url, name),
-  loadVRMA: (url) => loadVRMA(url),
+  loadVRMA: (url, name) => loadVRMA(url, false, name || ''),
   setStatus,
   // for testing
   _select: (id) => selectMotion(MOTIONS.find((m) => m.id === id)),
