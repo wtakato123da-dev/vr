@@ -8,19 +8,32 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.example.vrmviewer"
+        applicationId = "io.github.wtakato123dadev.vrmviewer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
+    }
+
+    // Fixed key committed to the repo so every CI build has the same signature
+    // and a newer APK can be installed over an older one. Fine for personal use;
+    // use a private key (not in git) before publishing to a store.
+    signingConfigs {
+        create("shared") {
+            storeFile = file("vrmviewer.keystore")
+            storePassword = "vrmviewer"
+            keyAlias = "vrmviewer"
+            keyPassword = "vrmviewer"
+        }
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("shared")
+        }
         release {
             isMinifyEnabled = false
-            // Signed with the debug key so the release APK is installable out of the box.
-            // Replace with your own signingConfig before publishing.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("shared")
         }
     }
 

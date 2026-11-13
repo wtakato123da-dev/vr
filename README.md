@@ -19,7 +19,10 @@ Android 向けの VRM ビューアです。three.js + [@pixiv/three-vrm](https:/
 
 GitHub Actions が push ごとに APK をビルドします。
 リポジトリの **Actions → Build APK → 最新の実行 → Artifacts → `vrm-viewer-apk`** からダウンロードし、
-Android 端末にインストールしてください（「提供元不明のアプリ」の許可が必要です）。
+Android 端末で `VrmViewer.apk` をインストールしてください（「提供元不明のアプリ」の許可が必要です）。
+
+> 「アプリはインストールされませんでした」と出る場合は、同じ名前の古い「VRM Viewer」を
+> 設定 → アプリ からアンインストールしてから、もう一度インストールしてください。
 
 ## ローカルでビルド
 
