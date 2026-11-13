@@ -1,0 +1,478 @@
+// Procedural motions for VRM normalized humanoid bones.
+//
+// Conventions (normalized rig, model faces +Z, model's left = +X):
+//   head/spine  x+ = lean/look down,  y+ = turn to model's left,  z+ = tilt to model's right
+//   left arm    z- = lower (from T-pose), z+ = raise;   right arm mirrored (z+ = lower)
+//   arm/leg     x- = swing forward (Euler order XYZ, so x is applied after z)
+//   lower leg   x+ = bend knee
+//   fingers     right: z+ = curl, left: z- = curl
+
+const TAU = Math.PI * 2;
+const clamp01 = (v) => Math.min(1, Math.max(0, v));
+const smooth = (v) => {
+  v = clamp01(v);
+  return v * v * (3 - 2 * v);
+};
+// 0 -> 1 -> 0 over one period with holds, p in [0,1)
+const pulse = (p, rise = 0.25, hold = 0.35) => {
+  if (p < rise) return smooth(p / rise);
+  if (p < rise + hold) return 1;
+  if (p < rise * 2 + hold) return 1 - smooth((p - rise - hold) / rise);
+  return 0;
+};
+
+export class PoseBuilder {
+  constructor() {
+    this.rot = new Map(); // bone -> [x, y, z]
+    this.hips = [0, 0, 0];
+    this.expr = {};
+    this.hands = { left: null, right: null };
+  }
+  set(bone, x = 0, y = 0, z = 0) {
+    this.rot.set(bone, [x, y, z]);
+    return this;
+  }
+  add(bone, x = 0, y = 0, z = 0) {
+    const e = this.rot.get(bone) || [0, 0, 0];
+    e[0] += x;
+    e[1] += y;
+    e[2] += z;
+    this.rot.set(bone, e);
+    return this;
+  }
+  move(x = 0, y = 0, z = 0) {
+    this.hips[0] += x;
+    this.hips[1] += y;
+    this.hips[2] += z;
+    return this;
+  }
+  face(name, w) {
+    this.expr[name] = Math.max(this.expr[name] || 0, w);
+    return this;
+  }
+  hand(side, shape) {
+    if (side === 'both') {
+      this.hands.left = shape;
+      this.hands.right = shape;
+    } else this.hands[side] = shape;
+    return this;
+  }
+}
+
+// ---------- hand shapes ----------
+const FINGERS = ['Index', 'Middle', 'Ring', 'Little'];
+const JOINTS = ['Proximal', 'Intermediate', 'Distal'];
+
+const HAND_SHAPES = {
+  open: { curl: [0.1, 0.1, 0.1, 0.1], thumb: 0.1, spread: 0.05 },
+  relax: { curl: [0.3, 0.4, 0.5, 0.55], thumb: 0.25, spread: 0 },
+  fist: { curl: [1.4, 1.4, 1.4, 1.4], thumb: 0.9, spread: 0 },
+  peace: { curl: [0, 0, 1.4, 1.4], thumb: 0.9, spread: 0.2 },
+  point: { curl: [0, 1.4, 1.4, 1.4], thumb: 0.9, spread: 0 },
+};
+export const HAND_SHAPE_LABELS = [
+  ['auto', 'おまかせ'],
+  ['open', 'パー'],
+  ['fist', 'グー'],
+  ['peace', 'ピース'],
+  ['point', '指さし'],
+];
+
+export function applyHandShape(P, side, shapeName) {
+  const s = HAND_SHAPES[shapeName];
+  if (!s) return;
+  const sign = side === 'right' ? 1 : -1;
+  FINGERS.forEach((f, i) => {
+    const c = s.curl[i];
+    JOINTS.forEach((j, k) => {
+      const spreadY = k === 0 ? (i === 0 ? s.spread : i === 1 ? -s.spread * 0.5 : 0) * sign : 0;
+      P.set(`${side}${f}${j}`, 0, spreadY, sign * c * (k === 2 ? 0.8 : 1));
+    });
+  });
+  P.set(`${side}ThumbMetacarpal`, 0, sign * s.thumb * 0.4, sign * s.thumb * 0.2);
+  P.set(`${side}ThumbProximal`, 0, sign * s.thumb * 0.5, 0);
+  P.set(`${side}ThumbDistal`, 0, sign * s.thumb * 0.6, 0);
+}
+
+// ---------- base stance ----------
+function stand(P, t, amount = 1) {
+  const breath = Math.sin(t * 1.6) * amount;
+  P.set('leftUpperArm', 0, 0, -1.25 + breath * 0.02);
+  P.set('rightUpperArm', 0, 0, 1.25 - breath * 0.02);
+  P.set('leftLowerArm', 0, -0.2, 0);
+  P.set('rightLowerArm', 0, 0.2, 0);
+  P.set('spine', breath * 0.01, 0, 0);
+  P.set('chest', breath * 0.015, 0, 0);
+  P.hand('both', 'relax');
+}
+
+// ---------- motions ----------
+// Each motion: { id, label, icon, fn(P, t) }  (t = seconds, already speed-scaled)
+export const MOTIONS = [
+  {
+    id: 'idle',
+    label: '待機',
+    icon: '🧍',
+    fn(P, t) {
+      stand(P, t);
+      const sway = Math.sin(t * 0.6);
+      P.add('spine', 0, 0, sway * 0.015);
+      P.set('neck', 0, Math.sin(t * 0.4) * 0.05, sway * 0.02);
+    },
+  },
+  {
+    id: 'still',
+    label: '静止',
+    icon: '🗿',
+    fn(P) {
+      stand(P, 0, 0);
+    },
+  },
+  {
+    id: 'wave',
+    label: '手を振る',
+    icon: '👋',
+    fn(P, t) {
+      stand(P, t);
+      const w = Math.sin(t * 7);
+      P.set('rightUpperArm', 0, 0.3, 0.25);
+      P.set('rightLowerArm', 0, 0, -Math.PI / 2 - 0.25 + w * 0.35);
+      P.set('rightHand', 0, 0, w * 0.15);
+      P.hand('right', 'open');
+      P.set('head', 0, 0.05, 0.08);
+      P.add('spine', 0, 0, -0.03);
+      P.face('happy', 0.7);
+    },
+  },
+  {
+    id: 'bye',
+    label: '両手でバイバイ',
+    icon: '🙌',
+    fn(P, t) {
+      stand(P, t);
+      const w = Math.sin(t * 7);
+      P.set('rightUpperArm', 0, 0.3, 0.35);
+      P.set('rightLowerArm', 0, 0, -Math.PI / 2 - 0.35 + w * 0.35);
+      P.set('leftUpperArm', 0, -0.3, -0.35);
+      P.set('leftLowerArm', 0, 0, Math.PI / 2 + 0.35 + w * 0.35);
+      P.hand('both', 'open');
+      P.set('head', 0, 0, Math.sin(t * 3.5) * 0.08);
+      P.face('happy', 1);
+    },
+  },
+  {
+    id: 'nod',
+    label: 'うなずく',
+    icon: '🙂',
+    fn(P, t) {
+      stand(P, t);
+      const p = (t * 0.7) % 1;
+      const n = p < 0.5 ? Math.max(0, Math.sin((p / 0.5) * TAU)) : 0;
+      P.set('neck', n * 0.15, 0, 0);
+      P.set('head', n * 0.25, 0, 0);
+      P.face('relaxed', 0.4);
+    },
+  },
+  {
+    id: 'shake',
+    label: 'いやいや',
+    icon: '🙅',
+    fn(P, t) {
+      stand(P, t);
+      const s = Math.sin(t * 9) * (0.6 + 0.4 * Math.sin(t * 1.3));
+      P.set('neck', 0, s * 0.2, 0);
+      P.set('head', 0.05, s * 0.3, 0);
+      P.face('angry', 0.5);
+      P.face('sad', 0.3);
+    },
+  },
+  {
+    id: 'tilt',
+    label: '首かしげ',
+    icon: '🤔',
+    fn(P, t) {
+      stand(P, t);
+      const s = Math.sin(t * 1.2);
+      const k = Math.sign(s) * smooth(Math.abs(s) * 1.4);
+      P.set('neck', 0, 0, k * 0.15);
+      P.set('head', -0.05, k * 0.1, k * 0.25);
+      P.add('spine', 0, 0, -k * 0.04);
+      P.face('relaxed', 0.3);
+    },
+  },
+  {
+    id: 'think',
+    label: '考え中',
+    icon: '💭',
+    fn(P, t) {
+      stand(P, t);
+      P.set('rightUpperArm', -0.35, 0, 1.15);
+      P.set('rightLowerArm', 0, 2.3, 0);
+      P.set('rightHand', 0, 0, -0.3);
+      P.hand('right', 'point');
+      P.set('leftUpperArm', -0.45, 0, -1.2);
+      P.set('leftLowerArm', 0, -1.5, 0);
+      const look = Math.sin(t * 0.5);
+      P.set('head', -0.15, look * 0.2, 0.15);
+      P.face('sad', 0.15);
+    },
+  },
+  {
+    id: 'bow',
+    label: 'おじぎ',
+    icon: '🙇',
+    fn(P, t) {
+      stand(P, t);
+      const e = pulse((t / 3) % 1, 0.2, 0.25);
+      P.set('spine', e * 0.45, 0, 0);
+      P.set('chest', e * 0.2, 0, 0);
+      P.set('head', e * 0.2, 0, 0);
+      P.set('leftUpperArm', -e * 0.25, 0, -1.3);
+      P.set('rightUpperArm', -e * 0.25, 0, 1.3);
+      P.face('relaxed', 0.5 * e);
+    },
+  },
+  {
+    id: 'jump',
+    label: 'ジャンプ',
+    icon: '🦘',
+    fn(P, t) {
+      stand(P, t);
+      const p = (t * 1.0) % 1;
+      const s = Math.sin(p * TAU);
+      const air = Math.max(0, s);
+      const crouch = Math.max(0, -s);
+      P.move(0, air * 0.3 - crouch * 0.1, 0);
+      P.set('leftUpperLeg', -crouch * 0.7 - air * 0.15, 0, 0);
+      P.set('rightUpperLeg', -crouch * 0.7 - air * 0.15, 0, 0);
+      P.set('leftLowerLeg', crouch * 1.3 + air * 0.4, 0, 0);
+      P.set('rightLowerLeg', crouch * 1.3 + air * 0.4, 0, 0);
+      P.set('leftFoot', -crouch * 0.5 + air * 0.3, 0, 0);
+      P.set('rightFoot', -crouch * 0.5 + air * 0.3, 0, 0);
+      P.set('spine', crouch * 0.25, 0, 0);
+      P.set('leftUpperArm', crouch * 0.4, 0, -1.25 + air * 2.4);
+      P.set('rightUpperArm', crouch * 0.4, 0, 1.25 - air * 2.4);
+      P.hand('both', 'open');
+      P.face('happy', 0.4 + air * 0.6);
+    },
+  },
+  {
+    id: 'dance',
+    label: 'ダンス',
+    icon: '💃',
+    fn(P, t) {
+      stand(P, t);
+      const beat = t * 2; // 120 BPM
+      const bounce = Math.abs(Math.sin(beat * Math.PI));
+      const side = Math.sin(beat * Math.PI * 0.5);
+      P.move(side * 0.05, -bounce * 0.04, 0);
+      P.set('hips', 0, side * 0.25, side * 0.08);
+      P.set('spine', 0.05, -side * 0.15, -side * 0.08);
+      P.set('chest', 0, -side * 0.1, -side * 0.05);
+      P.set('head', bounce * 0.08, side * 0.1, side * 0.12);
+      P.set('leftUpperLeg', -bounce * 0.25, 0, 0);
+      P.set('rightUpperLeg', -bounce * 0.25, 0, 0);
+      P.set('leftLowerLeg', bounce * 0.45, 0, 0);
+      P.set('rightLowerLeg', bounce * 0.45, 0, 0);
+      const armA = Math.sin(beat * Math.PI);
+      P.set('leftUpperArm', -0.4, 0, -0.9 + armA * 0.6);
+      P.set('rightUpperArm', -0.4, 0, 0.9 + armA * 0.6);
+      P.set('leftLowerArm', 0, -1.4 - armA * 0.3, 0);
+      P.set('rightLowerArm', 0, 1.4 - armA * 0.3, 0);
+      P.hand('both', 'point');
+      P.face('happy', 0.8);
+    },
+  },
+  {
+    id: 'walk',
+    label: '足ぶみ',
+    icon: '🚶',
+    fn(P, t) {
+      stand(P, t);
+      const w = t * Math.PI * 2 * 0.9;
+      const s = Math.sin(w);
+      P.set('leftUpperLeg', -Math.max(0, s) * 0.6, 0, 0);
+      P.set('rightUpperLeg', -Math.max(0, -s) * 0.6, 0, 0);
+      P.set('leftLowerLeg', Math.max(0, s) * 1.0, 0, 0);
+      P.set('rightLowerLeg', Math.max(0, -s) * 1.0, 0, 0);
+      P.move(0, -Math.abs(Math.cos(w)) * 0.02, 0);
+      P.set('leftUpperArm', s * 0.45, 0, -1.25);
+      P.set('rightUpperArm', -s * 0.45, 0, 1.25);
+      P.set('leftLowerArm', 0, -0.5, 0);
+      P.set('rightLowerArm', 0, 0.5, 0);
+      P.set('hips', 0, s * 0.08, 0);
+      P.set('spine', 0.03, -s * 0.06, 0);
+    },
+  },
+  {
+    id: 'guts',
+    label: 'ガッツポーズ',
+    icon: '💪',
+    fn(P, t) {
+      stand(P, t);
+      const p = (t * 1.2) % 1;
+      const k = p < 0.15 ? smooth(p / 0.15) : p < 0.7 ? 1 : 1 - smooth((p - 0.7) / 0.3);
+      P.set('rightUpperArm', 0, 0.2, 1.25 - k * 1.05);
+      P.set('rightLowerArm', 0, 0, -k * (Math.PI / 2 + 0.2));
+      P.hand('right', 'fist');
+      P.set('spine', -k * 0.05, 0, -k * 0.05);
+      P.set('head', -k * 0.12, 0, 0);
+      P.face('happy', 0.3 + k * 0.7);
+    },
+  },
+  {
+    id: 'peace',
+    label: 'ピース',
+    icon: '✌️',
+    fn(P, t) {
+      stand(P, t);
+      const b = Math.sin(t * 2) * 0.05;
+      P.set('rightUpperArm', -0.5, 0, 1.15);
+      P.set('rightLowerArm', 0, 2.2, 0);
+      P.set('rightHand', 0, -0.6, 0);
+      P.hand('right', 'peace');
+      P.set('head', 0, 0.05, -0.15 + b);
+      P.set('spine', 0, 0, 0.05);
+      P.face('happy', 1);
+    },
+  },
+  {
+    id: 'banzai',
+    label: 'バンザイ',
+    icon: '🙌',
+    fn(P, t) {
+      stand(P, t);
+      const e = pulse((t * 0.7) % 1, 0.2, 0.35);
+      P.set('leftUpperArm', 0, 0, -1.25 + e * 2.65);
+      P.set('rightUpperArm', 0, 0, 1.25 - e * 2.65);
+      P.set('leftLowerArm', 0, -0.2 * (1 - e), 0);
+      P.set('rightLowerArm', 0, 0.2 * (1 - e), 0);
+      P.set('head', -e * 0.15, 0, 0);
+      P.move(0, e * 0.02, 0);
+      P.hand('both', 'open');
+      P.face('happy', 0.3 + e * 0.7);
+    },
+  },
+  {
+    id: 'stretch',
+    label: 'のび',
+    icon: '🙆',
+    fn(P, t) {
+      stand(P, t);
+      const p = (t / 4) % 1;
+      const up = pulse(p, 0.2, 0.6);
+      const side = Math.sin(p * TAU) * up;
+      P.set('leftUpperArm', 0, 0, -1.25 + up * 2.75);
+      P.set('rightUpperArm', 0, 0, 1.25 - up * 2.75);
+      P.set('spine', -up * 0.08, 0, side * 0.2);
+      P.set('chest', -up * 0.05, 0, side * 0.1);
+      P.set('head', -up * 0.2, 0, 0);
+      P.hand('both', 'open');
+      P.face('blink', up * 0.9);
+      P.face('aa', up * 0.4);
+    },
+  },
+  {
+    id: 'look',
+    label: 'きょろきょろ',
+    icon: '👀',
+    fn(P, t) {
+      stand(P, t);
+      const p = (t / 3.2) % 1;
+      const y = p < 0.1 ? smooth(p / 0.1) : p < 0.45 ? 1 : p < 0.55 ? 1 - 2 * smooth((p - 0.45) / 0.1) : p < 0.9 ? -1 : -1 + smooth((p - 0.9) / 0.1);
+      P.set('neck', 0, y * 0.25, 0);
+      P.set('head', -0.05, y * 0.4, 0);
+      P.set('spine', 0, y * 0.08, 0);
+      P.face('surprised', 0.25);
+    },
+  },
+  {
+    id: 'sit',
+    label: 'しゃがむ',
+    icon: '🧎',
+    fn(P, t) {
+      stand(P, t);
+      const e = pulse((t / 4) % 1, 0.2, 0.5);
+      P.move(0, -e * 0.38, 0);
+      P.set('leftUpperLeg', -e * 1.55, 0, -e * 0.1);
+      P.set('rightUpperLeg', -e * 1.55, 0, e * 0.1);
+      P.set('leftLowerLeg', e * 2.3, 0, 0);
+      P.set('rightLowerLeg', e * 2.3, 0, 0);
+      P.set('leftFoot', -e * 0.75, 0, 0);
+      P.set('rightFoot', -e * 0.75, 0, 0);
+      P.set('spine', e * 0.35, 0, 0);
+      P.set('leftUpperArm', -e * 0.8, 0, -1.25);
+      P.set('rightUpperArm', -e * 0.8, 0, 1.25);
+      P.set('leftLowerArm', 0, -e * 0.6, 0);
+      P.set('rightLowerArm', 0, e * 0.6, 0);
+      P.set('head', -e * 0.2, 0, 0);
+    },
+  },
+];
+
+// ---------- tap reactions (additive, short) ----------
+export const REACTIONS = {
+  head(P, k) {
+    P.add('neck', 0, 0, 0.12 * k);
+    P.add('head', 0.1 * k, 0, 0.2 * k);
+    P.face('happy', k);
+  },
+  body(P, k) {
+    P.add('spine', -0.15 * k, 0, 0);
+    P.add('head', -0.1 * k, 0, 0);
+    P.add('leftUpperArm', -0.4 * k, 0, 0.3 * k);
+    P.add('rightUpperArm', -0.4 * k, 0, -0.3 * k);
+    P.face('surprised', k);
+    P.face('aa', 0.5 * k);
+  },
+  other(P, k) {
+    P.move(0, Math.sin(k * Math.PI) * 0.04, 0);
+    P.add('head', -0.05 * k, 0, -0.12 * k);
+    P.face('relaxed', k);
+  },
+};
+
+// ---------- expression presets ----------
+export const FACE_PRESETS = [
+  { label: 'ふつう', icon: '😐', w: {} },
+  { label: 'にっこり', icon: '😊', w: { happy: 1 } },
+  { label: 'ほんわか', icon: '😌', w: { relaxed: 1 } },
+  { label: 'おこる', icon: '😠', w: { angry: 1 } },
+  { label: 'かなしい', icon: '😢', w: { sad: 1 } },
+  { label: 'びっくり', icon: '😲', w: { surprised: 1 } },
+  { label: 'ウインク', icon: '😉', w: { blinkLeft: 1, happy: 0.3 } },
+  { label: '目とじ', icon: '😑', w: { blink: 1 } },
+  { label: 'ドヤ', icon: '😏', w: { happy: 0.45, relaxed: 0.5 } },
+  { label: 'ぷんぷん', icon: '😤', w: { angry: 0.8, ou: 0.6 } },
+  { label: 'しょんぼり', icon: '🥺', w: { sad: 0.7, surprised: 0.2 } },
+  { label: 'わーい', icon: '😆', w: { happy: 1, aa: 0.8 } },
+];
+
+export const MOUTH_PRESETS = [
+  ['aa', 'あ'],
+  ['ih', 'い'],
+  ['ou', 'う'],
+  ['ee', 'え'],
+  ['oh', 'お'],
+];
+
+// ---------- pose editor targets ----------
+export const POSE_BONES = [
+  ['head', '頭'],
+  ['neck', '首'],
+  ['chest', '胸'],
+  ['spine', 'お腹'],
+  ['hips', '腰'],
+  ['rightUpperArm', '右腕'],
+  ['rightLowerArm', '右ひじ'],
+  ['rightHand', '右手首'],
+  ['leftUpperArm', '左腕'],
+  ['leftLowerArm', '左ひじ'],
+  ['leftHand', '左手首'],
+  ['rightUpperLeg', '右もも'],
+  ['rightLowerLeg', '右ひざ'],
+  ['rightFoot', '右足首'],
+  ['leftUpperLeg', '左もも'],
+  ['leftLowerLeg', '左ひざ'],
+  ['leftFoot', '左足首'],
+];

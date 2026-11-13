@@ -7,16 +7,24 @@ import {
   createVRMAnimationClip,
   VRMLookAtQuaternionProxy,
 } from '@pixiv/three-vrm-animation';
+import {
+  PoseBuilder,
+  MOTIONS,
+  REACTIONS,
+  FACE_PRESETS,
+  MOUTH_PRESETS,
+  POSE_BONES,
+  HAND_SHAPE_LABELS,
+  applyHandShape,
+} from './motions.js';
 
 // ---------- DOM ----------
 const $ = (id) => document.getElementById(id);
 const canvas = $('canvas');
 const statusEl = $('status');
 const emptyEl = $('empty');
-const exprPanel = $('expr-panel');
-const exprList = $('expr-list');
-const settingsPanel = $('settings-panel');
 const infoEl = $('model-info');
+const panels = ['expr', 'motion', 'pose', 'settings'].map((k) => $(`${k}-panel`));
 
 const bridge = window.AndroidBridge; // injected by the Android app (undefined in a plain browser)
 
@@ -26,7 +34,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
-const BG_COLORS = [0x2b2f3a, 0xf2f2f2, 0x00b140, 0x000000];
+const BG_COLORS = [0x2b2f3a, 0xf2f2f2, 0xffe4ec, 0x00b140, 0x000000];
 let bgIndex = 0;
 scene.background = new THREE.Color(BG_COLORS[bgIndex]);
 
@@ -40,6 +48,7 @@ controls.dampingFactor = 0.1;
 controls.screenSpacePanning = true;
 controls.minDistance = 0.2;
 controls.maxDistance = 20;
+controls.autoRotateSpeed = 1.5;
 controls.update();
 
 const hemi = new THREE.HemisphereLight(0xffffff, 0x666677, 1.2);
@@ -59,21 +68,50 @@ loader.register((parser) => new VRMLoaderPlugin(parser));
 loader.register((parser) => new VRMAnimationLoaderPlugin(parser));
 
 let vrm = null;
+let hipsRest = null;
 let mixer = null;
-let currentAction = null;
+let vrmaAction = null;
 let lastVrmaUrl = null;
 const timer = new THREE.Timer();
-const opts = { idle: true, blink: true, lookAt: true };
-let manualExpressions = {}; // name -> weight set by the user
-let blinkTimer = 2 + Math.random() * 3;
-let blinkPhase = -1; // -1 = not blinking, otherwise 0..1
 let elapsed = 0;
+
+const opts = { blink: true, lookAt: true, talk: false };
 const defaultView = { pos: new THREE.Vector3(0, 1.3, 3), target: new THREE.Vector3(0, 1.0, 0) };
+
+// motion state
+let motion = MOTIONS[0];
+let prevMotion = null;
+let motionTime = 0;
+let prevMotionTime = 0;
+let blend = 1; // 0..1 from prevMotion to motion
+let speed = 1;
+let handOverride = 'auto';
+
+// reaction state
+let reaction = null; // { fn, t, dur }
+
+// pose editor: bone -> [x, y, z] degrees
+const poseOffsets = {};
+let poseBone = POSE_BONES[0][0];
+
+// expressions
+let presetWeights = {};
+let mouthShape = null;
+const sliderWeights = {};
+const exprCurrent = {};
+let blinkTimer = 2 + Math.random() * 3;
+let blinkPhase = -1;
+let talkTimer = 0;
+let talkTarget = {};
 
 function setStatus(text, isError = false) {
   statusEl.textContent = text || '';
   statusEl.classList.toggle('error', isError);
   statusEl.hidden = !text;
+  if (text && !isError && !text.endsWith('…')) {
+    clearTimeout(setStatus._t);
+    setStatus._t = setTimeout(() => setStatus(''), 1800);
+  }
 }
 
 function resize() {
@@ -92,7 +130,7 @@ function disposeCurrent() {
   if (mixer) {
     mixer.stopAllAction();
     mixer = null;
-    currentAction = null;
+    vrmaAction = null;
   }
   scene.remove(vrm.scene);
   VRMUtils.deepDispose(vrm.scene);
@@ -117,7 +155,6 @@ async function loadVRM(url, name = '') {
     });
 
     if (loaded.lookAt) {
-      // needed so that VRMA animations can drive look-at
       const proxy = new VRMLookAtQuaternionProxy(loaded.lookAt);
       proxy.name = 'lookAtQuaternionProxy';
       loaded.scene.add(proxy);
@@ -125,10 +162,11 @@ async function loadVRM(url, name = '') {
     }
 
     vrm = loaded;
+    const hips = vrm.humanoid.getNormalizedBoneNode('hips');
+    hipsRest = hips ? hips.position.clone() : null;
     scene.add(vrm.scene);
-    manualExpressions = {};
     frameModel();
-    buildExpressionList();
+    buildExpressionUI();
     showInfo(name);
     emptyEl.hidden = true;
     setStatus('');
@@ -152,12 +190,11 @@ async function loadVRMA(url, silent = false) {
     if (!anim) throw new Error('VRMAアニメーションが見つかりません');
     const clip = createVRMAnimationClip(anim, vrm);
     if (!mixer) mixer = new THREE.AnimationMixer(vrm.scene);
-    if (currentAction) currentAction.stop();
-    resetPose();
-    currentAction = mixer.clipAction(clip);
-    currentAction.play();
+    mixer.stopAllAction();
+    vrmaAction = mixer.clipAction(clip);
+    vrmaAction.play();
     lastVrmaUrl = url;
-    $('btn-stop-anim').hidden = false;
+    updateMotionButtons();
     setStatus('');
   } catch (err) {
     console.error(err);
@@ -165,27 +202,24 @@ async function loadVRMA(url, silent = false) {
   }
 }
 
-function stopAnimation() {
+function stopVRMA() {
   if (mixer) mixer.stopAllAction();
-  currentAction = null;
+  vrmaAction = null;
   lastVrmaUrl = null;
-  resetPose();
-  $('btn-stop-anim').hidden = true;
-}
-
-function resetPose() {
-  if (vrm && vrm.humanoid) vrm.humanoid.resetNormalizedPose();
+  updateMotionButtons();
 }
 
 function frameModel() {
+  vrm.humanoid.resetNormalizedPose();
+  vrm.update(0);
   const box = new THREE.Box3().setFromObject(vrm.scene);
   const size = box.getSize(new THREE.Vector3());
   const center = box.getCenter(new THREE.Vector3());
   const height = size.y || 1.6;
   const tanHalf = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-  const distV = (height * 0.55) / tanHalf;
-  const distH = (Math.max(size.x, 0.5) * 0.6) / (tanHalf * camera.aspect);
-  const dist = Math.max(distV, distH) + size.z / 2;
+  const distV = (height * 0.6) / tanHalf;
+  const distH = (Math.max(height * 0.35, 0.4) * 0.6) / (tanHalf * camera.aspect);
+  const dist = Math.max(distV, distH);
   defaultView.target.set(center.x, center.y, center.z);
   defaultView.pos.set(center.x, center.y + height * 0.05, center.z + dist);
   resetCamera();
@@ -194,6 +228,18 @@ function frameModel() {
 function resetCamera() {
   camera.position.copy(defaultView.pos);
   controls.target.copy(defaultView.target);
+  controls.update();
+}
+
+function zoomTo(part) {
+  if (!vrm) return;
+  const node = vrm.humanoid.getNormalizedBoneNode(part === 'face' ? 'head' : 'chest') || vrm.humanoid.getNormalizedBoneNode('spine');
+  if (!node) return;
+  const p = node.getWorldPosition(new THREE.Vector3());
+  if (part === 'face') p.y += 0.06;
+  const dist = part === 'face' ? 0.75 : 1.6;
+  controls.target.copy(p);
+  camera.position.set(p.x, p.y + 0.02, p.z + dist);
   controls.update();
 }
 
@@ -217,12 +263,240 @@ function showInfo(fileName) {
   add('ライセンス', meta.licenseUrl || meta.licenseName || '');
 }
 
+// ---------- pose evaluation ----------
+const _e = new THREE.Euler();
+const _q = new THREE.Quaternion();
+const _q2 = new THREE.Quaternion();
+const _qi = new THREE.Quaternion();
+
+function buildPose(m, t) {
+  const P = new PoseBuilder();
+  m.fn(P, t);
+  if (handOverride !== 'auto') P.hand('both', handOverride);
+  for (const side of ['left', 'right']) {
+    if (P.hands[side]) applyHandShape(P, side, P.hands[side]);
+  }
+  return P;
+}
+
+function eulerToQuat(e, out) {
+  _e.set(e[0], e[1], e[2], 'XYZ');
+  return out.setFromEuler(_e);
+}
+
+function applyBody(dt) {
+  const h = vrm.humanoid;
+  const usingVRMA = !!vrmaAction;
+  const finalRot = new Map(); // bone -> quaternion
+  let hipsOff = [0, 0, 0];
+  let motionExpr = {};
+
+  if (!usingVRMA) {
+    h.resetNormalizedPose();
+    const cur = buildPose(motion, motionTime);
+    let prev = null;
+    if (prevMotion && blend < 1) prev = buildPose(prevMotion, prevMotionTime);
+    const w = smoothstep(blend);
+    const bones = new Set([...cur.rot.keys(), ...(prev ? prev.rot.keys() : [])]);
+    for (const b of bones) {
+      const qa = cur.rot.has(b) ? eulerToQuat(cur.rot.get(b), new THREE.Quaternion()) : new THREE.Quaternion();
+      if (prev) {
+        const qb = prev.rot.has(b) ? eulerToQuat(prev.rot.get(b), _q2) : _qi.identity();
+        qa.copy(qb.clone().slerp(qa, w));
+      }
+      finalRot.set(b, qa);
+    }
+    hipsOff = cur.hips.map((v, i) => (prev ? prev.hips[i] + (v - prev.hips[i]) * w : v));
+    motionExpr = scaleExpr(cur.expr, w);
+    if (prev) mergeMax(motionExpr, scaleExpr(prev.expr, 1 - w));
+  }
+
+  // tap reaction (additive)
+  if (reaction) {
+    reaction.t += dt;
+    const k = Math.sin(Math.min(1, reaction.t / reaction.dur) * Math.PI);
+    const R = new PoseBuilder();
+    reaction.fn(R, k);
+    for (const [b, e] of R.rot) {
+      const base = finalRot.get(b) || currentBoneQuat(b);
+      if (!base) continue;
+      finalRot.set(b, base.clone().multiply(eulerToQuat(e, _q)));
+    }
+    hipsOff = hipsOff.map((v, i) => v + R.hips[i]);
+    mergeMax(motionExpr, R.expr);
+    if (reaction.t >= reaction.dur) reaction = null;
+  }
+
+  // user pose offsets
+  for (const [b, deg] of Object.entries(poseOffsets)) {
+    if (!deg[0] && !deg[1] && !deg[2]) continue;
+    const base = finalRot.get(b) || currentBoneQuat(b);
+    if (!base) continue;
+    const off = eulerToQuat(deg.map(THREE.MathUtils.degToRad), _q);
+    finalRot.set(b, base.clone().multiply(off));
+  }
+
+  for (const [b, q] of finalRot) {
+    const node = h.getNormalizedBoneNode(b);
+    if (node) node.quaternion.copy(q);
+  }
+  const hips = h.getNormalizedBoneNode('hips');
+  if (hips && hipsRest && !usingVRMA) {
+    hips.position.set(hipsRest.x + hipsOff[0], hipsRest.y + hipsOff[1], hipsRest.z + hipsOff[2]);
+  }
+  return motionExpr;
+}
+
+function currentBoneQuat(b) {
+  const node = vrm.humanoid.getNormalizedBoneNode(b);
+  return node ? node.quaternion.clone() : null;
+}
+
+function smoothstep(v) {
+  v = Math.min(1, Math.max(0, v));
+  return v * v * (3 - 2 * v);
+}
+function scaleExpr(src, k) {
+  const out = {};
+  for (const n in src) out[n] = src[n] * k;
+  return out;
+}
+function mergeMax(dst, src) {
+  for (const n in src) dst[n] = Math.max(dst[n] || 0, src[n]);
+  return dst;
+}
+
 // ---------- expressions ----------
-function buildExpressionList() {
-  exprList.innerHTML = '';
+function exprNames() {
+  const em = vrm && vrm.expressionManager;
+  return em ? em.expressions.map((e) => e.expressionName) : [];
+}
+
+function applyFace(dt, motionExpr) {
   const em = vrm.expressionManager;
   if (!em) return;
-  const names = em.expressions.map((e) => e.expressionName);
+  const names = exprNames();
+
+  // talk (random lip flap)
+  let talk = {};
+  if (opts.talk) {
+    talkTimer -= dt;
+    if (talkTimer <= 0) {
+      talkTimer = 0.08 + Math.random() * 0.14;
+      const m = MOUTH_PRESETS[Math.floor(Math.random() * MOUTH_PRESETS.length)][0];
+      talkTarget = Math.random() < 0.2 ? {} : { [m]: 0.5 + Math.random() * 0.5 };
+    }
+    talk = talkTarget;
+  }
+
+  const target = {};
+  mergeMax(target, presetWeights);
+  if (mouthShape) target[mouthShape] = 1;
+  mergeMax(target, sliderWeights);
+  mergeMax(target, motionExpr);
+  mergeMax(target, talk);
+
+  const k = 1 - Math.exp(-dt * 14);
+  for (const n of names) {
+    const cur = exprCurrent[n] || 0;
+    exprCurrent[n] = cur + ((target[n] || 0) - cur) * k;
+  }
+
+  // auto blink (suppressed while eyes are already closed by an expression)
+  let blinkW = 0;
+  const eyesBusy = (target.blink || 0) > 0.1 || (target.blinkLeft || 0) > 0.1 || (target.blinkRight || 0) > 0.1;
+  if (opts.blink && !eyesBusy) {
+    if (blinkPhase < 0) {
+      blinkTimer -= dt;
+      if (blinkTimer <= 0) blinkPhase = 0;
+    } else {
+      blinkPhase += dt / 0.15;
+      blinkW = blinkPhase < 0.5 ? blinkPhase * 2 : Math.max(0, 2 - blinkPhase * 2);
+      if (blinkPhase >= 1) {
+        blinkPhase = -1;
+        blinkTimer = 2 + Math.random() * 4;
+        blinkW = 0;
+      }
+    }
+  }
+
+  for (const n of names) {
+    let v = exprCurrent[n] || 0;
+    if (n === 'blink') v = Math.max(v, blinkW);
+    em.setValue(n, Math.min(1, v));
+  }
+}
+
+// ---------- loop ----------
+function animate() {
+  requestAnimationFrame(animate);
+  timer.update();
+  const dt = Math.min(timer.getDelta(), 0.1);
+  elapsed += dt;
+  controls.update();
+
+  if (vrm) {
+    motionTime += dt * speed;
+    prevMotionTime += dt * speed;
+    if (blend < 1) blend = Math.min(1, blend + dt / 0.35);
+    if (vrm.lookAt) vrm.lookAt.target = opts.lookAt ? camera : null;
+    if (mixer && vrmaAction) {
+      vrmaAction.timeScale = speed;
+      mixer.update(dt);
+    }
+    const motionExpr = applyBody(dt);
+    applyFace(dt, motionExpr);
+    vrm.update(dt);
+  }
+  renderer.render(scene, camera);
+}
+animate();
+
+// ---------- UI builders ----------
+function chip(label, onClick, cls = '') {
+  const b = document.createElement('button');
+  b.className = 'chip ' + cls;
+  b.innerHTML = label;
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+function setActive(container, btn) {
+  container.querySelectorAll('.chip').forEach((c) => c.classList.toggle('active', c === btn));
+}
+
+// expressions panel
+function buildExpressionUI() {
+  const names = new Set(exprNames());
+  const presetBox = $('expr-presets');
+  presetBox.innerHTML = '';
+  for (const p of FACE_PRESETS) {
+    const keys = Object.keys(p.w);
+    if (keys.length && !keys.some((k) => names.has(k))) continue;
+    const b = chip(`<span class="ic">${p.icon}</span>${p.label}`, () => {
+      presetWeights = { ...p.w };
+      setActive(presetBox, b);
+    });
+    if (!keys.length) b.classList.add('active');
+    presetBox.append(b);
+  }
+  presetWeights = {};
+
+  const mouthBox = $('mouth-presets');
+  mouthBox.innerHTML = '';
+  mouthShape = null;
+  for (const [n, label] of MOUTH_PRESETS) {
+    if (!names.has(n)) continue;
+    const b = chip(label, () => {
+      mouthShape = mouthShape === n ? null : n;
+      mouthBox.querySelectorAll('.chip').forEach((c) => c.classList.toggle('active', c === b && mouthShape === n));
+    }, 'round');
+    mouthBox.append(b);
+  }
+
+  const list = $('expr-list');
+  list.innerHTML = '';
+  for (const k in sliderWeights) delete sliderWeights[k];
   for (const name of names) {
     const row = document.createElement('label');
     row.className = 'expr-row';
@@ -236,110 +510,166 @@ function buildExpressionList() {
     slider.value = '0';
     slider.addEventListener('input', () => {
       const v = parseFloat(slider.value);
-      if (v > 0) manualExpressions[name] = v;
-      else delete manualExpressions[name];
+      if (v > 0) sliderWeights[name] = v;
+      else delete sliderWeights[name];
     });
     row.append(span, slider);
-    exprList.append(row);
+    list.append(row);
   }
 }
 
-function resetExpressions() {
-  manualExpressions = {};
-  exprList.querySelectorAll('input[type=range]').forEach((s) => (s.value = '0'));
+$('btn-expr-reset').addEventListener('click', () => {
+  presetWeights = {};
+  mouthShape = null;
+  for (const k in sliderWeights) delete sliderWeights[k];
+  $('expr-list').querySelectorAll('input[type=range]').forEach((s) => (s.value = '0'));
+  $('mouth-presets').querySelectorAll('.chip').forEach((c) => c.classList.remove('active'));
+  const first = $('expr-presets').querySelector('.chip');
+  if (first) setActive($('expr-presets'), first);
+});
+
+// motion panel
+const motionBox = $('motion-list');
+function selectMotion(m) {
+  if (vrmaAction) stopVRMA();
+  if (m === motion) return;
+  prevMotion = motion;
+  prevMotionTime = motionTime;
+  motion = m;
+  motionTime = 0;
+  blend = 0;
+  updateMotionButtons();
+}
+for (const m of MOTIONS) {
+  const b = chip(`<span class="ic">${m.icon}</span>${m.label}`, () => selectMotion(m));
+  b.dataset.id = m.id;
+  motionBox.append(b);
+}
+function updateMotionButtons() {
+  motionBox.querySelectorAll('.chip').forEach((c) => c.classList.toggle('active', !vrmaAction && c.dataset.id === motion.id));
+  $('btn-stop-anim').hidden = !vrmaAction;
+  $('vrma-state').textContent = vrmaAction ? '▶ VRMA再生中' : '';
+}
+updateMotionButtons();
+
+$('opt-speed').addEventListener('input', (e) => {
+  speed = parseFloat(e.target.value);
+  $('speed-val').textContent = speed.toFixed(1) + 'x';
+});
+
+// pose panel
+const handBox = $('hand-shapes');
+for (const [id, label] of HAND_SHAPE_LABELS) {
+  const b = chip(label, () => {
+    handOverride = id;
+    setActive(handBox, b);
+  });
+  if (id === 'auto') b.classList.add('active');
+  handBox.append(b);
 }
 
-// ---------- procedural idle ----------
-function applyIdle(t) {
+const boneBox = $('pose-bones');
+const axisSliders = [0, 1, 2].map((i) => $(`pose-${'xyz'[i]}`));
+function refreshPoseSliders() {
+  const v = poseOffsets[poseBone] || [0, 0, 0];
+  axisSliders.forEach((s, i) => {
+    s.value = String(v[i]);
+    $(`pose-${'xyz'[i]}-val`).textContent = Math.round(v[i]) + '°';
+  });
+  boneBox.querySelectorAll('.chip').forEach((c) => {
+    const o = poseOffsets[c.dataset.bone];
+    c.classList.toggle('edited', !!o && (o[0] || o[1] || o[2]));
+  });
+}
+for (const [bone, label] of POSE_BONES) {
+  const b = chip(label, () => {
+    poseBone = bone;
+    setActive(boneBox, b);
+    refreshPoseSliders();
+  });
+  b.dataset.bone = bone;
+  if (bone === poseBone) b.classList.add('active');
+  boneBox.append(b);
+}
+axisSliders.forEach((s, i) => {
+  s.addEventListener('input', () => {
+    const v = poseOffsets[poseBone] || (poseOffsets[poseBone] = [0, 0, 0]);
+    v[i] = parseFloat(s.value);
+    refreshPoseSliders();
+  });
+});
+$('btn-pose-bone-reset').addEventListener('click', () => {
+  delete poseOffsets[poseBone];
+  refreshPoseSliders();
+});
+$('btn-pose-reset').addEventListener('click', () => {
+  for (const k in poseOffsets) delete poseOffsets[k];
+  refreshPoseSliders();
+});
+refreshPoseSliders();
+
+// ---------- tap reactions ----------
+const raycaster = new THREE.Raycaster();
+let downInfo = null;
+canvas.addEventListener('pointerdown', (e) => {
+  downInfo = { x: e.clientX, y: e.clientY, t: performance.now() };
+});
+canvas.addEventListener('pointerup', (e) => {
+  if (!downInfo || !vrm) return;
+  const moved = Math.hypot(e.clientX - downInfo.x, e.clientY - downInfo.y);
+  const quick = performance.now() - downInfo.t < 350;
+  downInfo = null;
+  if (moved > 10 || !quick || !opts.touch) return;
+  const ndc = new THREE.Vector2((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  const hit = raycaster.intersectObject(vrm.scene, true)[0];
+  if (!hit) return;
+  const part = nearestPart(hit.point);
+  reaction = { fn: REACTIONS[part], t: 0, dur: 1.4 };
+});
+
+function nearestPart(point) {
   const h = vrm.humanoid;
-  if (!h) return;
-  const bone = (n) => h.getNormalizedBoneNode(n);
-  const breath = Math.sin(t * 1.6);
-  const sway = Math.sin(t * 0.6);
-
-  const lua = bone('leftUpperArm');
-  const rua = bone('rightUpperArm');
-  const lla = bone('leftLowerArm');
-  const rla = bone('rightLowerArm');
-  if (lua) lua.rotation.set(0, 0, -1.2 + breath * 0.02);
-  if (rua) rua.rotation.set(0, 0, 1.2 - breath * 0.02);
-  if (lla) lla.rotation.set(0, -0.15, 0);
-  if (rla) rla.rotation.set(0, 0.15, 0);
-
-  const spine = bone('spine');
-  const chest = bone('chest') || bone('upperChest');
-  const neck = bone('neck');
-  if (spine) spine.rotation.set(breath * 0.01, 0, sway * 0.015);
-  if (chest) chest.rotation.set(breath * 0.015, 0, 0);
-  if (neck) neck.rotation.set(0, Math.sin(t * 0.4) * 0.04, sway * 0.02);
-}
-
-function updateBlink(dt) {
-  const em = vrm.expressionManager;
-  if (!em) return;
-  let w = 0;
-  if (opts.blink && manualExpressions.blink === undefined) {
-    if (blinkPhase < 0) {
-      blinkTimer -= dt;
-      if (blinkTimer <= 0) blinkPhase = 0;
-    } else {
-      blinkPhase += dt / 0.15;
-      w = blinkPhase < 0.5 ? blinkPhase * 2 : Math.max(0, 2 - blinkPhase * 2);
-      if (blinkPhase >= 1) {
-        blinkPhase = -1;
-        blinkTimer = 2 + Math.random() * 4;
-        w = 0;
-      }
-    }
-    em.setValue('blink', w);
+  const head = h.getNormalizedBoneNode('head');
+  const neck = h.getNormalizedBoneNode('neck');
+  const hips = h.getNormalizedBoneNode('hips');
+  if (head && neck) {
+    const hp = head.getWorldPosition(new THREE.Vector3());
+    const np = neck.getWorldPosition(new THREE.Vector3());
+    if (point.y > np.y + (hp.y - np.y) * 0.5) return 'head';
   }
-}
-
-function applyExpressions() {
-  const em = vrm.expressionManager;
-  if (!em) return;
-  for (const e of em.expressions) {
-    const name = e.expressionName;
-    if (name === 'blink' && opts.blink && manualExpressions.blink === undefined) continue;
-    em.setValue(name, manualExpressions[name] || 0);
+  if (hips && neck) {
+    const hipY = hips.getWorldPosition(new THREE.Vector3()).y;
+    const np = neck.getWorldPosition(new THREE.Vector3());
+    const hp = hips.getWorldPosition(new THREE.Vector3());
+    const dx = Math.hypot(point.x - hp.x, point.z - hp.z);
+    if (point.y > hipY && point.y < np.y && dx < 0.18) return 'body';
   }
+  return 'other';
 }
 
-// ---------- loop ----------
-function animate() {
-  requestAnimationFrame(animate);
-  timer.update();
-  const dt = Math.min(timer.getDelta(), 0.1);
-  elapsed += dt;
-  controls.update();
-
-  if (vrm) {
-    if (vrm.lookAt) vrm.lookAt.target = opts.lookAt ? camera : null;
-    if (mixer && currentAction) {
-      mixer.update(dt);
-    } else if (opts.idle) {
-      applyIdle(elapsed);
-    }
-    applyExpressions();
-    updateBlink(dt);
-    vrm.update(dt);
-  }
-  renderer.render(scene, camera);
+// ---------- toolbar / panels ----------
+function togglePanel(panel) {
+  const show = panel.hidden;
+  panels.forEach((p) => (p.hidden = true));
+  panel.hidden = !show;
+  document.querySelectorAll('#toolbar button[data-panel]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.panel === panel.id && show);
+  });
 }
-animate();
+document.querySelectorAll('#toolbar button[data-panel]').forEach((b) => {
+  b.addEventListener('click', () => togglePanel($(b.dataset.panel)));
+});
+document.querySelectorAll('.panel .close').forEach((b) => {
+  b.addEventListener('click', () => togglePanel(b.closest('.panel')));
+});
 
-// ---------- UI wiring ----------
 const fileVrm = $('file-vrm');
 const fileVrma = $('file-vrma');
-
 function pickFile(kind) {
-  if (bridge && bridge.pickFile) {
-    bridge.pickFile(kind);
-  } else {
-    (kind === 'vrma' ? fileVrma : fileVrm).click();
-  }
+  if (bridge && bridge.pickFile) bridge.pickFile(kind);
+  else (kind === 'vrma' ? fileVrma : fileVrm).click();
 }
-
 fileVrm.addEventListener('change', () => {
   const f = fileVrm.files[0];
   if (f) loadVRM(URL.createObjectURL(f), f.name);
@@ -354,33 +684,25 @@ fileVrma.addEventListener('change', () => {
 $('btn-open').addEventListener('click', () => pickFile('vrm'));
 $('btn-open-empty').addEventListener('click', () => pickFile('vrm'));
 $('btn-anim').addEventListener('click', () => pickFile('vrma'));
-$('btn-stop-anim').addEventListener('click', stopAnimation);
+$('btn-stop-anim').addEventListener('click', stopVRMA);
 $('btn-reset').addEventListener('click', resetCamera);
+$('btn-view-face').addEventListener('click', () => zoomTo('face'));
+$('btn-view-upper').addEventListener('click', () => zoomTo('upper'));
+$('btn-view-full').addEventListener('click', resetCamera);
 
-function togglePanel(panel) {
-  const show = panel.hidden;
-  exprPanel.hidden = true;
-  settingsPanel.hidden = true;
-  panel.hidden = !show;
-}
-$('btn-expr').addEventListener('click', () => togglePanel(exprPanel));
-$('btn-settings').addEventListener('click', () => togglePanel(settingsPanel));
-$('btn-expr-reset').addEventListener('click', resetExpressions);
-
-$('opt-idle').addEventListener('change', (e) => {
-  opts.idle = e.target.checked;
-  if (!opts.idle && !currentAction) resetPose();
+opts.touch = true;
+$('opt-touch').addEventListener('change', (e) => (opts.touch = e.target.checked));
+$('opt-talk').addEventListener('change', (e) => {
+  opts.talk = e.target.checked;
+  talkTarget = {};
 });
-$('opt-blink').addEventListener('change', (e) => {
-  opts.blink = e.target.checked;
-});
+$('opt-blink').addEventListener('change', (e) => (opts.blink = e.target.checked));
 $('opt-lookat').addEventListener('change', (e) => {
   opts.lookAt = e.target.checked;
   if (!opts.lookAt && vrm && vrm.lookAt) vrm.lookAt.reset();
 });
-$('opt-grid').addEventListener('change', (e) => {
-  grid.visible = e.target.checked;
-});
+$('opt-rotate').addEventListener('change', (e) => (controls.autoRotate = e.target.checked));
+$('opt-grid').addEventListener('change', (e) => (grid.visible = e.target.checked));
 $('btn-bg').addEventListener('click', () => {
   bgIndex = (bgIndex + 1) % BG_COLORS.length;
   scene.background.setHex(BG_COLORS[bgIndex]);
@@ -419,5 +741,8 @@ window.viewer = {
   loadVRM: (url, name) => loadVRM(url, name),
   loadVRMA: (url) => loadVRMA(url),
   setStatus,
+  // for testing
+  _select: (id) => selectMotion(MOTIONS.find((m) => m.id === id)),
+  _tap: (part) => (reaction = { fn: REACTIONS[part], t: 0, dur: 1.4 }),
 };
 if (bridge && bridge.onViewerReady) bridge.onViewerReady();

@@ -17,32 +17,78 @@
 
 <div id="status" hidden></div>
 
+<!-- 表情 -->
 <div id="expr-panel" class="panel" hidden>
-  <div class="panel-head"><span>表情</span><button id="btn-expr-reset" class="small">リセット</button></div>
-  <div id="expr-list"></div>
+  <div class="panel-head"><span>表情</span>
+    <span><button id="btn-expr-reset" class="small">リセット</button><button class="small close">✕</button></span></div>
+  <div id="expr-presets" class="chip-grid"></div>
+  <div class="sub-head">口の形</div>
+  <div id="mouth-presets" class="chip-row"></div>
+  <label class="check"><input type="checkbox" id="opt-talk"> おしゃべり（口パク）</label>
+  <details>
+    <summary>細かく調整</summary>
+    <div id="expr-list"></div>
+  </details>
 </div>
 
+<!-- モーション -->
+<div id="motion-panel" class="panel" hidden>
+  <div class="panel-head"><span>モーション</span><button class="small close">✕</button></div>
+  <div id="motion-list" class="chip-grid"></div>
+  <label class="slider">速さ <input type="range" id="opt-speed" min="0.2" max="2.5" step="0.1" value="1"><span id="speed-val">1.0x</span></label>
+  <div class="sub-head">VRMAファイル</div>
+  <div class="row">
+    <button id="btn-anim" class="small">📂 VRMAを開く</button>
+    <button id="btn-stop-anim" class="small" hidden>⏹ 停止</button>
+    <span id="vrma-state" class="muted"></span>
+  </div>
+  <div class="hint">モデルをタップすると反応します（頭・体・その他で変化）</div>
+</div>
+
+<!-- ポーズ -->
+<div id="pose-panel" class="panel" hidden>
+  <div class="panel-head"><span>ポーズ</span>
+    <span><button id="btn-pose-reset" class="small">全部リセット</button><button class="small close">✕</button></span></div>
+  <div class="sub-head">手の形</div>
+  <div id="hand-shapes" class="chip-row"></div>
+  <div class="sub-head">動かす部位 <span class="muted">（左右はモデルから見て）</span></div>
+  <div id="pose-bones" class="chip-grid small-chips"></div>
+  <label class="slider">前後 <input type="range" id="pose-x" min="-180" max="180" step="1" value="0"><span id="pose-x-val">0°</span></label>
+  <label class="slider">ひねり <input type="range" id="pose-y" min="-180" max="180" step="1" value="0"><span id="pose-y-val">0°</span></label>
+  <label class="slider">左右 <input type="range" id="pose-z" min="-180" max="180" step="1" value="0"><span id="pose-z-val">0°</span></label>
+  <div class="row"><button id="btn-pose-bone-reset" class="small">この部位をリセット</button></div>
+  <div class="hint">ポーズはモーションに上乗せされます。固めたいときはモーション「静止」を選んでください。</div>
+</div>
+
+<!-- 設定 -->
 <div id="settings-panel" class="panel" hidden>
-  <div class="panel-head"><span>設定</span></div>
-  <label class="check"><input type="checkbox" id="opt-idle" checked> 待機モーション</label>
-  <label class="check"><input type="checkbox" id="opt-blink" checked> 自動まばたき</label>
+  <div class="panel-head"><span>設定</span><button class="small close">✕</button></div>
+  <div class="sub-head">カメラ</div>
+  <div class="row">
+    <button id="btn-view-face" class="small">顔アップ</button>
+    <button id="btn-view-upper" class="small">上半身</button>
+    <button id="btn-view-full" class="small">全身</button>
+  </div>
+  <label class="check"><input type="checkbox" id="opt-rotate"> 自動でぐるっと回る</label>
   <label class="check"><input type="checkbox" id="opt-lookat" checked> カメラ目線</label>
+  <label class="check"><input type="checkbox" id="opt-blink" checked> 自動まばたき</label>
+  <label class="check"><input type="checkbox" id="opt-touch" checked> タップで反応</label>
   <label class="check"><input type="checkbox" id="opt-grid" checked> グリッド表示</label>
-  <label class="slider">ライト <input type="range" id="opt-light" min="0.2" max="2" step="0.05" value="1"></label>
+  <label class="slider">ライト <input type="range" id="opt-light" min="0.2" max="2" step="0.05" value="1"><span></span></label>
   <div class="row">
     <button id="btn-bg" class="small">背景色を切替</button>
-    <button id="btn-shot" class="small">スクショ保存</button>
+    <button id="btn-shot" class="small">📷 スクショ保存</button>
   </div>
   <div id="model-info"></div>
 </div>
 
 <nav id="toolbar">
   <button id="btn-open"><span class="ic">📂</span>開く</button>
-  <button id="btn-anim"><span class="ic">🎞️</span>VRMA</button>
-  <button id="btn-stop-anim" hidden><span class="ic">⏹️</span>停止</button>
-  <button id="btn-expr"><span class="ic">😊</span>表情</button>
+  <button data-panel="expr-panel"><span class="ic">😊</span>表情</button>
+  <button data-panel="motion-panel"><span class="ic">💃</span>モーション</button>
+  <button data-panel="pose-panel"><span class="ic">🤸</span>ポーズ</button>
   <button id="btn-reset"><span class="ic">🎯</span>視点</button>
-  <button id="btn-settings"><span class="ic">⚙️</span>設定</button>
+  <button data-panel="settings-panel"><span class="ic">⚙️</span>設定</button>
 </nav>
 
 <input type="file" id="file-vrm" accept=".vrm,.glb" hidden>
