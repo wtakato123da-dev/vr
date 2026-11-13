@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>VRM Viewer</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="canvas"></canvas>
+
+<div id="empty">
+  <div class="empty-title">VRM Viewer</div>
+  <div class="empty-sub">.vrm ファイルを開いてください（VRM 0.x / 1.0 対応）</div>
+  <button id="btn-open-empty" class="primary">VRMを開く</button>
+</div>
+
+<div id="status" hidden></div>
+
+<div id="expr-panel" class="panel" hidden>
+  <div class="panel-head"><span>表情</span><button id="btn-expr-reset" class="small">リセット</button></div>
+  <div id="expr-list"></div>
+</div>
+
+<div id="settings-panel" class="panel" hidden>
+  <div class="panel-head"><span>設定</span></div>
+  <label class="check"><input type="checkbox" id="opt-idle" checked> 待機モーション</label>
+  <label class="check"><input type="checkbox" id="opt-blink" checked> 自動まばたき</label>
+  <label class="check"><input type="checkbox" id="opt-lookat" checked> カメラ目線</label>
+  <label class="check"><input type="checkbox" id="opt-grid" checked> グリッド表示</label>
+  <label class="slider">ライト <input type="range" id="opt-light" min="0.2" max="2" step="0.05" value="1"></label>
+  <div class="row">
+    <button id="btn-bg" class="small">背景色を切替</button>
+    <button id="btn-shot" class="small">スクショ保存</button>
+  </div>
+  <div id="model-info"></div>
+</div>
+
+<nav id="toolbar">
+  <button id="btn-open"><span class="ic">📂</span>開く</button>
+  <button id="btn-anim"><span class="ic">🎞️</span>VRMA</button>
+  <button id="btn-stop-anim" hidden><span class="ic">⏹️</span>停止</button>
+  <button id="btn-expr"><span class="ic">😊</span>表情</button>
+  <button id="btn-reset"><span class="ic">🎯</span>視点</button>
+  <button id="btn-settings"><span class="ic">⚙️</span>設定</button>
+</nav>
+
+<input type="file" id="file-vrm" accept=".vrm,.glb" hidden>
+<input type="file" id="file-vrma" accept=".vrma,.glb" hidden>
+<script type="module" src="viewer.js"></script>
+</body>
+</html>
