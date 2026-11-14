@@ -17,6 +17,15 @@
 
 <div id="status" hidden></div>
 
+<!-- 好感度 -->
+<div id="aff-gauge" hidden>
+  <div class="aff-top"><span class="aff-heart">❤</span><span class="aff-name">Lv.1</span></div>
+  <div class="aff-bar"><div class="aff-fill"></div></div>
+  <div class="aff-pts"></div>
+</div>
+<div id="bubble" hidden></div>
+<div id="fx-layer"></div>
+
 <!-- モデル一覧 -->
 <div id="library-panel" class="panel tall" hidden>
   <div class="panel-head"><span>モデル一覧</span>
@@ -44,6 +53,8 @@
 <div id="motion-panel" class="panel" hidden>
   <div class="panel-head"><span>モーション</span><button class="small close">✕</button></div>
   <div id="motion-list" class="chip-grid"></div>
+  <div class="sub-head">⚔️ アクション</div>
+  <div id="action-list" class="chip-grid"></div>
   <div class="sub-head">⭐ マイモーション</div>
   <div id="mymotion-list" class="chip-grid"></div>
   <div class="row"><button id="btn-edit-mymotion" class="small" hidden>✏️ このマイモーションを編集</button></div>
@@ -118,6 +129,8 @@
   <label class="check"><input type="checkbox" id="opt-lookat" checked> カメラ目線</label>
   <label class="check"><input type="checkbox" id="opt-blink" checked> 自動まばたき</label>
   <label class="check"><input type="checkbox" id="opt-touch" checked> タップで反応</label>
+  <label class="check"><input type="checkbox" id="opt-aff" checked> 好感度・ふきだし（頭をなでなで）</label>
+  <div class="row"><button id="btn-aff-reset" class="small">このモデルの好感度をリセット</button></div>
   <label class="check"><input type="checkbox" id="opt-grid" checked> グリッド表示</label>
   <label class="slider">ライト <input type="range" id="opt-light" min="0.2" max="2" step="0.05" value="1"><span></span></label>
   <div class="row">

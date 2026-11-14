@@ -92,3 +92,26 @@ button.accent { background: var(--accent); border-color: var(--accent); }
 .chip.frame { min-width: 54px; flex: 0 0 auto; }
 input.text { flex: 1; min-width: 0; font: inherit; font-size: 14px; color: var(--fg); background: rgba(255,255,255,0.08);
   border: 1px solid var(--border); border-radius: 10px; padding: 7px 10px; }
+
+/* affection */
+#aff-gauge { position: fixed; top: calc(env(safe-area-inset-top) + 10px); left: 10px; width: 150px; padding: 6px 10px 7px;
+  background: var(--panel-bg); border: 1px solid var(--border); border-radius: 12px; font-size: 12px; pointer-events: none;
+  transition: transform 0.2s; }
+#aff-gauge[hidden] { display: none; }
+#aff-gauge.pop { transform: scale(1.15); }
+.aff-top { display: flex; align-items: center; gap: 5px; font-weight: 700; }
+.aff-heart { color: #ff5b8c; font-size: 14px; }
+.aff-bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,0.12); margin: 4px 0 2px; overflow: hidden; }
+.aff-fill { height: 100%; width: 0; background: linear-gradient(90deg, #ff8fb1, #ff5b8c); transition: width 0.4s; }
+.aff-pts { color: var(--muted); font-size: 10px; text-align: right; }
+#bubble { position: fixed; transform: translate(-50%, -100%); max-width: min(70vw, 260px); padding: 8px 12px;
+  background: #fff; color: #333; border-radius: 14px; font-size: 14px; font-weight: 600; pointer-events: none;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.25); white-space: pre-wrap; text-align: center; }
+#bubble[hidden] { display: none; }
+#bubble::after { content: ''; position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%);
+  border: 7px solid transparent; border-top-color: #fff; border-bottom: 0; }
+#bubble.show { animation: bubble-in 0.25s ease-out; }
+@keyframes bubble-in { from { transform: translate(-50%, -80%) scale(0.7); opacity: 0; } }
+#fx-layer { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.heart { position: absolute; font-size: 22px; transform: translate(-50%, -50%); animation: heart-up 1.2s ease-out forwards; }
+@keyframes heart-up { to { transform: translate(calc(-50% + var(--dx)), -120px) scale(1.4); opacity: 0; } }

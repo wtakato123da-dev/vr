@@ -19,6 +19,8 @@ import {
   mirrorPose,
 } from './motions.js';
 import { readModelEntries } from './archive.js';
+import { ACTION_MOTIONS } from './actions.js';
+import { Affection } from './affection.js';
 import { listModels, saveModel, getModelData, updateModel, deleteModel } from './library.js';
 
 // ---------- DOM ----------
@@ -135,6 +137,7 @@ function disposeCurrent() {
     mixer = null;
     vrmaAction = null;
   }
+  activeProps.clear();
   scene.remove(vrm.scene);
   VRMUtils.deepDispose(vrm.scene);
   vrm = null;
@@ -214,6 +217,7 @@ async function loadVRMData(buf, rec) {
     panels.forEach((p) => (p.hidden = true));
 
     if (rec && !rec.thumb && !rec.unsaved) setTimeout(() => captureThumb(rec), 900);
+    aff.onModelLoaded(currentModelId);
     if (lastVrmaUrl) await loadVRMA(lastVrmaUrl, true);
   } catch (err) {
     console.error(err);
@@ -445,6 +449,7 @@ const _qi = new THREE.Quaternion();
 
 function buildPose(m, t) {
   const P = new PoseBuilder();
+  P.h = hipsRest ? hipsRest.y : 0.9;
   m.fn(P, t);
   if (handOverride !== 'auto') P.hand('both', handOverride);
   for (const side of ['left', 'right']) {
@@ -482,6 +487,7 @@ function applyBody(dt) {
       finalRot.set(b, qa);
     }
     hipsOff = cur.hips.map((v, i) => (prev ? prev.hips[i] + (v - prev.hips[i]) * w : v));
+    lastFx = cur.fx;
     motionExpr = scaleExpr(cur.expr, w);
     if (prev) mergeMax(motionExpr, scaleExpr(prev.expr, 1 - w));
   }
@@ -502,6 +508,8 @@ function applyBody(dt) {
     mergeMax(motionExpr, R.expr);
     if (reaction.t >= reaction.dur) reaction = null;
   }
+
+  applyMood(finalRot, motionExpr);
 
   // user pose offsets
   for (const [b, deg] of Object.entries(poseOffsets)) {
@@ -536,6 +544,134 @@ function isVRM0() {
   return !!vrm && vrm.meta && vrm.meta.metaVersion === '0';
 }
 
+let lastFx = {};
+let talkUntil = 0;
+let moodState = null; // { kind, until }
+
+// extra face/pose while being petted or when angry
+function applyMood(finalRot, motionExpr) {
+  if (!moodState) return;
+  const left = (moodState.until - performance.now()) / 1000;
+  if (left <= 0) {
+    moodState = null;
+    return;
+  }
+  const k = Math.min(1, left / 0.4);
+  const R = new PoseBuilder();
+  if (moodState.kind === 'pet') {
+    R.add('neck', 0.06 * k, 0, 0.08 * k);
+    R.add('head', 0.08 * k, 0, 0.12 * k);
+    R.face('relaxed', 0.75 * k);
+    R.face('happy', 0.35 * k);
+    R.face('blink', 0.45 * k);
+  } else if (moodState.kind === 'angry') {
+    R.add('head', -0.06 * k, 0.15 * k, 0);
+    R.add('spine', 0, 0.12 * k, 0);
+    R.face('angry', 1 * k);
+    R.face('ou', 0.5 * k);
+  }
+  for (const [b, e] of R.rot) {
+    const base = finalRot.get(b) || currentBoneQuat(b);
+    if (base) finalRot.set(b, base.clone().multiply(eulerToQuat(e, _q)));
+  }
+  mergeMax(motionExpr, R.expr);
+}
+
+function headScreenPos() {
+  if (!vrm) return null;
+  const head = vrm.humanoid.getNormalizedBoneNode('head');
+  if (!head) return null;
+  const v = head.getWorldPosition(new THREE.Vector3());
+  v.y += 0.24;
+  v.project(camera);
+  if (v.z > 1) return null;
+  return { x: (v.x + 1) / 2 * window.innerWidth, y: (1 - v.y) / 2 * window.innerHeight };
+}
+
+function playOneShot(id, seconds) {
+  if (!vrm || vrmaAction) return;
+  const m = [...MOTIONS, ...ACTION_MOTIONS].find((x) => x.id === id);
+  if (!m || m === motion) return;
+  const saved = motion;
+  selectMotion(m);
+  setTimeout(() => {
+    if (motion === m) selectMotion(saved);
+  }, seconds * 1000);
+}
+
+const aff = new Affection({
+  headScreenPos,
+  playOneShot,
+  talk: (sec) => (talkUntil = performance.now() + sec * 1000),
+  mood: (kind, sec) => (moodState = { kind, until: performance.now() + sec * 1000 }),
+});
+
+// ---------- hand props (gun / sword) ----------
+const activeProps = new Map(); // key -> Object3D
+function makeProp(type, side) {
+  const g = new THREE.Group();
+  const metal = new THREE.MeshStandardMaterial({ color: 0x2a2d33, metalness: 0.7, roughness: 0.35 });
+  const box = (w, h, d, x, y, z, mat) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z);
+    g.add(m);
+    return m;
+  };
+  if (type === 'gun') {
+    // hand local (right hand, T-pose): fingers -X, palm -Y, thumb +Z
+    box(0.17, 0.032, 0.026, -0.12, 0.015, 0, metal); // barrel / slide
+    box(0.035, 0.09, 0.024, -0.075, -0.035, 0, metal); // grip
+    const flash = new THREE.Mesh(
+      new THREE.SphereGeometry(0.035, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.9 })
+    );
+    flash.position.set(-0.23, 0.015, 0);
+    flash.scale.set(1.8, 1, 1);
+    flash.visible = false;
+    flash.name = 'flash';
+    g.add(flash);
+  } else if (type === 'sword') {
+    const blade = new THREE.MeshStandardMaterial({ color: 0xdfe6ee, metalness: 0.9, roughness: 0.15 });
+    const gold = new THREE.MeshStandardMaterial({ color: 0xc9a227, metalness: 0.8, roughness: 0.3 });
+    const grip = new THREE.MeshStandardMaterial({ color: 0x3a2418, roughness: 0.8 });
+    box(0.026, 0.026, 0.2, -0.075, -0.01, 0.0, grip); // handle through the fist
+    box(0.03, 0.15, 0.025, -0.075, -0.01, 0.11, gold); // guard
+    box(0.01, 0.045, 0.85, -0.075, -0.01, 0.545, blade); // blade along +Z (thumb side)
+  }
+  if (side === 'left') g.scale.x = -1;
+  return g;
+}
+
+function updateProps() {
+  const want = new Set();
+  const src = blend < 0.5 && prevMotion ? prevMotion : motion;
+  if (vrm && !vrmaAction && src.props) for (const [bone, type] of src.props) want.add(`${bone}:${type}`);
+  for (const [key, obj] of activeProps) {
+    if (!want.has(key)) {
+      obj.parent && obj.parent.remove(obj);
+      activeProps.delete(key);
+    }
+  }
+  for (const key of want) {
+    if (activeProps.has(key)) continue;
+    const [bone, type] = key.split(':');
+    const node = vrm.humanoid.getNormalizedBoneNode(bone);
+    if (!node) continue;
+    const outer = new THREE.Group();
+    if (isVRM0()) outer.rotation.y = Math.PI; // VRM 0.x normalized rig faces the other way
+    outer.add(makeProp(type, bone.startsWith('left') ? 'left' : 'right'));
+    node.add(outer);
+    activeProps.set(key, outer);
+  }
+  const flashes = (lastFx && lastFx.flash) || [];
+  for (const [key, obj] of activeProps) {
+    const f = obj.getObjectByName('flash');
+    if (!f) continue;
+    f.visible = flashes.includes(key.split(':')[0]);
+    if (f.visible) f.rotation.x = Math.random() * Math.PI;
+  }
+}
+
 function currentBoneQuat(b) {
   const node = vrm.humanoid.getNormalizedBoneNode(b);
   return node ? node.quaternion.clone() : null;
@@ -568,7 +704,7 @@ function applyFace(dt, motionExpr) {
 
   // talk (random lip flap)
   let talk = {};
-  if (opts.talk) {
+  if (opts.talk || performance.now() < talkUntil) {
     talkTimer -= dt;
     if (talkTimer <= 0) {
       talkTimer = 0.08 + Math.random() * 0.14;
@@ -634,6 +770,8 @@ function animate() {
       mixer.update(dt);
     }
     const motionExpr = applyBody(dt);
+    updateProps();
+    aff.update(dt);
     applyFace(dt, motionExpr);
     vrm.update(dt);
   }
@@ -734,8 +872,13 @@ for (const m of MOTIONS) {
   b.dataset.id = m.id;
   motionBox.append(b);
 }
+for (const m of ACTION_MOTIONS) {
+  const b = chip(`<span class="ic">${m.icon}</span>${m.label}`, () => selectMotion(m));
+  b.dataset.id = m.id;
+  $('action-list').append(b);
+}
 function updateMotionButtons() {
-  for (const box of [motionBox, $('mymotion-list')]) {
+  for (const box of [motionBox, $('action-list'), $('mymotion-list')]) {
     box.querySelectorAll('.chip').forEach((c) => c.classList.toggle('active', !vrmaAction && c.dataset.id === motion.id));
   }
   const mine = !vrmaAction && motion.custom && !motion.preview;
@@ -1066,22 +1209,53 @@ renderStudio();
 // ---------- tap reactions ----------
 const raycaster = new THREE.Raycaster();
 let downInfo = null;
+let petting = null; // { lastX, lastY, total }
+
+function hitModel(x, y) {
+  if (!vrm) return null;
+  const ndc = new THREE.Vector2((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  return raycaster.intersectObject(vrm.scene, true)[0] || null;
+}
+
 canvas.addEventListener('pointerdown', (e) => {
   downInfo = { x: e.clientX, y: e.clientY, t: performance.now() };
+  petting = null;
+  // touching the head starts なでなで (camera rotation is paused while stroking)
+  if (vrm && aff.enabled && opts.touch && e.isPrimary) {
+    const hit = hitModel(e.clientX, e.clientY);
+    if (hit && nearestPart(hit.point) === 'head') {
+      petting = { lastX: e.clientX, lastY: e.clientY, total: 0 };
+      controls.enabled = false;
+    }
+  }
 });
-canvas.addEventListener('pointerup', (e) => {
+canvas.addEventListener('pointermove', (e) => {
+  if (!petting) return;
+  const d = Math.hypot(e.clientX - petting.lastX, e.clientY - petting.lastY);
+  petting.lastX = e.clientX;
+  petting.lastY = e.clientY;
+  petting.total += d;
+  if (petting.total > 12) aff.onPetMove(d, e.clientX, e.clientY);
+});
+const endPointer = (e) => {
+  const wasPetting = petting && petting.total > 12;
+  petting = null;
+  controls.enabled = true;
   if (!downInfo || !vrm) return;
   const moved = Math.hypot(e.clientX - downInfo.x, e.clientY - downInfo.y);
   const quick = performance.now() - downInfo.t < 350;
   downInfo = null;
-  if (moved > 10 || !quick || !opts.touch) return;
-  const ndc = new THREE.Vector2((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
-  raycaster.setFromCamera(ndc, camera);
-  const hit = raycaster.intersectObject(vrm.scene, true)[0];
+  if (wasPetting || moved > 10 || !quick || !opts.touch || e.type !== 'pointerup') return;
+  const hit = hitModel(e.clientX, e.clientY);
   if (!hit) return;
   const part = (!vrmaAction && motion.reactionPart) || nearestPart(hit.point);
+  const res = aff.onTap(nearestPart(hit.point), e.clientX, e.clientY);
+  if (res === 'angry') return;
   reaction = { fn: REACTIONS[part], t: 0, dur: 1.4 };
-});
+};
+canvas.addEventListener('pointerup', endPointer);
+canvas.addEventListener('pointercancel', endPointer);
 
 function nearestPart(point) {
   const h = vrm.humanoid;
@@ -1167,6 +1341,10 @@ $('opt-lookat').addEventListener('change', (e) => {
   opts.lookAt = e.target.checked;
   if (!opts.lookAt && vrm && vrm.lookAt) vrm.lookAt.reset();
 });
+$('opt-aff').addEventListener('change', (e) => aff.setEnabled(e.target.checked));
+$('btn-aff-reset').addEventListener('click', () => {
+  if (confirm('このモデルの好感度をリセットしますか？')) aff.reset();
+});
 $('opt-rotate').addEventListener('change', (e) => (controls.autoRotate = e.target.checked));
 $('opt-grid').addEventListener('change', (e) => (grid.visible = e.target.checked));
 $('btn-bg').addEventListener('click', () => {
@@ -1209,6 +1387,7 @@ window.viewer = {
   // for testing
   _select: (id) => selectMotion(MOTIONS.find((m) => m.id === id)),
   _motions: MOTIONS,
+  _select2: (id) => selectMotion([...MOTIONS, ...ACTION_MOTIONS].find((m) => m.id === id)),
   _tap: (part) => (reaction = { fn: REACTIONS[part], t: 0, dur: 1.4 }),
 };
 // Reopen the most recently used model.

@@ -9,12 +9,12 @@
 
 const TAU = Math.PI * 2;
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
-const smooth = (v) => {
+export const smooth = (v) => {
   v = clamp01(v);
   return v * v * (3 - 2 * v);
 };
 // 0 -> 1 -> 0 over one period with holds, p in [0,1)
-const pulse = (p, rise = 0.25, hold = 0.35) => {
+export const pulse = (p, rise = 0.25, hold = 0.35) => {
   if (p < rise) return smooth(p / rise);
   if (p < rise + hold) return 1;
   if (p < rise * 2 + hold) return 1 - smooth((p - rise - hold) / rise);
@@ -27,6 +27,8 @@ export class PoseBuilder {
     this.hips = [0, 0, 0];
     this.expr = {};
     this.hands = { left: null, right: null };
+    this.h = 0.9; // hips height of the model (set by the viewer), for scaling jumps/rolls
+    this.fx = {}; // effects, e.g. { flash: ['rightHand'] }
   }
   // set a rotation given as a quaternion ({x, y, z, w, isQuaternion})
   setQ(bone, q) {
@@ -116,7 +118,7 @@ export function mirrorPose(P) {
 }
 
 // ---------- base stance ----------
-function stand(P, t, amount = 1) {
+export function stand(P, t, amount = 1) {
   const breath = Math.sin(t * 1.6) * amount;
   P.set('leftUpperArm', 0, 0, -1.25 + breath * 0.02);
   P.set('rightUpperArm', 0, 0, 1.25 - breath * 0.02);
@@ -131,7 +133,7 @@ function stand(P, t, amount = 1) {
 // ---------- keyframe helper ----------
 // keys: [[phase0..1, pose], ...]; pose = { bone: [x,y,z], _hips: [x,y,z] }
 // Bones missing from one key hold the neighbour's value.
-function keyPose(P, phase, keys) {
+export function keyPose(P, phase, keys) {
   let i = 0;
   while (i < keys.length - 2 && phase >= keys[i + 1][0]) i++;
   const [p0, A] = keys[i];
