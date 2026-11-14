@@ -138,6 +138,8 @@ export const MOTIONS = [
     label: '手を上げて待機',
     icon: '🙆',
     mirrorReactions: true,
+    // in the original bug every tap landed on the "other" reaction (ほんわか face + hop)
+    reactionPart: 'other',
     fn(P, t) {
       MOTIONS[0].fn(P, t);
       mirrorPose(P);

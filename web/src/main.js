@@ -683,7 +683,7 @@ canvas.addEventListener('pointerup', (e) => {
   raycaster.setFromCamera(ndc, camera);
   const hit = raycaster.intersectObject(vrm.scene, true)[0];
   if (!hit) return;
-  const part = nearestPart(hit.point);
+  const part = (!vrmaAction && motion.reactionPart) || nearestPart(hit.point);
   reaction = { fn: REACTIONS[part], t: 0, dur: 1.4 };
 });
 
