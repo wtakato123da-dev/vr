@@ -16,6 +16,7 @@ import {
   POSE_BONES,
   HAND_SHAPE_LABELS,
   applyHandShape,
+  mirrorPose,
 } from './motions.js';
 import { readModelFile } from './archive.js';
 
@@ -361,6 +362,7 @@ function applyBody(dt) {
     const k = Math.sin(Math.min(1, reaction.t / reaction.dur) * Math.PI);
     const R = new PoseBuilder();
     reaction.fn(R, k);
+    if (!usingVRMA && motion.mirrorReactions) mirrorPose(R);
     for (const [b, e] of R.rot) {
       const base = finalRot.get(b) || currentBoneQuat(b);
       if (!base) continue;

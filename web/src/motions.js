@@ -94,6 +94,17 @@ export function applyHandShape(P, side, shapeName) {
   P.set(`${side}ThumbDistal`, 0, sign * s.thumb * 0.6, 0);
 }
 
+// Mirror a pose front/back (negate x and z rotations, hips x/z offset).
+export function mirrorPose(P) {
+  for (const e of P.rot.values()) {
+    e[0] = -e[0];
+    e[2] = -e[2];
+  }
+  P.hips[0] = -P.hips[0];
+  P.hips[2] = -P.hips[2];
+  return P;
+}
+
 // ---------- base stance ----------
 function stand(P, t, amount = 1) {
   const breath = Math.sin(t * 1.6) * amount;
@@ -118,6 +129,18 @@ export const MOTIONS = [
       const sway = Math.sin(t * 0.6);
       P.add('spine', 0, 0, sway * 0.015);
       P.set('neck', 0, Math.sin(t * 0.4) * 0.05, sway * 0.02);
+    },
+  },
+  {
+    // The "arms up" look from the VRM 0.x orientation bug, kept on request:
+    // the idle motion mirrored (x/z negated). Tap reactions are mirrored too.
+    id: 'armsup',
+    label: '手を上げて待機',
+    icon: '🙆',
+    mirrorReactions: true,
+    fn(P, t) {
+      MOTIONS[0].fn(P, t);
+      mirrorPose(P);
     },
   },
   {
