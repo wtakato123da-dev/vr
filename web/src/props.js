@@ -1,0 +1,37 @@
+import * as THREE from 'three';
+
+// Simple procedural hand props, in VRM 1.0 normalized hand space
+// (right hand T-pose: fingers -X, palm -Y, thumb +Z).
+export function makeProp(type, side) {
+  const g = new THREE.Group();
+  const metal = new THREE.MeshStandardMaterial({ color: 0x2a2d33, metalness: 0.7, roughness: 0.35 });
+  const box = (w, h, d, x, y, z, mat) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z);
+    g.add(m);
+    return m;
+  };
+  if (type === 'gun') {
+    // hand local (right hand, T-pose): fingers -X, palm -Y, thumb +Z
+    box(0.17, 0.032, 0.026, -0.12, 0.015, 0, metal); // barrel / slide
+    box(0.035, 0.09, 0.024, -0.075, -0.035, 0, metal); // grip
+    const flash = new THREE.Mesh(
+      new THREE.SphereGeometry(0.035, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.9 })
+    );
+    flash.position.set(-0.23, 0.015, 0);
+    flash.scale.set(1.8, 1, 1);
+    flash.visible = false;
+    flash.name = 'flash';
+    g.add(flash);
+  } else if (type === 'sword') {
+    const blade = new THREE.MeshStandardMaterial({ color: 0xdfe6ee, metalness: 0.9, roughness: 0.15 });
+    const gold = new THREE.MeshStandardMaterial({ color: 0xc9a227, metalness: 0.8, roughness: 0.3 });
+    const grip = new THREE.MeshStandardMaterial({ color: 0x3a2418, roughness: 0.8 });
+    box(0.026, 0.026, 0.2, -0.075, -0.01, 0.0, grip); // handle through the fist
+    box(0.03, 0.15, 0.025, -0.075, -0.01, 0.11, gold); // guard
+    box(0.01, 0.045, 0.85, -0.075, -0.01, 0.545, blade); // blade along +Z (thumb side)
+  }
+  if (side === 'left') g.scale.x = -1;
+  return g;
+}

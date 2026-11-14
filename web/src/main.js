@@ -19,8 +19,10 @@ import {
   mirrorPose,
 } from './motions.js';
 import { readModelEntries } from './archive.js';
-import { ACTION_MOTIONS } from './actions.js';
+import { ACTION_MOTIONS, BATTLE_MOTIONS } from './actions.js';
+import { Partner } from './partner.js';
 import { Affection } from './affection.js';
+import { makeProp } from './props.js';
 import { listModels, saveModel, getModelData, updateModel, deleteModel } from './library.js';
 
 // ---------- DOM ----------
@@ -29,7 +31,7 @@ const canvas = $('canvas');
 const statusEl = $('status');
 const emptyEl = $('empty');
 const infoEl = $('model-info');
-const panels = ['library', 'expr', 'motion', 'pose', 'settings', 'choose', 'studio'].map((k) => $(`${k}-panel`));
+const panels = ['library', 'expr', 'motion', 'pose', 'settings', 'choose', 'studio', 'duo'].map((k) => $(`${k}-panel`));
 
 const bridge = window.AndroidBridge; // injected by the Android app (undefined in a plain browser)
 
@@ -205,10 +207,12 @@ async function loadVRMData(buf, rec) {
     }
 
     vrm = loaded;
+    mainBaseRotY = vrm.scene.rotation.y;
     currentModelId = rec ? rec.id : null;
     const hips = vrm.humanoid.getNormalizedBoneNode('hips');
     hipsRest = hips ? hips.position.clone() : null;
     scene.add(vrm.scene);
+    applyDuoLayout();
     frameModel();
     buildExpressionUI();
     showInfo(rec ? rec.fileName : '');
@@ -285,12 +289,14 @@ function frameModel() {
   vrm.humanoid.resetNormalizedPose();
   vrm.update(0);
   const box = new THREE.Box3().setFromObject(vrm.scene);
+  if (partner.vrm) box.expandByObject(partner.vrm.scene);
   const size = box.getSize(new THREE.Vector3());
   const center = box.getCenter(new THREE.Vector3());
   const height = size.y || 1.6;
   const tanHalf = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
   const distV = (height * 0.6) / tanHalf;
-  const distH = (Math.max(height * 0.35, 0.4) * 0.6) / (tanHalf * camera.aspect);
+  const width = partner.vrm ? size.x + 0.6 : Math.max(height * 0.35, 0.4);
+  const distH = (width * 0.6) / (tanHalf * camera.aspect);
   const dist = Math.max(distV, distH);
   defaultView.target.set(center.x, center.y, center.z);
   defaultView.pos.set(center.x, center.y + height * 0.05, center.z + dist);
@@ -362,6 +368,8 @@ function chooseFile(names, kind) {
 // ---------- model library ----------
 const libGrid = $('lib-grid');
 let libEdit = false;
+let libPickPartner = false;
+const libCache = new Map();
 const thumbUrls = new Map();
 
 function thumbUrl(rec) {
@@ -376,6 +384,7 @@ function thumbUrl(rec) {
 
 async function renderLibrary(highlight = []) {
   const recs = await listModels();
+  for (const r of recs) libCache.set(r.id, r);
   if (highlight.length) {
     // newly added (e.g. from a ZIP) first
     recs.sort((a, b) => highlight.includes(b.id) - highlight.includes(a.id));
@@ -418,6 +427,11 @@ async function renderLibrary(highlight = []) {
         }
         return;
       }
+      if (libPickPartner) {
+        libPickPartner = false;
+        loadPartner(rec);
+        return;
+      }
       loadFromLibrary(rec);
     });
     libGrid.append(card);
@@ -426,6 +440,7 @@ async function renderLibrary(highlight = []) {
 }
 
 async function showLibrary(highlight = [], note = '') {
+  if (!note) libPickPartner = false;
   const noteEl = $('lib-note');
   noteEl.textContent = note;
   noteEl.hidden = !note;
@@ -433,6 +448,13 @@ async function showLibrary(highlight = [], note = '') {
   panels.forEach((p) => (p.hidden = true));
   $('library-panel').hidden = false;
 }
+
+$('btn-lib-duo').addEventListener('click', () => {
+  if (!vrm) return setStatus('先にメインのモデルを開いてください', true);
+  if (partner.vrm) return openDuoPanel();
+  libPickPartner = true;
+  showLibrary([], '👯 2体モード：相方にするモデルをタップしてください（同じモデルでもOK）');
+});
 
 $('btn-lib-edit').addEventListener('click', (e) => {
   libEdit = !libEdit;
@@ -608,39 +630,6 @@ const aff = new Affection({
 
 // ---------- hand props (gun / sword) ----------
 const activeProps = new Map(); // key -> Object3D
-function makeProp(type, side) {
-  const g = new THREE.Group();
-  const metal = new THREE.MeshStandardMaterial({ color: 0x2a2d33, metalness: 0.7, roughness: 0.35 });
-  const box = (w, h, d, x, y, z, mat) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-    m.position.set(x, y, z);
-    g.add(m);
-    return m;
-  };
-  if (type === 'gun') {
-    // hand local (right hand, T-pose): fingers -X, palm -Y, thumb +Z
-    box(0.17, 0.032, 0.026, -0.12, 0.015, 0, metal); // barrel / slide
-    box(0.035, 0.09, 0.024, -0.075, -0.035, 0, metal); // grip
-    const flash = new THREE.Mesh(
-      new THREE.SphereGeometry(0.035, 10, 8),
-      new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.9 })
-    );
-    flash.position.set(-0.23, 0.015, 0);
-    flash.scale.set(1.8, 1, 1);
-    flash.visible = false;
-    flash.name = 'flash';
-    g.add(flash);
-  } else if (type === 'sword') {
-    const blade = new THREE.MeshStandardMaterial({ color: 0xdfe6ee, metalness: 0.9, roughness: 0.15 });
-    const gold = new THREE.MeshStandardMaterial({ color: 0xc9a227, metalness: 0.8, roughness: 0.3 });
-    const grip = new THREE.MeshStandardMaterial({ color: 0x3a2418, roughness: 0.8 });
-    box(0.026, 0.026, 0.2, -0.075, -0.01, 0.0, grip); // handle through the fist
-    box(0.03, 0.15, 0.025, -0.075, -0.01, 0.11, gold); // guard
-    box(0.01, 0.045, 0.85, -0.075, -0.01, 0.545, blade); // blade along +Z (thumb side)
-  }
-  if (side === 'left') g.scale.x = -1;
-  return g;
-}
 
 function updateProps() {
   const want = new Set();
@@ -764,7 +753,8 @@ function animate() {
     motionTime += dt * speed;
     prevMotionTime += dt * speed;
     if (blend < 1) blend = Math.min(1, blend + dt / 0.35);
-    if (vrm.lookAt) vrm.lookAt.target = opts.lookAt ? camera : null;
+    const facing = partner.vrm && duo.layout === 'face';
+    if (vrm.lookAt) vrm.lookAt.target = facing ? partner.headNode() : opts.lookAt ? camera : null;
     if (mixer && vrmaAction) {
       vrmaAction.timeScale = speed;
       mixer.update(dt);
@@ -772,6 +762,7 @@ function animate() {
     const motionExpr = applyBody(dt);
     updateProps();
     aff.update(dt);
+    updateDuo(dt);
     applyFace(dt, motionExpr);
     vrm.update(dt);
   }
@@ -1206,6 +1197,281 @@ $('btn-edit-mymotion').addEventListener('click', () => {
 renderMyMotions();
 renderStudio();
 
+
+// ---------- 2体モード ----------
+const partner = new Partner(scene);
+let mainBaseRotY = 0;
+const duo = { layout: 'side', mode: 'sync', motion: MOTIONS[0] };
+const ALL_MOTIONS = () => [...MOTIONS, ...ACTION_MOTIONS];
+
+function applyDuoLayout() {
+  if (!vrm) return;
+  if (!partner.vrm) {
+    vrm.scene.position.set(0, 0, 0);
+    vrm.scene.rotation.y = mainBaseRotY;
+    return;
+  }
+  const face = duo.layout === 'face';
+  const d = face ? 0.5 : 0.42;
+  vrm.scene.position.set(-d, 0, 0);
+  vrm.scene.rotation.y = mainBaseRotY + (face ? Math.PI / 2 : 0);
+  partner.place(d, face ? -Math.PI / 2 : 0);
+}
+
+async function loadPartner(rec) {
+  if (!vrm) return setStatus('先にメインのモデルを開いてください', true);
+  try {
+    setStatus('相方を読み込み中…');
+    const data = await getModelData(rec.id);
+    if (!data) throw new Error('保存データが見つかりません');
+    await partner.load(loader, data, rec, camera);
+    partner.setMotion(duo.motion);
+    applyDuoLayout();
+    frameModel();
+    setStatus('');
+    $('btn-duo').hidden = false;
+    openDuoPanel();
+  } catch (err) {
+    console.error(err);
+    setStatus('相方の読み込み失敗: ' + (err && err.message ? err.message : err), true);
+  }
+}
+
+function removePartner() {
+  if (battle) endBattle();
+  partner.dispose();
+  $('btn-duo').hidden = true;
+  applyDuoLayout();
+  frameModel();
+  panels.forEach((p) => (p.hidden = true));
+}
+
+function updateDuo(dt) {
+  if (!partner.vrm) return;
+  const facing = duo.layout === 'face';
+  const o = { speed, lookTarget: facing ? vrm.humanoid.getNormalizedBoneNode('head') : camera };
+  if (!battle && !vrmaAction && duo.mode !== 'own') {
+    o.motion = motion;
+    o.time = motionTime;
+    o.mirror = duo.mode === 'mirror';
+  }
+  partner.update(dt, o);
+  if (battle) updateBattle();
+}
+
+function renderDuoPanel() {
+  const lay = $('duo-layout');
+  lay.innerHTML = '';
+  for (const [id, label] of [['side', '👭 横に並ぶ'], ['face', '🤝 向かい合う']]) {
+    const b = chip(label, () => {
+      duo.layout = id;
+      applyDuoLayout();
+      frameModel();
+      renderDuoPanel();
+    }, 'round');
+    if (duo.layout === id) b.classList.add('active');
+    lay.append(b);
+  }
+  const mode = $('duo-mode');
+  mode.innerHTML = '';
+  for (const [id, label] of [['sync', '🔁 シンクロ'], ['mirror', '🪞 ミラー'], ['own', '🎲 別々']]) {
+    const b = chip(label, () => {
+      duo.mode = id;
+      if (id === 'own') partner.setMotion(duo.motion);
+      renderDuoPanel();
+    }, 'round');
+    if (duo.mode === id) b.classList.add('active');
+    mode.append(b);
+  }
+  $('duo-motions-wrap').hidden = duo.mode !== 'own';
+  const box = $('duo-motions');
+  if (duo.mode === 'own') {
+    box.innerHTML = '';
+    for (const m of ALL_MOTIONS()) {
+      const b = chip(`<span class="ic">${m.icon}</span>${m.label}`, () => {
+        duo.motion = m;
+        partner.setMotion(m);
+        renderDuoPanel();
+      });
+      if (duo.motion === m) b.classList.add('active');
+      box.append(b);
+    }
+  }
+}
+
+function openDuoPanel() {
+  renderDuoPanel();
+  panels.forEach((p) => (p.hidden = true));
+  $('duo-panel').hidden = false;
+}
+
+function hitPartner(x, y) {
+  if (!partner.vrm) return null;
+  const ndc = new THREE.Vector2((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  return raycaster.intersectObject(partner.vrm.scene, true)[0] || null;
+}
+
+// ---------- 対戦 ----------
+let battle = null;
+
+function battleName(rec, fallback) {
+  return (rec && (rec.title || rec.fileName)) || fallback;
+}
+
+function startBattle() {
+  if (!partner.vrm) return setStatus('先に相方を選んでください', true);
+  if (vrmaAction) stopVRMA();
+  battle = { hp: [100, 100], busy: [0, 0], over: false, cpuNext: performance.now() + 1800, spReady: [0, 0] };
+  duo.layout = 'face';
+  applyDuoLayout();
+  frameModel();
+  selectMotion(BATTLE_MOTIONS.fight);
+  partner.setMotion(BATTLE_MOTIONS.fight);
+  panels.forEach((p) => (p.hidden = true));
+  $('battle-result').hidden = true;
+  $('battle-hud').hidden = false;
+  $('battle-pad').hidden = false;
+  document.body.classList.add('in-battle');
+  $('hp-name-0').textContent = battleName(libCache.get(currentModelId), 'あなた');
+  $('hp-name-1').textContent = battleName(partner.rec, 'あいて');
+  renderHP();
+  showBanner('FIGHT!');
+}
+
+function endBattle() {
+  battle = null;
+  $('battle-hud').hidden = true;
+  $('battle-pad').hidden = true;
+  $('battle-result').hidden = true;
+  document.body.classList.remove('in-battle');
+  selectMotion(MOTIONS[0]);
+  partner.setMotion(duo.motion);
+}
+
+function renderHP() {
+  for (const i of [0, 1]) $(`hp-${i}`).style.width = `${Math.max(0, battle.hp[i])}%`;
+  const now = performance.now();
+  document.querySelectorAll('#battle-pad [data-atk]').forEach((b) => {
+    const busy = battle.busy[0] > now || battle.over;
+    const sp = b.dataset.atk === 'special' && battle.spReady[0] > now;
+    b.disabled = busy || sp;
+  });
+}
+
+function setActorMotion(who, m) {
+  if (who === 0) selectMotion(m);
+  else partner.setMotion(m);
+}
+
+function attack(who, kind) {
+  if (!battle || battle.over) return;
+  const now = performance.now();
+  if (battle.busy[who] > now) return;
+  if (kind === 'special' && battle.spReady[who] > now) return;
+  const A = BATTLE_MOTIONS[kind];
+  battle.busy[who] = now + A.dur * 1000;
+  if (kind === 'special') battle.spReady[who] = now + 6000;
+  setActorMotion(who, A);
+  setTimeout(() => {
+    if (!battle || battle.over) return;
+    const def = 1 - who;
+    const dmg = A.dmg + Math.round(Math.random() * 4);
+    battle.hp[def] -= dmg;
+    if (def === 0) reaction = { fn: REACTIONS.hit, t: 0, dur: 0.6 };
+    else partner.react('hit', 0.6);
+    battle.busy[def] = Math.max(battle.busy[def], performance.now() + 350);
+    const p = def === 0 ? actorScreenPos(vrm, 'chest') : actorScreenPos(partner.vrm, 'chest');
+    if (p) hitFx(p.x, p.y, dmg, kind === 'special');
+    renderHP();
+    if (battle.hp[def] <= 0) knockout(def);
+  }, A.impact * 1000);
+  setTimeout(() => {
+    if (battle && !battle.over) setActorMotion(who, BATTLE_MOTIONS.fight);
+    if (battle) renderHP();
+  }, A.dur * 1000);
+  renderHP();
+}
+
+function knockout(loser) {
+  battle.over = true;
+  const winner = 1 - loser;
+  setActorMotion(loser, BATTLE_MOTIONS.ko);
+  setTimeout(() => setActorMotion(winner, MOTIONS.find((m) => m.id === 'banzai')), 500);
+  setTimeout(() => {
+    if (!battle) return;
+    $('battle-result-text').textContent = loser === 1 ? '🏆 WIN!' : '💫 LOSE…';
+    $('battle-result').hidden = false;
+    renderHP();
+  }, 1600);
+  showBanner('K.O.!');
+}
+
+function updateBattle() {
+  if (!battle || battle.over) return;
+  const now = performance.now();
+  renderHP();
+  if (now > battle.cpuNext && battle.busy[1] < now) {
+    const r = Math.random();
+    attack(1, r < 0.12 && battle.spReady[1] < now ? 'special' : r < 0.6 ? 'punch' : 'kick');
+    battle.cpuNext = now + 1700 + Math.random() * 1700;
+  }
+}
+
+function actorScreenPos(v, bone) {
+  if (!v) return null;
+  const n = v.humanoid.getNormalizedBoneNode(bone) || v.humanoid.getNormalizedBoneNode('spine');
+  if (!n) return null;
+  const p = n.getWorldPosition(new THREE.Vector3()).project(camera);
+  return { x: ((p.x + 1) / 2) * window.innerWidth, y: ((1 - p.y) / 2) * window.innerHeight };
+}
+
+function hitFx(x, y, dmg, big) {
+  const layer = $('fx-layer');
+  const boom = document.createElement('span');
+  boom.className = 'boom' + (big ? ' big' : '');
+  boom.textContent = '💥';
+  boom.style.left = `${x}px`;
+  boom.style.top = `${y}px`;
+  const num = document.createElement('span');
+  num.className = 'dmg';
+  num.textContent = `-${dmg}`;
+  num.style.left = `${x}px`;
+  num.style.top = `${y - 30}px`;
+  layer.append(boom, num);
+  setTimeout(() => {
+    boom.remove();
+    num.remove();
+  }, 900);
+}
+
+function showBanner(text) {
+  const b = $('battle-banner');
+  b.textContent = text;
+  b.hidden = false;
+  b.classList.remove('show');
+  void b.offsetWidth;
+  b.classList.add('show');
+  clearTimeout(showBanner._t);
+  showBanner._t = setTimeout(() => (b.hidden = true), 1200);
+}
+
+document.querySelectorAll('#battle-pad [data-atk]').forEach((b) => b.addEventListener('click', () => attack(0, b.dataset.atk)));
+$('btn-battle-quit').addEventListener('click', endBattle);
+$('btn-battle-end').addEventListener('click', endBattle);
+$('btn-battle-again').addEventListener('click', startBattle);
+$('btn-battle').addEventListener('click', startBattle);
+$('btn-duo').addEventListener('click', () => {
+  const p = $('duo-panel');
+  if (!p.hidden) p.hidden = true;
+  else openDuoPanel();
+});
+$('btn-duo-remove').addEventListener('click', removePartner);
+$('btn-duo-change').addEventListener('click', () => {
+  libPickPartner = true;
+  showLibrary([], '相方にするモデルをタップしてください');
+});
+
 // ---------- tap reactions ----------
 const raycaster = new THREE.Raycaster();
 let downInfo = null;
@@ -1248,6 +1514,11 @@ const endPointer = (e) => {
   downInfo = null;
   if (wasPetting || moved > 10 || !quick || !opts.touch || e.type !== 'pointerup') return;
   const hit = hitModel(e.clientX, e.clientY);
+  const phit = hitPartner(e.clientX, e.clientY);
+  if (phit && (!hit || phit.distance < hit.distance)) {
+    if (!battle) partner.react(partnerPart(phit.point), 1.4);
+    return;
+  }
   if (!hit) return;
   const part = (!vrmaAction && motion.reactionPart) || nearestPart(hit.point);
   const res = aff.onTap(nearestPart(hit.point), e.clientX, e.clientY);
@@ -1256,6 +1527,12 @@ const endPointer = (e) => {
 };
 canvas.addEventListener('pointerup', endPointer);
 canvas.addEventListener('pointercancel', endPointer);
+
+function partnerPart(point) {
+  const head = partner.headNode();
+  if (head && point.y > head.getWorldPosition(new THREE.Vector3()).y - 0.05) return 'head';
+  return 'body';
+}
 
 function nearestPart(point) {
   const h = vrm.humanoid;

@@ -2,7 +2,7 @@
 // Same conventions as motions.js (VRM 1.0 orientation, model faces +Z, model's left = +X).
 // Motions may declare `props` ([[handBone, 'gun' | 'sword'], ...]) that the viewer attaches,
 // and set P.fx.flash = [handBone] for a muzzle flash.
-import { stand, keyPose, smooth } from './motions.js';
+import { stand, keyPose, smooth, KF } from './motions.js';
 
 const TAU = Math.PI * 2;
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
@@ -370,3 +370,117 @@ export const ACTION_MOTIONS = [
     },
   },
 ];
+
+// ---------- battle (one-shot moves used by the 2-character fight) ----------
+const FIGHT = {
+  ...KF.stance,
+  leftUpperArm: [0, -1.0, -0.7],
+  leftLowerArm: [0, -1.5, 0],
+  rightUpperArm: [0, 1.0, 0.8],
+  rightLowerArm: [0, 1.7, 0],
+};
+const once = (t, dur) => Math.min(1, t / dur);
+
+export const BATTLE_MOTIONS = {
+  fight: {
+    id: 'b_fight',
+    label: 'ファイティングポーズ',
+    icon: '🥊',
+    fn(P, t) {
+      stand(P, t);
+      keyPose(P, 0, [[0, FIGHT], [1, FIGHT]]);
+      P.move(0, -Math.abs(Math.sin(t * 4)) * 0.02 * P.h, 0);
+      P.hand('both', 'fist');
+      P.face('angry', 0.4);
+    },
+  },
+  punch: {
+    id: 'b_punch',
+    label: 'パンチ',
+    icon: '👊',
+    dur: 0.6,
+    impact: 0.22,
+    dmg: 8,
+    fn(P, t) {
+      stand(P, t);
+      keyPose(P, once(t, 0.6), [
+        [0, FIGHT],
+        [0.3, KF.punchR],
+        [0.6, KF.punchR],
+        [1, FIGHT],
+      ]);
+      P.move(0, 0, Math.sin(once(t, 0.6) * Math.PI) * 0.12 * P.h);
+      P.hand('both', 'fist');
+      P.face('angry', 0.9);
+    },
+  },
+  kick: {
+    id: 'b_kick',
+    label: 'キック',
+    icon: '🦵',
+    dur: 0.9,
+    impact: 0.4,
+    dmg: 13,
+    fn(P, t) {
+      stand(P, t);
+      keyPose(P, once(t, 0.9), [
+        [0, FIGHT],
+        [0.3, KF.kickChamber],
+        [0.45, KF.kick],
+        [0.7, KF.kick],
+        [1, FIGHT],
+      ]);
+      P.hand('both', 'fist');
+      P.face('angry', 0.9);
+      P.face('aa', 0.5);
+    },
+  },
+  special: {
+    id: 'b_special',
+    label: '必殺',
+    icon: '🌪️',
+    dur: 1.3,
+    impact: 0.8,
+    dmg: 24,
+    fn(P, t) {
+      stand(P, t);
+      const p = once(t, 1.3);
+      keyPose(P, 0, [[0, FIGHT], [1, FIGHT]]);
+      const air = p > 0.2 && p < 0.85 ? (p - 0.2) / 0.65 : -1;
+      if (air >= 0) {
+        const k = Math.min(1, Math.sin(air * Math.PI) * 2);
+        P.set('hips', 0, -smooth(air) * Math.PI * 2, 0.25 * k);
+        P.set('rightUpperLeg', -0.2 * k, 0, -1.5 * k);
+        P.set('rightLowerLeg', 0.05, 0, 0);
+        P.set('leftUpperLeg', -1.0 * k, 0, 0);
+        P.set('leftLowerLeg', 1.8 * k, 0, 0);
+        P.set('leftUpperArm', 0, 0, -0.3);
+        P.set('rightUpperArm', 0, 0, 0.6);
+        P.move(0, Math.sin(air * Math.PI) * 0.45 * P.h, Math.sin(air * Math.PI) * 0.15 * P.h);
+      }
+      P.hand('both', 'fist');
+      P.face('angry', 1);
+      P.face('aa', air >= 0 ? 0.8 : 0);
+    },
+  },
+  ko: {
+    id: 'b_ko',
+    label: 'ダウン',
+    icon: '😵',
+    fn(P, t) {
+      stand(P, 0, 0);
+      const k = smooth(once(t, 0.8));
+      P.set('hips', -1.45 * k, 0, 0);
+      P.move(0, -(P.h - 0.13) * k, -0.25 * P.h * k);
+      P.set('leftUpperArm', 0, 0, -1.25 + 0.9 * k);
+      P.set('rightUpperArm', 0, 0, 1.25 - 0.9 * k);
+      P.set('leftUpperLeg', 0, 0, 0.15 * k);
+      P.set('rightUpperLeg', -0.3 * k, 0, -0.1 * k);
+      P.set('rightLowerLeg', 0.6 * k, 0, 0);
+      P.set('head', -0.2 * k, 0.4 * k, 0);
+      P.hand('both', 'open');
+      P.face('blink', k);
+      P.face('sad', 0.6 * k);
+    },
+  },
+};

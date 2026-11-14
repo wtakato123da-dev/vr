@@ -29,7 +29,7 @@
 <!-- モデル一覧 -->
 <div id="library-panel" class="panel tall" hidden>
   <div class="panel-head"><span>モデル一覧</span>
-    <span><button id="btn-lib-edit" class="small">整理</button><button class="small close">✕</button></span></div>
+    <span><button id="btn-lib-duo" class="small">👯 2体</button><button id="btn-lib-edit" class="small">整理</button><button class="small close">✕</button></span></div>
   <div id="lib-note" class="note" hidden></div>
   <div id="lib-grid" class="lib-grid"></div>
   <div class="hint">開いたモデルは自動でここに保存されます。「整理」から削除できます。</div>
@@ -115,6 +115,44 @@
     <button id="btn-studio-delete" class="small" hidden>このモーションを削除</button>
   </div>
 </div>
+
+<!-- 2体モード -->
+<div id="duo-panel" class="panel tall" hidden>
+  <div class="panel-head"><span>👯 2体モード</span><button class="small close">✕</button></div>
+  <div class="sub-head">並び方</div>
+  <div id="duo-layout" class="chip-row"></div>
+  <div class="sub-head">相方の動き</div>
+  <div id="duo-mode" class="chip-row"></div>
+  <div id="duo-motions-wrap" hidden>
+    <div class="sub-head">相方のモーション</div>
+    <div id="duo-motions" class="chip-grid small-chips"></div>
+  </div>
+  <div class="row">
+    <button id="btn-battle" class="small accent">⚔️ 対戦スタート</button>
+    <button id="btn-duo-change" class="small">相方を変える</button>
+    <button id="btn-duo-remove" class="small">相方を消す</button>
+  </div>
+  <div class="hint">シンクロ＝メインと同じ動き、ミラー＝左右反転、別々＝相方だけ好きなモーション。<br>対戦は下のボタンで技を出して、相手の体力を0にすると勝ち！</div>
+</div>
+
+<!-- 対戦 -->
+<div id="battle-hud" hidden>
+  <div class="hp"><div class="hp-name" id="hp-name-0">あなた</div><div class="hp-bar"><div class="hp-fill" id="hp-0"></div></div></div>
+  <div class="vs">VS</div>
+  <div class="hp right"><div class="hp-name" id="hp-name-1">あいて</div><div class="hp-bar"><div class="hp-fill" id="hp-1"></div></div></div>
+</div>
+<div id="battle-pad" hidden>
+  <button data-atk="punch">👊<span>パンチ</span></button>
+  <button data-atk="kick">🦵<span>キック</span></button>
+  <button data-atk="special">🌪️<span>必殺</span></button>
+  <button id="btn-battle-quit" class="quit">✕<span>やめる</span></button>
+</div>
+<div id="battle-banner" hidden></div>
+<div id="battle-result" hidden>
+  <div id="battle-result-text"></div>
+  <div class="row"><button id="btn-battle-again" class="accent">もう一回</button><button id="btn-battle-end">やめる</button></div>
+</div>
+<button id="btn-duo" hidden>👯</button>
 
 <!-- 設定 -->
 <div id="settings-panel" class="panel" hidden>

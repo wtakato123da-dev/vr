@@ -117,6 +117,27 @@ export function mirrorPose(P) {
   return P;
 }
 
+// Mirror a pose left/right (for the partner's ミラー mode): swap left*/right* bones,
+// negate y and z rotations and the sideways hips offset.
+export function mirrorLR(P) {
+  const out = new Map();
+  for (const [b, e] of P.rot) {
+    const nb = b.startsWith('left') ? 'right' + b.slice(4) : b.startsWith('right') ? 'left' + b.slice(5) : b;
+    if (e.isQuaternion) out.set(nb, { x: e.x, y: -e.y, z: -e.z, w: e.w, isQuaternion: true });
+    else out.set(nb, [e[0], -e[1], -e[2]]);
+  }
+  P.rot = out;
+  P.hips[0] = -P.hips[0];
+  const h = P.hands;
+  P.hands = { left: h.right, right: h.left };
+  const ex = {};
+  for (const [n, v] of Object.entries(P.expr)) {
+    ex[n === 'blinkLeft' ? 'blinkRight' : n === 'blinkRight' ? 'blinkLeft' : n] = v;
+  }
+  P.expr = ex;
+  return P;
+}
+
 // ---------- base stance ----------
 export function stand(P, t, amount = 1) {
   const breath = Math.sin(t * 1.6) * amount;
@@ -162,7 +183,7 @@ const KF_LEGS = {
 };
 const KF_CHAMBER_R = { rightUpperArm: [0.5, 0, 1.25], rightLowerArm: [0, 1.8, 0] };
 const KF_CHAMBER_L = { leftUpperArm: [0.5, 0, -1.25], leftLowerArm: [0, -1.8, 0] };
-const KF = {
+export const KF = {
   stance: {
     ...KF_LEGS,
     leftUpperArm: [0, -1.2, -0.3],
@@ -801,6 +822,18 @@ export const MOTIONS = [
 
 // ---------- tap reactions (additive, short) ----------
 export const REACTIONS = {
+  // knocked back by a hit (battle)
+  hit(P, k) {
+    P.add('spine', -0.3 * k, 0, 0.1 * k);
+    P.add('chest', -0.15 * k, 0, 0);
+    P.add('head', -0.3 * k, 0, -0.15 * k);
+    P.add('leftUpperArm', 0.4 * k, 0, 0.5 * k);
+    P.add('rightUpperArm', 0.4 * k, 0, -0.5 * k);
+    P.move(0, -0.03 * k, -0.12 * k);
+    P.face('surprised', k);
+    P.face('blink', 0.6 * k);
+    P.face('aa', 0.6 * k);
+  },
   head(P, k) {
     P.add('neck', 0, 0, 0.12 * k);
     P.add('head', 0.1 * k, 0, 0.2 * k);
