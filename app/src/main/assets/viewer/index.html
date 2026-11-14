@@ -137,15 +137,25 @@
 
 <!-- 対戦 -->
 <div id="battle-hud" hidden>
-  <div class="hp"><div class="hp-name" id="hp-name-0">あなた</div><div class="hp-bar"><div class="hp-fill" id="hp-0"></div></div></div>
-  <div class="vs">VS</div>
-  <div class="hp right"><div class="hp-name" id="hp-name-1">あいて</div><div class="hp-bar"><div class="hp-fill" id="hp-1"></div></div></div>
+  <div class="hp"><div class="hp-name" id="hp-name-0">あなた</div><div class="hp-bar"><div class="hp-fill" id="hp-0"></div></div>
+    <div class="sp-bar"><div class="sp-fill" id="sp-0"></div></div><div class="combo" id="combo-0"></div></div>
+  <div class="vs">VS<button id="btn-battle-quit">✕</button></div>
+  <div class="hp right"><div class="hp-name" id="hp-name-1">あいて</div><div class="hp-bar"><div class="hp-fill" id="hp-1"></div></div>
+    <div class="sp-bar"><div class="sp-fill" id="sp-1"></div></div><div class="combo" id="combo-1"></div></div>
 </div>
+<div id="battle-help" hidden>長押し：◀▶ 移動・🛡 ガード<br>▶まえ ＋ 🦵 ＝ 飛び蹴り ／ 3ヒット後に 🦵 ＝ フィニッシュ<br>攻撃を当てる・受けると必殺ゲージがたまる</div>
 <div id="battle-pad" hidden>
-  <button data-atk="punch">👊<span>パンチ</span></button>
-  <button data-atk="kick">🦵<span>キック</span></button>
-  <button data-atk="special">🌪️<span>必殺</span></button>
-  <button id="btn-battle-quit" class="quit">✕<span>やめる</span></button>
+  <div class="pad-left">
+    <button data-move="-1">◀<span>うしろ</span></button>
+    <button id="btn-guard">🛡️<span>ガード</span></button>
+    <button data-move="1">▶<span>まえ</span></button>
+  </div>
+  <div class="pad-right">
+    <button data-atk="punch">👊<span>パンチ</span></button>
+    <button data-atk="kick">🦵<span>キック</span></button>
+    <button data-atk="upper">⬆️<span>アッパー</span></button>
+    <button data-atk="special" id="btn-sp">🌪️<span>必殺</span></button>
+  </div>
 </div>
 <div id="battle-banner" hidden></div>
 <div id="battle-result" hidden>

@@ -1256,7 +1256,7 @@ function updateDuo(dt) {
     o.mirror = duo.mode === 'mirror';
   }
   partner.update(dt, o);
-  if (battle) updateBattle();
+  if (battle) updateBattle(dt);
 }
 
 function renderDuoPanel() {
@@ -1313,7 +1313,18 @@ function hitPartner(x, y) {
 }
 
 // ---------- 対戦 ----------
+// Fighters: 0 = main (left, faces +X), 1 = partner (right, faces -X).
+// Distances are scaled by the models' hips height (u).
 let battle = null;
+const BM = BATTLE_MOTIONS;
+
+function hipsH(i) {
+  const r = i === 0 ? hipsRest : partner.hipsRest;
+  return r ? r.y : 0.9;
+}
+const unitLen = () => (hipsH(0) + hipsH(1)) / 2;
+const towards = (i) => (i === 0 ? 1 : -1);
+const newFighter = (x) => ({ x, act: null, stunUntil: 0, guard: false, moveDir: 0, pushV: 0, combo: 0, lastHit: 0, jabAlt: false, cur: null });
 
 function battleName(rec, fallback) {
   return (rec && (rec.title || rec.fileName)) || fallback;
@@ -1322,12 +1333,21 @@ function battleName(rec, fallback) {
 function startBattle() {
   if (!partner.vrm) return setStatus('先に相方を選んでください', true);
   if (vrmaAction) stopVRMA();
-  battle = { hp: [100, 100], busy: [0, 0], over: false, cpuNext: performance.now() + 1800, spReady: [0, 0] };
+  const u = unitLen();
+  battle = {
+    u,
+    hp: [100, 100],
+    sp: [0, 0],
+    f: [newFighter(-0.65 * u), newFighter(0.65 * u)],
+    over: false,
+    camX: 0,
+    cpu: { next: performance.now() + 1500, guardUntil: 0, queue: [] },
+  };
   duo.layout = 'face';
-  applyDuoLayout();
+  vrm.scene.rotation.y = mainBaseRotY + Math.PI / 2;
+  placeFighters();
   frameModel();
-  selectMotion(BATTLE_MOTIONS.fight);
-  partner.setMotion(BATTLE_MOTIONS.fight);
+  battle.camX = controls.target.x;
   panels.forEach((p) => (p.hidden = true));
   $('battle-result').hidden = true;
   $('battle-hud').hidden = false;
@@ -1335,7 +1355,11 @@ function startBattle() {
   document.body.classList.add('in-battle');
   $('hp-name-0').textContent = battleName(libCache.get(currentModelId), 'あなた');
   $('hp-name-1').textContent = battleName(partner.rec, 'あいて');
-  renderHP();
+  const help = $('battle-help');
+  help.hidden = false;
+  clearTimeout(startBattle._t);
+  startBattle._t = setTimeout(() => (help.hidden = true), 7000);
+  renderHUD();
   showBanner('FIGHT!');
 }
 
@@ -1344,78 +1368,230 @@ function endBattle() {
   $('battle-hud').hidden = true;
   $('battle-pad').hidden = true;
   $('battle-result').hidden = true;
+  $('battle-help').hidden = true;
   document.body.classList.remove('in-battle');
+  applyDuoLayout();
+  frameModel();
   selectMotion(MOTIONS[0]);
   partner.setMotion(duo.motion);
 }
 
-function renderHP() {
-  for (const i of [0, 1]) $(`hp-${i}`).style.width = `${Math.max(0, battle.hp[i])}%`;
-  const now = performance.now();
-  document.querySelectorAll('#battle-pad [data-atk]').forEach((b) => {
-    const busy = battle.busy[0] > now || battle.over;
-    const sp = b.dataset.atk === 'special' && battle.spReady[0] > now;
-    b.disabled = busy || sp;
-  });
+function placeFighters() {
+  vrm.scene.position.set(battle.f[0].x, 0, 0);
+  partner.place(battle.f[1].x, -Math.PI / 2);
 }
 
-function setActorMotion(who, m) {
-  if (who === 0) selectMotion(m);
+function setFighterMotion(i, m) {
+  const f = battle.f[i];
+  if (f.cur === m) return;
+  f.cur = m;
+  if (i === 0) selectMotion(m);
   else partner.setMotion(m);
 }
 
-function attack(who, kind) {
+function attack(i, kind) {
   if (!battle || battle.over) return;
+  const f = battle.f[i];
   const now = performance.now();
-  if (battle.busy[who] > now) return;
-  if (kind === 'special' && battle.spReady[who] > now) return;
-  const A = BATTLE_MOTIONS[kind];
-  battle.busy[who] = now + A.dur * 1000;
-  if (kind === 'special') battle.spReady[who] = now + 6000;
-  setActorMotion(who, A);
-  setTimeout(() => {
-    if (!battle || battle.over) return;
-    const def = 1 - who;
-    const dmg = A.dmg + Math.round(Math.random() * 4);
-    battle.hp[def] -= dmg;
-    if (def === 0) reaction = { fn: REACTIONS.hit, t: 0, dur: 0.6 };
-    else partner.react('hit', 0.6);
-    battle.busy[def] = Math.max(battle.busy[def], performance.now() + 350);
-    const p = def === 0 ? actorScreenPos(vrm, 'chest') : actorScreenPos(partner.vrm, 'chest');
-    if (p) hitFx(p.x, p.y, dmg, kind === 'special');
-    renderHP();
-    if (battle.hp[def] <= 0) knockout(def);
-  }, A.impact * 1000);
-  setTimeout(() => {
-    if (battle && !battle.over) setActorMotion(who, BATTLE_MOTIONS.fight);
-    if (battle) renderHP();
-  }, A.dur * 1000);
-  renderHP();
+  if (f.act || f.stunUntil > now) return;
+  let move;
+  let finisher = false;
+  if (kind === 'punch') {
+    move = f.jabAlt ? BM.jabL : BM.jabR;
+    f.jabAlt = !f.jabAlt;
+  } else if (kind === 'kick') {
+    if (f.combo >= 3 && now - f.lastHit < 1300) {
+      move = BM.kick;
+      finisher = true;
+    } else move = f.moveDir > 0 ? BM.dashkick : BM.kick;
+  } else if (kind === 'upper') move = BM.upper;
+  else if (kind === 'special') {
+    if (battle.sp[i] < 100) return;
+    battle.sp[i] = 0;
+    move = BM.special;
+    showBanner(i === 0 ? '必殺！' : '必殺！！');
+  } else return;
+  f.guard = false;
+  f.act = { move, t0: now, hitDone: false, finisher };
+  setFighterMotion(i, move);
+  if (finisher) comboText(i, 'FINISH!', true);
+  // the CPU sometimes sees it coming and guards
+  if (i === 0) {
+    const g = battle.f[1];
+    const d = battle.f[1].x - battle.f[0].x;
+    if (!g.act && g.stunUntil < now && d < (move.range + 0.3) * battle.u && Math.random() < (kind === 'special' ? 0.45 : 0.25)) {
+      battle.cpu.guardUntil = now + move.dur * 1000 + 150;
+    }
+  }
+  renderHUD();
+}
+
+function resolveHit(i) {
+  const f = battle.f[i];
+  const move = f.act.move;
+  const di = 1 - i;
+  const d = battle.f[di];
+  const now = performance.now();
+  const dist = Math.abs(d.x - f.x);
+  const p = actorScreenPos(di === 0 ? vrm : partner.vrm, 'chest');
+  if (dist > move.range * battle.u) {
+    if (p) floatText(p.x, p.y - 20, 'MISS', 'miss');
+    f.combo = 0;
+    return;
+  }
+  const away = Math.sign(d.x - f.x) || towards(i);
+  if (d.guard && !d.act && d.stunUntil < now) {
+    const chip = Math.max(1, Math.round(move.dmg * 0.15));
+    battle.hp[di] -= chip;
+    d.pushV = away * move.push * battle.u * 3;
+    battle.sp[di] = Math.min(100, battle.sp[di] + 6);
+    f.combo = 0;
+    if (p) floatText(p.x, p.y - 20, 'GUARD', 'guard');
+    if (p) hitFx(p.x, p.y, chip, false, '🛡️');
+  } else {
+    let dmg = move.dmg + Math.round(Math.random() * 3);
+    if (f.act.finisher) dmg = Math.round(dmg * 1.7);
+    if (i === 1) dmg = Math.max(1, Math.round(dmg * 0.8)); // CPU hits a bit softer
+    battle.hp[di] -= dmg;
+    // interrupt the defender
+    d.act = null;
+    d.guard = false;
+    const stun = move.stun + (f.act.finisher ? 0.4 : 0);
+    d.stunUntil = now + stun * 1000;
+    d.pushV = away * (move.push + (f.act.finisher ? 0.3 : 0)) * battle.u * 6;
+    if (di === 0) reaction = { fn: REACTIONS.hit, t: 0, dur: Math.max(0.5, stun) };
+    else partner.react('hit', Math.max(0.5, stun));
+    f.combo = now - f.lastHit < 1300 ? f.combo + 1 : 1;
+    f.lastHit = now;
+    d.combo = 0;
+    if (f.combo >= 2) comboText(i, `${f.combo} HITS!`, f.combo >= 4);
+    battle.sp[i] = Math.min(100, battle.sp[i] + move.gain);
+    battle.sp[di] = Math.min(100, battle.sp[di] + move.gain * 0.5);
+    if (p) hitFx(p.x, p.y, dmg, move === BM.special || f.act.finisher);
+  }
+  renderHUD();
+  if (battle.hp[di] <= 0) knockout(di);
 }
 
 function knockout(loser) {
   battle.over = true;
+  battle.hp[loser] = 0;
   const winner = 1 - loser;
-  setActorMotion(loser, BATTLE_MOTIONS.ko);
-  setTimeout(() => setActorMotion(winner, MOTIONS.find((m) => m.id === 'banzai')), 500);
+  battle.f[loser].act = null;
+  battle.f[winner].act = null;
+  setFighterMotion(loser, BM.ko);
+  setTimeout(() => battle && setFighterMotion(winner, MOTIONS.find((m) => m.id === 'banzai')), 500);
   setTimeout(() => {
     if (!battle) return;
     $('battle-result-text').textContent = loser === 1 ? '🏆 WIN!' : '💫 LOSE…';
     $('battle-result').hidden = false;
-    renderHP();
   }, 1600);
   showBanner('K.O.!');
+  renderHUD();
 }
 
-function updateBattle() {
-  if (!battle || battle.over) return;
+function updateBattle(dt) {
+  if (!battle) return;
   const now = performance.now();
-  renderHP();
-  if (now > battle.cpuNext && battle.busy[1] < now) {
-    const r = Math.random();
-    attack(1, r < 0.12 && battle.spReady[1] < now ? 'special' : r < 0.6 ? 'punch' : 'kick');
-    battle.cpuNext = now + 1700 + Math.random() * 1700;
+  const u = battle.u;
+  if (!battle.over) cpuThink(now);
+  for (const i of [0, 1]) {
+    const f = battle.f[i];
+    if (battle.over) {
+      f.moveDir = 0;
+    } else if (f.act) {
+      const t = (now - f.act.t0) / 1000;
+      const mv = f.act.move;
+      if (mv.advance && t < mv.dur * 0.7) f.x += towards(i) * ((mv.advance * u) / (mv.dur * 0.7)) * dt;
+      if (!f.act.hitDone && t >= mv.impact) {
+        f.act.hitDone = true;
+        resolveHit(i);
+        if (!battle) return;
+      }
+      if (f.act && t >= mv.dur) f.act = null;
+    } else if (f.stunUntil < now && !f.guard && f.moveDir) {
+      f.x += towards(i) * f.moveDir * 1.1 * u * dt;
+    }
+    f.x += f.pushV * dt;
+    f.pushV *= Math.exp(-dt * 9);
+    if (!battle.over) {
+      const m = f.act ? f.act.move : f.stunUntil > now ? BM.fight : f.guard ? BM.guard : f.moveDir ? BM.step : BM.fight;
+      setFighterMotion(i, m);
+    }
   }
+  // keep apart and on stage
+  const minD = 0.55 * u;
+  const lim = 2.4 * u;
+  const [a, b] = battle.f;
+  if (b.x - a.x < minD) {
+    const c = (a.x + b.x) / 2;
+    a.x = c - minD / 2;
+    b.x = c + minD / 2;
+  }
+  a.x = Math.max(-lim, Math.min(lim - minD, a.x));
+  b.x = Math.max(-lim + minD, Math.min(lim, b.x));
+  placeFighters();
+  // camera follows the middle of the two
+  const cx = (a.x + b.x) / 2;
+  const dx = (cx - battle.camX) * Math.min(1, dt * 5);
+  battle.camX += dx;
+  camera.position.x += dx;
+  controls.target.x += dx;
+  renderHUD();
+}
+
+function cpuThink(now) {
+  const c = battle.cpu;
+  const f = battle.f[1];
+  const u = battle.u;
+  f.guard = c.guardUntil > now && !f.act && f.stunUntil < now;
+  if (f.act || f.stunUntil > now || f.guard) return;
+  if (c.queue.length && now > c.next - 300) {
+    attack(1, c.queue.shift());
+    c.next = now + 350;
+    return;
+  }
+  if (now < c.next) return;
+  f.moveDir = 0;
+  const dist = f.x - battle.f[0].x;
+  const r = Math.random();
+  if (battle.sp[1] >= 100 && dist < 1.35 * u && r < 0.5) {
+    attack(1, 'special');
+  } else if (dist > 1.25 * u) {
+    if (dist < 1.5 * u && r < 0.25) {
+      f.moveDir = 1;
+      attack(1, 'kick');
+    } else f.moveDir = 1;
+    c.next = now + 300 + Math.random() * 400;
+    return;
+  } else if (r < 0.3) {
+    c.queue = Math.random() < 0.5 ? ['punch', 'punch'] : ['punch', 'punch', 'kick'];
+    attack(1, c.queue.shift());
+  } else if (r < 0.48) attack(1, 'kick');
+  else if (r < 0.6) attack(1, 'upper');
+  else if (r < 0.75) {
+    f.moveDir = -1;
+  } else if (r < 0.88) {
+    c.guardUntil = now + 600 + Math.random() * 500;
+  }
+  c.next = now + 900 + Math.random() * 900;
+}
+
+function renderHUD() {
+  if (!battle) return;
+  for (const i of [0, 1]) {
+    $(`hp-${i}`).style.width = `${Math.max(0, battle.hp[i])}%`;
+    const sp = $(`sp-${i}`);
+    sp.style.width = `${battle.sp[i]}%`;
+    sp.parentElement.classList.toggle('full', battle.sp[i] >= 100);
+  }
+  const now = performance.now();
+  const f = battle.f[0];
+  const busy = battle.over || !!f.act || f.stunUntil > now;
+  document.querySelectorAll('#battle-pad [data-atk]').forEach((b) => {
+    b.disabled = busy || (b.dataset.atk === 'special' && battle.sp[0] < 100);
+  });
+  $('btn-sp').classList.toggle('ready', battle.sp[0] >= 100);
 }
 
 function actorScreenPos(v, bone) {
@@ -1426,23 +1602,35 @@ function actorScreenPos(v, bone) {
   return { x: ((p.x + 1) / 2) * window.innerWidth, y: ((1 - p.y) / 2) * window.innerHeight };
 }
 
-function hitFx(x, y, dmg, big) {
+function hitFx(x, y, dmg, big, icon = '💥') {
   const layer = $('fx-layer');
   const boom = document.createElement('span');
   boom.className = 'boom' + (big ? ' big' : '');
-  boom.textContent = '💥';
+  boom.textContent = icon;
   boom.style.left = `${x}px`;
   boom.style.top = `${y}px`;
-  const num = document.createElement('span');
-  num.className = 'dmg';
-  num.textContent = `-${dmg}`;
-  num.style.left = `${x}px`;
-  num.style.top = `${y - 30}px`;
-  layer.append(boom, num);
-  setTimeout(() => {
-    boom.remove();
-    num.remove();
-  }, 900);
+  layer.append(boom);
+  setTimeout(() => boom.remove(), 900);
+  floatText(x, y - 30, `-${dmg}`, 'dmg');
+}
+
+function floatText(x, y, text, cls) {
+  const el = document.createElement('span');
+  el.className = cls;
+  el.textContent = text;
+  el.style.left = `${x}px`;
+  el.style.top = `${y}px`;
+  $('fx-layer').append(el);
+  setTimeout(() => el.remove(), 900);
+}
+
+function comboText(i, text, big) {
+  const el = $(`combo-${i}`);
+  el.textContent = text;
+  el.classList.remove('show', 'big');
+  void el.offsetWidth;
+  el.classList.add('show');
+  if (big) el.classList.add('big');
 }
 
 function showBanner(text) {
@@ -1456,7 +1644,40 @@ function showBanner(text) {
   showBanner._t = setTimeout(() => (b.hidden = true), 1200);
 }
 
-document.querySelectorAll('#battle-pad [data-atk]').forEach((b) => b.addEventListener('click', () => attack(0, b.dataset.atk)));
+// controls: hold buttons for move / guard, press for attacks
+function holdButton(el, on, off) {
+  el.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    el.setPointerCapture && el.setPointerCapture(e.pointerId);
+    el.classList.add('held');
+    on();
+  });
+  const end = () => {
+    el.classList.remove('held');
+    off();
+  };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+  el.addEventListener('lostpointercapture', end);
+}
+document.querySelectorAll('#battle-pad [data-move]').forEach((b) =>
+  holdButton(
+    b,
+    () => battle && (battle.f[0].moveDir = parseInt(b.dataset.move, 10)),
+    () => battle && (battle.f[0].moveDir = 0)
+  )
+);
+holdButton(
+  $('btn-guard'),
+  () => battle && (battle.f[0].guard = true),
+  () => battle && (battle.f[0].guard = false)
+);
+document.querySelectorAll('#battle-pad [data-atk]').forEach((b) =>
+  b.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    attack(0, b.dataset.atk);
+  })
+);
 $('btn-battle-quit').addEventListener('click', endBattle);
 $('btn-battle-end').addEventListener('click', endBattle);
 $('btn-battle-again').addEventListener('click', startBattle);

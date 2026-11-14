@@ -484,3 +484,136 @@ export const BATTLE_MOTIONS = {
     },
   },
 };
+
+// ---------- battle v2: more moves, guard, steps ----------
+const JAB_R = { ...FIGHT, rightUpperArm: [0, 1.5, 0.1], rightLowerArm: [0, 0, 0], spine: [0, 0.25, 0], head: [0, -0.2, 0] };
+const JAB_L = { ...FIGHT, leftUpperArm: [0, -1.5, -0.1], leftLowerArm: [0, 0, 0], spine: [0, -0.25, 0], head: [0, 0.2, 0] };
+const UPPER_LOAD = {
+  ...FIGHT,
+  rightUpperArm: [0.5, 0.6, 1.2],
+  rightLowerArm: [0, 1.9, 0],
+  spine: [0.25, 0.2, 0],
+  leftUpperLeg: [-0.8, 0, 0.3],
+  rightUpperLeg: [-0.8, 0, -0.3],
+  leftLowerLeg: [1.5, 0, 0],
+  rightLowerLeg: [1.5, 0, 0],
+  _hips: [0, -0.2, 0],
+};
+const UPPER_HIT = {
+  ...FIGHT,
+  rightUpperArm: [-1.1, 1.5, 0],
+  rightLowerArm: [0, 1.0, 0],
+  spine: [-0.2, -0.1, 0],
+  head: [-0.2, 0, 0],
+  leftUpperLeg: [-0.1, 0, 0.15],
+  rightUpperLeg: [0.1, 0, -0.15],
+  leftLowerLeg: [0.1, 0, 0],
+  rightLowerLeg: [0.1, 0, 0],
+  leftFoot: [0.3, 0, 0],
+  rightFoot: [0.3, 0, 0],
+  _hips: [0, 0.03, 0],
+};
+const GUARD = {
+  ...KF_LEGS_LIGHT(),
+  rightUpperArm: [-0.55, 1.15, 0.35],
+  rightLowerArm: [0, 2.0, 0],
+  leftUpperArm: [-0.55, -1.15, -0.35],
+  leftLowerArm: [0, -2.0, 0],
+  spine: [0.15, 0, 0],
+  head: [0.2, 0, 0],
+};
+function KF_LEGS_LIGHT() {
+  return {
+    leftUpperLeg: [-0.45, 0, 0.25],
+    rightUpperLeg: [-0.45, 0, -0.25],
+    leftLowerLeg: [0.8, 0, 0],
+    rightLowerLeg: [0.8, 0, 0],
+    leftFoot: [-0.35, 0, -0.15],
+    rightFoot: [-0.35, 0, 0.15],
+    _hips: [0, -0.12, 0],
+  };
+}
+
+// Every attack: dur (s), impact (s), dmg, range (× hips height), stun (s), push (× hips height), gain (special gauge)
+Object.assign(BATTLE_MOTIONS, {
+  jabR: {
+    id: 'b_jabR', label: 'ジャブ', icon: '👊', dur: 0.42, impact: 0.15, dmg: 5, range: 1.05, stun: 0.3, push: 0.08, gain: 8,
+    fn(P, t) {
+      stand(P, t);
+      keyPose(P, once(t, 0.42), [[0, FIGHT], [0.3, JAB_R], [0.55, JAB_R], [1, FIGHT]]);
+      P.hand('both', 'fist');
+      P.face('angry', 0.8);
+    },
+  },
+  jabL: {
+    id: 'b_jabL', label: 'ジャブ', icon: '👊', dur: 0.42, impact: 0.15, dmg: 5, range: 1.05, stun: 0.3, push: 0.08, gain: 8,
+    fn(P, t) {
+      stand(P, t);
+      keyPose(P, once(t, 0.42), [[0, FIGHT], [0.3, JAB_L], [0.55, JAB_L], [1, FIGHT]]);
+      P.hand('both', 'fist');
+      P.face('angry', 0.8);
+    },
+  },
+  upper: {
+    id: 'b_upper', label: 'アッパー', icon: '⬆️', dur: 0.75, impact: 0.33, dmg: 12, range: 0.95, stun: 0.6, push: 0.25, gain: 14, launch: true,
+    fn(P, t) {
+      stand(P, t);
+      keyPose(P, once(t, 0.75), [[0, FIGHT], [0.25, UPPER_LOAD], [0.45, UPPER_HIT], [0.7, UPPER_HIT], [1, FIGHT]]);
+      P.hand('both', 'fist');
+      P.face('angry', 1);
+      P.face('aa', once(t, 0.75) > 0.35 && once(t, 0.75) < 0.7 ? 0.7 : 0);
+    },
+  },
+  dashkick: {
+    id: 'b_dashkick', label: '飛び蹴り', icon: '🦶', dur: 0.85, impact: 0.42, dmg: 14, range: 1.45, stun: 0.5, push: 0.3, gain: 14, advance: 0.7,
+    fn(P, t) {
+      stand(P, t);
+      const p = once(t, 0.85);
+      const air = p > 0.15 && p < 0.75 ? (p - 0.15) / 0.6 : -1;
+      keyPose(P, 0, [[0, FIGHT], [1, FIGHT]]);
+      if (air >= 0) {
+        const k = Math.min(1, Math.sin(air * Math.PI) * 1.8);
+        P.set('rightUpperLeg', -1.5 * k, 0, 0);
+        P.set('rightLowerLeg', 0.1, 0, 0);
+        P.set('rightFoot', 0.5 * k, 0, 0);
+        P.set('leftUpperLeg', -1.3 * k, 0, 0);
+        P.set('leftLowerLeg', 2.1 * k, 0, 0);
+        P.set('spine', -0.35 * k, 0, 0);
+        P.set('head', 0.3 * k, 0, 0);
+        P.move(0, Math.sin(air * Math.PI) * 0.35 * P.h, 0);
+      }
+      P.hand('both', 'fist');
+      P.face('angry', 1);
+      P.face('aa', air >= 0 ? 0.7 : 0);
+    },
+  },
+  guard: {
+    id: 'b_guard', label: 'ガード', icon: '🛡️',
+    fn(P, t) {
+      stand(P, t);
+      keyPose(P, 0, [[0, GUARD], [1, GUARD]]);
+      P.hand('both', 'fist');
+      P.face('angry', 0.6);
+      P.face('blink', 0.3);
+    },
+  },
+  step: {
+    id: 'b_step', label: 'ステップ', icon: '👣',
+    fn(P, t) {
+      stand(P, t);
+      keyPose(P, 0, [[0, FIGHT], [1, FIGHT]]);
+      const s = Math.sin(t * 12);
+      P.add('leftUpperLeg', -Math.max(0, s) * 0.35, 0, 0);
+      P.add('rightUpperLeg', -Math.max(0, -s) * 0.35, 0, 0);
+      P.add('leftLowerLeg', Math.max(0, s) * 0.5, 0, 0);
+      P.add('rightLowerLeg', Math.max(0, -s) * 0.5, 0, 0);
+      P.move(0, Math.abs(s) * 0.02 * P.h, 0);
+      P.hand('both', 'fist');
+      P.face('angry', 0.4);
+    },
+  },
+});
+// existing moves get range/stun/push/gain
+Object.assign(BATTLE_MOTIONS.kick, { range: 1.3, stun: 0.45, push: 0.18, gain: 12 });
+Object.assign(BATTLE_MOTIONS.special, { dmg: 26, range: 1.4, stun: 0.9, push: 0.5, gain: 0, launch: true });
+Object.assign(BATTLE_MOTIONS.punch, { range: 1.1, stun: 0.35, push: 0.12, gain: 10 });
