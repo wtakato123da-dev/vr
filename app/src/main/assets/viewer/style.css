@@ -133,19 +133,30 @@ input.text { flex: 1; min-width: 0; font: inherit; font-size: 14px; color: var(-
 .vs { font-weight: 900; font-style: italic; color: #ffd34d; text-shadow: 0 2px 4px #000; }
 body.in-battle #aff-gauge, body.in-battle #btn-duo, body.in-battle #bubble { display: none; }
 body.in-battle #toolbar { display: none; }
-#battle-pad { position: fixed; left: 8px; right: 8px; bottom: calc(env(safe-area-inset-bottom) + 12px); display: flex;
-  justify-content: space-between; align-items: flex-end; gap: 10px; touch-action: none; user-select: none; }
+#battle-pad { position: fixed; left: 10px; right: 10px; bottom: calc(env(safe-area-inset-bottom) + 14px); display: flex;
+  justify-content: space-between; align-items: flex-end; gap: 10px; touch-action: none; user-select: none; -webkit-user-select: none; }
 #battle-pad[hidden] { display: none; }
-#battle-pad button { display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 22px;
-  border-radius: 50%; width: 56px; height: 56px; padding: 0; border: 2px solid rgba(255,255,255,0.25);
-  background: rgba(30, 34, 44, 0.75); touch-action: none; -webkit-user-select: none; }
-#battle-pad button span { font-size: 10px; font-weight: 700; }
-#battle-pad button.held, #battle-pad button:active { background: rgba(91, 140, 255, 0.85); transform: scale(0.94); }
-#battle-pad button:disabled { opacity: 0.4; }
-.pad-left { display: flex; gap: 6px; align-items: flex-end; }
-.pad-left #btn-guard { width: 62px; height: 62px; background: rgba(61, 220, 132, 0.35); }
-.pad-right { display: grid; grid-template-columns: repeat(3, 56px); gap: 7px; }
-.pad-right [data-atk] { background: rgba(255, 91, 91, 0.55); }
+#dpad { position: relative; width: 150px; height: 150px; border-radius: 50%; background: rgba(30, 34, 44, 0.6);
+  border: 2px solid rgba(255,255,255,0.22); touch-action: none; flex: 0 0 auto; }
+#dpad .dp { position: absolute; font-size: 18px; color: rgba(255,255,255,0.55); pointer-events: none; transform: translate(-50%, -50%); }
+#dpad .dp.on { color: #ffd34d; text-shadow: 0 0 8px #ffd34d; }
+#dpad .up { left: 50%; top: 15%; }
+#dpad .down { left: 50%; top: 85%; }
+#dpad .left { left: 15%; top: 50%; }
+#dpad .right { left: 85%; top: 50%; }
+#dpad-knob { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; border-radius: 50%; transform: translate(-50%, -50%);
+  background: radial-gradient(circle at 35% 35%, rgba(255,255,255,0.55), rgba(140,160,200,0.35)); border: 2px solid rgba(255,255,255,0.4);
+  pointer-events: none; }
+.pad-right { display: grid; grid-template-columns: repeat(2, 66px); gap: 10px; }
+.pad-right button { display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 24px;
+  border-radius: 50%; width: 66px; height: 66px; padding: 0; border: 2px solid rgba(255,255,255,0.25); touch-action: none; }
+.pad-right button span { font-size: 10px; font-weight: 700; }
+.pad-right button:active { transform: scale(0.92); filter: brightness(1.3); }
+.pad-right button:disabled { opacity: 0.4; }
+.pad-right .punch { background: rgba(255, 140, 60, 0.7); }
+.pad-right .kick { background: rgba(255, 70, 90, 0.7); }
+.pad-right .throw { background: rgba(160, 100, 255, 0.6); }
+#btn-sp { background: rgba(60, 60, 80, 0.7); }
 #btn-sp.ready { background: linear-gradient(135deg, #ffd34d, #ff5b8c); animation: sp-glow 0.8s ease-in-out infinite alternate; }
 @keyframes sp-glow { to { box-shadow: 0 0 18px #ffd34d; } }
 .sp-bar { height: 5px; margin-top: 3px; border-radius: 3px; background: rgba(0,0,0,0.5); overflow: hidden; }
@@ -193,3 +204,5 @@ body.in-battle #toolbar { display: none; }
 .bubble-b::after { content: ''; position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%);
   border: 6px solid transparent; border-top-color: #fff; border-bottom: 0; }
 .bubble-b.show { animation: bubble-in 0.25s ease-out; }
+.dash { position: absolute; transform: translate(-50%, -50%); font-size: 14px; font-weight: 900; font-style: italic;
+  color: #8ad4ff; text-shadow: 0 2px 3px #000; animation: heart-up 0.6s ease-out forwards; --dx: 0px; }

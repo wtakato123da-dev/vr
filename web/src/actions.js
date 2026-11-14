@@ -685,3 +685,96 @@ Object.assign(BATTLE_MOTIONS, {
 });
 // launchers keep the opponent close so you can follow up in the air
 Object.assign(BATTLE_MOTIONS.upper, { push: 0.06 });
+
+// ---------- battle v4: d-pad moves (jump / crouch / guard variants / air & low attacks) ----------
+const CROUCH_POSE = {
+  ...FIGHT,
+  leftUpperLeg: [-1.25, 0, 0.3],
+  rightUpperLeg: [-1.25, 0, -0.3],
+  leftLowerLeg: [2.1, 0, 0],
+  rightLowerLeg: [2.1, 0, 0],
+  leftFoot: [-0.85, 0, -0.15],
+  rightFoot: [-0.85, 0, 0.15],
+  spine: [0.3, 0, 0],
+  head: [-0.1, 0, 0],
+  _hips: [0, -0.38, 0],
+};
+const CROUCH_GUARD = {
+  ...CROUCH_POSE,
+  rightUpperArm: [-0.55, 1.15, 0.35],
+  rightLowerArm: [0, 2.0, 0],
+  leftUpperArm: [-0.55, -1.15, -0.35],
+  leftLowerArm: [0, -2.0, 0],
+  head: [0.2, 0, 0],
+};
+const JUMP_POSE = {
+  ...FIGHT,
+  leftUpperLeg: [-1.2, 0, 0.1],
+  rightUpperLeg: [-0.9, 0, -0.1],
+  leftLowerLeg: [1.9, 0, 0],
+  rightLowerLeg: [1.7, 0, 0],
+  leftFoot: [0.3, 0, 0],
+  rightFoot: [0.3, 0, 0],
+  spine: [0.15, 0, 0],
+};
+// scale the hips drop of crouching poses by the model size
+function poseH(P, pose) {
+  const out = { ...pose };
+  if (pose._hips) out._hips = pose._hips.map((v) => v * P.h);
+  return out;
+}
+const hold = (pose, extra) => ({
+  ...extra,
+  fn(P, t) {
+    stand(P, t);
+    const ps = poseH(P, pose);
+    keyPose(P, 0, [[0, ps], [1, ps]]);
+    P.hand('both', 'fist');
+    if (extra.face) extra.face(P, t);
+  },
+});
+const attackKeys = (dur, keys, faceK = 0.9) => (P, t) => {
+  stand(P, t);
+  keyPose(P, once(t, dur), keys.map(([p, pose]) => [p, poseH(P, pose)]));
+  P.hand('both', 'fist');
+  P.face('angry', faceK);
+};
+
+Object.assign(BATTLE_MOTIONS, {
+  crouch: hold(CROUCH_POSE, { id: 'b_crouch', label: 'しゃがみ', face: (P) => P.face('angry', 0.4) }),
+  crouchGuard: hold(CROUCH_GUARD, { id: 'b_cguard', label: 'しゃがみガード', face: (P) => P.face('angry', 0.6) }),
+  jump: hold(JUMP_POSE, { id: 'b_jump', label: 'ジャンプ', face: (P) => P.face('angry', 0.5) }),
+  // punch family: fast, short, light
+  crouchPunch: {
+    id: 'b_cpunch', label: 'しゃがみパンチ', dur: 0.4, impact: 0.14, dmg: 4, range: 0.95, stun: 0.28, push: 0.06, gain: 7, level: 'mid',
+    fn: attackKeys(0.4, [[0, CROUCH_POSE], [0.3, { ...CROUCH_POSE, rightUpperArm: [0, 1.5, 0.1], rightLowerArm: [0, 0, 0], spine: [0.2, 0.25, 0] }], [0.6, { ...CROUCH_POSE, rightUpperArm: [0, 1.5, 0.1], rightLowerArm: [0, 0, 0], spine: [0.2, 0.25, 0] }], [1, CROUCH_POSE]]),
+  },
+  airPunch: {
+    id: 'b_apunch', label: '空中チョップ', dur: 0.45, impact: 0.16, dmg: 7, range: 1.05, stun: 0.4, push: 0.1, gain: 9, level: 'overhead',
+    fn: attackKeys(0.45, [[0, JUMP_POSE], [0.3, { ...JUMP_POSE, rightUpperArm: [0.35, 1.4, 0], rightLowerArm: [0, 0.1, 0], spine: [0.3, 0.2, 0] }], [0.7, { ...JUMP_POSE, rightUpperArm: [0.35, 1.4, 0], rightLowerArm: [0, 0.1, 0], spine: [0.3, 0.2, 0] }], [1, JUMP_POSE]]),
+  },
+  // kick family: slower, longer, heavier
+  sweep: {
+    id: 'b_sweep', label: '足払い', dur: 0.85, impact: 0.36, dmg: 10, range: 1.3, stun: 0, push: 0.1, gain: 12, level: 'low', knockdown: true,
+    fn: attackKeys(0.85, [
+      [0, CROUCH_POSE],
+      [0.25, { ...CROUCH_POSE, rightUpperLeg: [-1.0, 0, -0.9], rightLowerLeg: [0.6, 0, 0] }],
+      [0.42, { ...CROUCH_POSE, rightUpperLeg: [-1.45, 0, -0.2], rightLowerLeg: [0.05, 0, 0], rightFoot: [0.4, 0, 0], spine: [0.45, -0.3, 0], _hips: [0, -0.45, 0] }],
+      [0.7, { ...CROUCH_POSE, rightUpperLeg: [-1.45, 0, -0.2], rightLowerLeg: [0.05, 0, 0], rightFoot: [0.4, 0, 0], spine: [0.45, -0.3, 0], _hips: [0, -0.45, 0] }],
+      [1, CROUCH_POSE],
+    ]),
+  },
+  airKick: {
+    id: 'b_akick', label: '空中キック', dur: 0.6, impact: 0.2, dmg: 11, range: 1.35, stun: 0.5, push: 0.18, gain: 12, level: 'overhead',
+    fn: attackKeys(0.6, [
+      [0, JUMP_POSE],
+      [0.25, { ...JUMP_POSE, rightUpperLeg: [-1.3, 0, 0], rightLowerLeg: [0.1, 0, 0], rightFoot: [0.5, 0, 0], spine: [-0.2, 0, 0] }],
+      [0.85, { ...JUMP_POSE, rightUpperLeg: [-1.3, 0, 0], rightLowerLeg: [0.1, 0, 0], rightFoot: [0.5, 0, 0], spine: [-0.2, 0, 0] }],
+      [1, JUMP_POSE],
+    ]),
+  },
+});
+// attack heights: high (blocked standing or crouching), mid, low (crouch guard only), overhead (standing guard only)
+for (const [k, lv] of [['jabR', 'high'], ['jabL', 'high'], ['upper', 'mid'], ['kick', 'mid'], ['dashkick', 'overhead'], ['special', 'mid'], ['punch', 'high']]) {
+  BATTLE_MOTIONS[k].level = lv;
+}

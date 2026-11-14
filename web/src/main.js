@@ -1325,7 +1325,11 @@ function hipsH(i) {
 }
 const unitLen = () => (hipsH(0) + hipsH(1)) / 2;
 const towards = (i) => (i === 0 ? 1 : -1);
-const newFighter = (x) => ({ x, y: 0, vy: 0, air: false, downUntil: 0, act: null, stunUntil: 0, guard: false, moveDir: 0, pushV: 0, combo: 0, lastHit: 0, jabAlt: false, cur: null });
+const newFighter = (x) => ({
+  x, y: 0, vy: 0, vx: 0, air: false, jump: false, airAtk: false, landUntil: 0, downUntil: 0, act: null, stunUntil: 0,
+  inX: 0, inY: 0, crouch: false, blocking: false, blockShow: 0, dashUntil: 0, dashDir: 0,
+  pushV: 0, combo: 0, lastHit: 0, jabAlt: false, cur: null,
+});
 const sScale = () => battle.u / 0.9;
 
 // battle lines
@@ -1440,7 +1444,8 @@ function knockdown(i) {
   const f = battle.f[i];
   const now = performance.now();
   f.act = null;
-  f.guard = false;
+  f.blocking = false;
+  f.jump = false;
   f.downUntil = now + 1500;
   f.stunUntil = now + 1500;
   setFighterMotion(i, BM.down, true);
@@ -1459,36 +1464,70 @@ function attack(i, kind) {
   if (f.act || f.stunUntil > now || f.air || f.downUntil > now) return;
   let move;
   let finisher = false;
-  if (kind === 'punch') {
-    move = f.jabAlt ? BM.jabL : BM.jabR;
-    f.jabAlt = !f.jabAlt;
+  if (f.jump) {
+    // one attack per jump; both hit high from above (overhead)
+    if (f.airAtk || (kind !== 'punch' && kind !== 'kick')) return;
+    move = kind === 'punch' ? BM.airPunch : BM.airKick;
+    f.airAtk = true;
+  } else if (kind === 'punch') {
+    if (f.crouch) move = BM.crouchPunch;
+    else if (f.inX > 0) move = BM.upper;
+    else {
+      move = f.jabAlt ? BM.jabL : BM.jabR;
+      f.jabAlt = !f.jabAlt;
+    }
   } else if (kind === 'kick') {
-    if (f.combo >= 3 && now - f.lastHit < 1300) {
+    if (f.crouch) move = BM.sweep;
+    else if (f.combo >= 3 && now - f.lastHit < 1300) {
       move = BM.kick;
       finisher = true;
-    } else move = f.moveDir > 0 ? BM.dashkick : BM.kick;
-  } else if (kind === 'upper') move = BM.upper;
-  else if (kind === 'throw') move = BM.throw;
-  else if (kind === 'special') {
-    if (battle.sp[i] < 100) return;
+    } else move = f.inX > 0 ? BM.dashkick : BM.kick;
+  } else if (kind === 'throw') {
+    if (f.crouch) return;
+    move = BM.throw;
+  } else if (kind === 'special') {
+    if (battle.sp[i] < 100 || f.crouch) return;
     battle.sp[i] = 0;
     move = BM.special;
     showBanner('必殺！');
     sayB(i, pickL('special'));
   } else return;
-  f.guard = false;
+  f.blocking = false;
+  f.dashUntil = 0;
   f.act = { move, t0: now, hitDone: false, finisher };
   setFighterMotion(i, move);
   if (finisher) comboText(i, 'FINISH!', true);
-  // the CPU sometimes sees it coming and guards
+  // the CPU sometimes sees it coming and blocks (and usually guesses the right height)
   if (i === 0) {
     const g = battle.f[1];
-    const d = battle.f[1].x - battle.f[0].x;
-    if (!move.isThrow && !g.act && g.stunUntil < now && d < (move.range + 0.3) * battle.u && Math.random() < (kind === 'special' ? 0.45 : 0.25)) {
-      battle.cpu.guardUntil = now + move.dur * 1000 + 150;
+    const d = g.x - f.x;
+    if (!move.isThrow && !g.act && !g.jump && g.stunUntil < now && d < (move.range + 0.4) * battle.u && Math.random() < (kind === 'special' ? 0.45 : 0.3)) {
+      battle.cpu.blockUntil = now + move.dur * 1000 + 150;
+      const low = move.level === 'low';
+      battle.cpu.blockLow = Math.random() < 0.75 ? low : !low;
+      if (move.level === 'overhead') battle.cpu.blockLow = Math.random() < 0.25;
     }
   }
   renderHUD();
+}
+
+function dash(i, dir) {
+  if (!battle || battle.over || battle.frozen) return;
+  const f = battle.f[i];
+  const now = performance.now();
+  if (f.act || f.jump || f.air || f.stunUntil > now || f.downUntil > now) return;
+  f.dashUntil = now + 200;
+  f.dashDir = dir;
+  const p = actorScreenPos(i === 0 ? vrm : partner.vrm, 'hips');
+  if (p) floatText(p.x, p.y + 40, dir > 0 ? 'DASH' : 'BACK', 'dash');
+}
+
+// holding away from the opponent blocks: standing guard stops high/mid/overhead,
+// crouching guard stops high/mid/low
+function canBlock(d, move, now) {
+  if (!(d.inX < 0) || d.act || d.stunUntil > now || d.air || d.jump || d.downUntil > now) return false;
+  const lv = move.level || 'mid';
+  return d.crouch ? lv !== 'overhead' : lv !== 'low';
 }
 
 function resolveHit(i) {
@@ -1512,7 +1551,8 @@ function resolveHit(i) {
     if (i === 1) dmg = Math.round(dmg * 0.8);
     battle.hp[di] -= dmg;
     d.act = null;
-    d.guard = false;
+    d.blocking = false;
+    d.jump = false;
     launch(d, 2.4);
     d.pushV = away * 1.6 * battle.u;
     if (di === 0) reaction = { fn: REACTIONS.hit, t: 0, dur: 0.6 };
@@ -1523,8 +1563,9 @@ function resolveHit(i) {
     battle.sp[di] = Math.min(100, battle.sp[di] + 7);
     if (p) hitFx(p.x, p.y, dmg, true, '🤼');
     sayB(di, pickL('thrown'));
-  } else if (d.guard && !d.act && d.stunUntil < now && !d.air) {
+  } else if (canBlock(d, move, now)) {
     const chip = Math.max(1, Math.round(move.dmg * 0.15));
+    d.blockShow = now + 350;
     battle.hp[di] -= chip;
     d.pushV = away * move.push * battle.u * 3;
     battle.sp[di] = Math.min(100, battle.sp[di] + 6);
@@ -1538,7 +1579,14 @@ function resolveHit(i) {
     battle.hp[di] -= dmg;
     // interrupt the defender
     d.act = null;
-    d.guard = false;
+    d.blocking = false;
+    d.dashUntil = 0;
+    if (d.jump) {
+      // knocked out of a jump: falls down
+      d.jump = false;
+      d.vx = 0;
+      launch(d, 1.2);
+    }
     const stun = move.stun + (f.act.finisher ? 0.4 : 0);
     if (d.air) {
       // juggle: pop them up again
@@ -1547,6 +1595,9 @@ function resolveHit(i) {
     } else if (move.launch || f.act.finisher) {
       launch(d, move === BM.special || f.act.finisher ? 3.0 : 3.4);
       d.pushV = away * (move.push + (f.act.finisher ? 0.3 : 0)) * battle.u * 4;
+    } else if (move.knockdown) {
+      d.pushV = away * move.push * battle.u * 6;
+      knockdown(di);
     } else {
       d.stunUntil = now + stun * 1000;
       d.pushV = away * move.push * battle.u * 6;
@@ -1572,8 +1623,8 @@ function knockout(loser) {
   const winner = 1 - loser;
   battle.f[loser].act = null;
   battle.f[winner].act = null;
-  battle.f[winner].moveDir = 0;
-  battle.f[loser].moveDir = 0;
+  battle.f[winner].inX = battle.f[winner].inY = 0;
+  battle.f[loser].inX = battle.f[loser].inY = 0;
   battle.wins[winner]++;
   const matchOver = battle.wins[winner] >= 2;
   setFighterMotion(loser, BM.ko, true);
@@ -1602,21 +1653,35 @@ function updateBattle(dt) {
   if (!battle) return;
   const now = performance.now();
   const u = battle.u;
+  const sc = sScale();
+  battle.f[0].inX = dp.x; // main faces +X, so right = forward
+  battle.f[0].inY = dp.y;
   if (!battle.over && !battle.frozen) cpuThink(now);
   for (const i of [0, 1]) {
     const f = battle.f[i];
-    // airborne (juggled / thrown)
-    if (f.air) {
-      f.vy -= 8.0 * sScale() * dt;
+    const o = battle.f[1 - i];
+    // airborne: juggled / thrown (lands into a knockdown) or a normal jump
+    if (f.air || f.jump) {
+      f.vy -= 8.0 * sc * dt;
       f.y += f.vy * dt;
+      if (f.jump) f.x += f.vx * dt;
       if (f.y <= 0 && f.vy < 0) {
         f.y = 0;
-        f.air = false;
-        if (!battle.over) knockdown(i);
+        if (f.air) {
+          f.air = false;
+          if (!battle.over) knockdown(i);
+        } else {
+          f.jump = false;
+          f.vx = 0;
+          f.airAtk = false;
+          if (f.act && f.act.move.level === 'overhead') f.act = null;
+          f.landUntil = now + 120;
+        }
       }
     }
+    f.blocking = false;
     if (battle.over || battle.frozen) {
-      f.moveDir = i === 1 ? 0 : f.moveDir;
+      if (i === 1) f.inX = f.inY = 0;
     } else if (f.air || f.downUntil > now) {
       // no control
     } else if (f.act) {
@@ -1629,14 +1694,48 @@ function updateBattle(dt) {
         if (!battle) return;
       }
       if (f.act && t >= mv.dur) f.act = null;
-    } else if (f.stunUntil < now && !f.guard && f.moveDir) {
-      f.x += towards(i) * f.moveDir * 1.1 * u * dt;
+    } else if (f.jump) {
+      // drifting through the air
+    } else if (f.stunUntil < now) {
+      f.crouch = f.inY < 0;
+      const threat = o.act && !o.act.hitDone && Math.abs(o.x - f.x) < (o.act.move.range + 0.5) * u;
+      if (f.inY > 0 && f.landUntil < now) {
+        f.jump = true;
+        f.crouch = false;
+        f.airAtk = false;
+        f.vy = 3.3 * sc;
+        f.vx = f.inX * 1.3 * u * towards(i);
+        if (i === 1) f.inY = 0;
+      } else if (f.dashUntil > now) {
+        f.x += towards(i) * f.dashDir * 3.0 * u * dt;
+      } else if (f.inX < 0 && threat) {
+        f.blocking = true; // hold back while being attacked = guard
+      } else if (!f.crouch && f.inX) {
+        f.x += towards(i) * f.inX * (f.inX > 0 ? 1.1 : 0.8) * u * dt;
+      }
     }
-    if (battle.frozen) f.moveDir = 0;
+    if (battle.frozen) f.inX = f.inY = 0;
     f.x += f.pushV * dt;
     f.pushV *= Math.exp(-dt * 9);
     if (!battle.over && f.downUntil <= now) {
-      const m = f.air ? BM.air : f.act ? f.act.move : f.stunUntil > now ? BM.fight : f.guard ? BM.guard : f.moveDir ? BM.step : BM.fight;
+      const guarding = f.blocking || f.blockShow > now;
+      const m = f.air
+        ? BM.air
+        : f.act
+          ? f.act.move
+          : f.jump
+            ? BM.jump
+            : f.stunUntil > now
+              ? f.crouch ? BM.crouch : BM.fight
+              : f.dashUntil > now
+                ? BM.step
+                : f.crouch
+                  ? guarding ? BM.crouchGuard : BM.crouch
+                  : guarding
+                    ? BM.guard
+                    : f.inX
+                      ? BM.step
+                      : BM.fight;
       setFighterMotion(i, m);
     }
   }
@@ -1665,15 +1764,26 @@ function updateBattle(dt) {
 function cpuThink(now) {
   const c = battle.cpu;
   const f = battle.f[1];
-  const u = battle.u;
-  f.guard = c.guardUntil > now && !f.act && f.stunUntil < now && !f.air && f.downUntil < now;
-  if (f.act || f.stunUntil > now || f.guard || f.air || f.downUntil > now) return;
   const p0 = battle.f[0];
-  const gap = f.x - p0.x;
+  const u = battle.u;
+  const dist = f.x - p0.x;
+  if ((c.blockUntil || 0) > now) {
+    f.inX = -1;
+    f.inY = c.blockLow ? -1 : 0;
+    f.crouch = c.blockLow;
+    return;
+  }
+  if (f.act || f.stunUntil > now || f.air || f.downUntil > now) return;
+  if (f.jump) {
+    // attack on the way down when close
+    if (!f.airAtk && f.vy < 0.6 && dist < 1.4 * u) attack(1, Math.random() < 0.6 ? 'kick' : 'punch');
+    return;
+  }
   // follow up on a juggled player
-  if (p0.air && gap < 1.0 * u && Math.random() < 0.6) {
+  if (p0.air && dist < 1.0 * u) {
+    f.inX = f.inY = 0;
+    f.crouch = false;
     attack(1, 'punch');
-    c.next = now + 300;
     return;
   }
   if (c.queue.length && now > c.next - 300) {
@@ -1682,34 +1792,46 @@ function cpuThink(now) {
     return;
   }
   if (now < c.next) return;
-  f.moveDir = 0;
-  const dist = f.x - battle.f[0].x;
+  f.inX = 0;
+  f.inY = 0;
+  f.crouch = false;
   const r = Math.random();
   if (p0.downUntil > now) {
-    f.moveDir = dist > 0.9 * u ? 1 : 0;
+    f.inX = dist > 0.9 * u ? 1 : 0;
     c.next = now + 300;
     return;
   }
-  if (dist < 0.75 * u && (p0.guard ? r < 0.55 : r < 0.15)) {
+  const playerBlocking = p0.inX < 0;
+  if (dist < 0.75 * u && (playerBlocking ? r < 0.5 : r < 0.12)) {
     attack(1, 'throw');
   } else if (battle.sp[1] >= 100 && dist < 1.35 * u && r < 0.5) {
     attack(1, 'special');
-  } else if (dist > 1.25 * u) {
-    if (dist < 1.5 * u && r < 0.25) {
-      f.moveDir = 1;
-      attack(1, 'kick');
-    } else f.moveDir = 1;
+  } else if (dist > 1.3 * u) {
+    if (r < 0.15) {
+      f.inX = 1;
+      f.inY = 1; // jump in
+    } else if (r < 0.35) dash(1, 1);
+    else f.inX = 1;
     c.next = now + 300 + Math.random() * 400;
     return;
-  } else if (r < 0.3) {
+  } else if (r < 0.25) {
     c.queue = Math.random() < 0.5 ? ['punch', 'punch'] : ['punch', 'punch', 'kick'];
     attack(1, c.queue.shift());
-  } else if (r < 0.48) attack(1, 'kick');
-  else if (r < 0.6) attack(1, 'upper');
-  else if (r < 0.75) {
-    f.moveDir = -1;
-  } else if (r < 0.88) {
-    c.guardUntil = now + 600 + Math.random() * 500;
+  } else if (r < 0.37) attack(1, 'kick');
+  else if (r < 0.47) {
+    f.inY = -1;
+    f.crouch = true;
+    attack(1, Math.random() < 0.6 ? 'kick' : 'punch'); // sweep / low punch
+  } else if (r < 0.55) {
+    f.inX = 1;
+    attack(1, 'punch'); // uppercut
+  } else if (r < 0.63) dash(1, -1);
+  else if (r < 0.7) {
+    f.inX = 0;
+    f.inY = 1; // neutral jump
+  } else if (r < 0.85) {
+    c.blockUntil = now + 600 + Math.random() * 500;
+    c.blockLow = Math.random() < 0.4;
   }
   c.next = now + 900 + Math.random() * 900;
 }
@@ -1728,7 +1850,7 @@ function renderHUD() {
   const now = performance.now();
   const f = battle.f[0];
   if (!f) return;
-  const busy = battle.over || battle.frozen || !!f.act || f.stunUntil > now || f.air || f.downUntil > now;
+  const busy = battle.over || battle.frozen || !!f.act || f.stunUntil > now || f.air || f.downUntil > now || (f.jump && f.airAtk);
   document.querySelectorAll('#battle-pad [data-atk]').forEach((b) => {
     b.disabled = busy || (b.dataset.atk === 'special' && battle.sp[0] < 100);
   });
@@ -1875,34 +1997,63 @@ try {
   renderStageChips();
 }
 
-// controls: hold buttons for move / guard, press for attacks
-function holdButton(el, on, off) {
-  el.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    el.setPointerCapture && el.setPointerCapture(e.pointerId);
-    el.classList.add('held');
-    on();
+// d-pad: drag your thumb; 8 directions. Double-tap ◀/▶ to dash.
+const dp = { x: 0, y: 0 };
+const DIRS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+let dpTap = { dir: 0, t: 0 };
+function setDpad(x, y) {
+  if (x === dp.x && y === dp.y) return;
+  const wasX = dp.x;
+  const wasY = dp.y;
+  dp.x = x;
+  dp.y = y;
+  if (x !== 0 && y === 0 && (wasX !== x || wasY !== 0)) {
+    const now = performance.now();
+    if (dpTap.dir === x && now - dpTap.t < 300) {
+      dash(0, x);
+      dpTap.t = 0;
+    } else dpTap = { dir: x, t: now };
+  }
+  document.querySelectorAll('#dpad .dp').forEach((el) => {
+    const [ax, ay] = el.dataset.d.split(',').map(Number);
+    el.classList.toggle('on', (ax !== 0 && ax === x) || (ay !== 0 && ay === y));
   });
-  const end = () => {
-    el.classList.remove('held');
-    off();
-  };
-  el.addEventListener('pointerup', end);
-  el.addEventListener('pointercancel', end);
-  el.addEventListener('lostpointercapture', end);
 }
-document.querySelectorAll('#battle-pad [data-move]').forEach((b) =>
-  holdButton(
-    b,
-    () => battle && (battle.f[0].moveDir = parseInt(b.dataset.move, 10)),
-    () => battle && (battle.f[0].moveDir = 0)
-  )
-);
-holdButton(
-  $('btn-guard'),
-  () => battle && (battle.f[0].guard = true),
-  () => battle && (battle.f[0].guard = false)
-);
+{
+  const pad = $('dpad');
+  const knob = $('dpad-knob');
+  let pid = null;
+  const update = (e) => {
+    const r = pad.getBoundingClientRect();
+    const dx = e.clientX - (r.left + r.width / 2);
+    const dy = e.clientY - (r.top + r.height / 2);
+    const len = Math.hypot(dx, dy);
+    const max = r.width * 0.32;
+    const k = len > max ? max / len : 1;
+    knob.style.transform = `translate(calc(-50% + ${dx * k}px), calc(-50% + ${dy * k}px))`;
+    if (len < r.width * 0.14) return setDpad(0, 0);
+    const sector = (Math.round(Math.atan2(-dy, dx) / (Math.PI / 4)) + 8) % 8;
+    setDpad(DIRS[sector][0], DIRS[sector][1]);
+  };
+  pad.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    pid = e.pointerId;
+    pad.setPointerCapture && pad.setPointerCapture(pid);
+    update(e);
+  });
+  pad.addEventListener('pointermove', (e) => {
+    if (e.pointerId === pid) update(e);
+  });
+  const end = (e) => {
+    if (e.pointerId !== pid) return;
+    pid = null;
+    knob.style.transform = 'translate(-50%, -50%)';
+    setDpad(0, 0);
+  };
+  pad.addEventListener('pointerup', end);
+  pad.addEventListener('pointercancel', end);
+}
+
 document.querySelectorAll('#battle-pad [data-atk]').forEach((b) =>
   b.addEventListener('pointerdown', (e) => {
     e.preventDefault();
@@ -2117,6 +2268,7 @@ window.viewer = {
   _select: (id) => selectMotion(MOTIONS.find((m) => m.id === id)),
   _motions: MOTIONS,
   _battle: () => battle,
+  _cpuAttack: (k) => attack(1, k),
   _select2: (id) => selectMotion([...MOTIONS, ...ACTION_MOTIONS].find((m) => m.id === id)),
   _tap: (part) => (reaction = { fn: REACTIONS[part], t: 0, dur: 1.4 }),
 };
