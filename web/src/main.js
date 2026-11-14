@@ -18,7 +18,8 @@ import {
   applyHandShape,
   mirrorPose,
 } from './motions.js';
-import { readModelFile } from './archive.js';
+import { readModelEntries } from './archive.js';
+import { listModels, saveModel, getModelData, updateModel, deleteModel } from './library.js';
 
 // ---------- DOM ----------
 const $ = (id) => document.getElementById(id);
@@ -26,7 +27,7 @@ const canvas = $('canvas');
 const statusEl = $('status');
 const emptyEl = $('empty');
 const infoEl = $('model-info');
-const panels = ['expr', 'motion', 'pose', 'settings'].map((k) => $(`${k}-panel`));
+const panels = ['library', 'expr', 'motion', 'pose', 'settings', 'choose'].map((k) => $(`${k}-panel`));
 
 const bridge = window.AndroidBridge; // injected by the Android app (undefined in a plain browser)
 
@@ -139,18 +140,49 @@ function disposeCurrent() {
   vrm = null;
 }
 
-async function loadVRM(url, name = '') {
+// Open a picked file (.vrm / .vrma / .zip). VRMs are added to the library.
+async function openFile(url, name = '', kind = 'vrm') {
+  try {
+    const r = await readModelEntries(url, name, kind, setStatus);
+    if (r.kind === 'vrma') {
+      let idx = 0;
+      if (r.files.length > 1) {
+        idx = await chooseFile(r.files.map((f) => f.name), 'vrma');
+        if (idx < 0) return setStatus('');
+      }
+      return loadVRMA(r.files[idx].data);
+    }
+    setStatus('モデルを保存中…');
+    const recs = [];
+    for (const f of r.files) recs.push(await saveModel(f.name, f.data));
+    if (recs.length === 1) return loadVRMData(r.files[0].data, recs[0]);
+    setStatus('');
+    await showLibrary(recs.map((x) => x.id), `ZIPから ${recs.length} 体のモデルを追加しました。表示するモデルをタップしてください。`);
+  } catch (err) {
+    console.error(err);
+    setStatus('読み込み失敗: ' + (err && err.message ? err.message : err), true);
+  }
+}
+
+async function loadFromLibrary(rec) {
+  try {
+    setStatus('VRMを読み込み中…');
+    const data = await getModelData(rec.id);
+    if (!data) throw new Error('保存データが見つかりません');
+    updateModel(rec.id, { lastUsed: Date.now() });
+    await loadVRMData(data, rec);
+  } catch (err) {
+    console.error(err);
+    setStatus('読み込み失敗: ' + (err && err.message ? err.message : err), true);
+  }
+}
+
+let currentModelId = null;
+
+async function loadVRMData(buf, rec) {
   setStatus('VRMを読み込み中…');
   try {
-    const file = await readModelFile(url, name, 'vrm', setStatus, chooseFile);
-    if (!file) {
-      setStatus('');
-      return;
-    }
-    if (file.kind === 'vrma') return loadVRMA(file.data);
-    name = file.name;
-    setStatus('VRMを読み込み中…');
-    const gltf = await loader.parseAsync(file.data, '');
+    const gltf = await loader.parseAsync(buf, '');
     const loaded = gltf.userData.vrm;
     if (!loaded) throw new Error('VRMデータが見つかりません（通常のglTF/GLBの可能性があります）');
 
@@ -170,15 +202,18 @@ async function loadVRM(url, name = '') {
     }
 
     vrm = loaded;
+    currentModelId = rec ? rec.id : null;
     const hips = vrm.humanoid.getNormalizedBoneNode('hips');
     hipsRest = hips ? hips.position.clone() : null;
     scene.add(vrm.scene);
     frameModel();
     buildExpressionUI();
-    showInfo(name);
+    showInfo(rec ? rec.fileName : '');
     emptyEl.hidden = true;
     setStatus('');
+    panels.forEach((p) => (p.hidden = true));
 
+    if (rec && !rec.thumb && !rec.unsaved) setTimeout(() => captureThumb(rec), 900);
     if (lastVrmaUrl) await loadVRMA(lastVrmaUrl, true);
   } catch (err) {
     console.error(err);
@@ -186,26 +221,38 @@ async function loadVRM(url, name = '') {
   }
 }
 
-async function loadVRMA(url, silent = false, name = '') {
+// Model has no embedded thumbnail: take a picture of its face for the library.
+async function captureThumb(rec) {
+  if (!vrm || currentModelId !== rec.id) return;
+  const head = vrm.humanoid.getNormalizedBoneNode('head');
+  if (!head) return;
+  const savedPos = camera.position.clone();
+  const savedTarget = controls.target.clone();
+  const p = head.getWorldPosition(new THREE.Vector3());
+  p.y += 0.04;
+  camera.position.set(p.x, p.y + 0.02, p.z + 1.0);
+  camera.lookAt(p);
+  renderer.render(scene, camera);
+  const size = Math.min(canvas.width, canvas.height);
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  c.getContext('2d').drawImage(canvas, (canvas.width - size) / 2, (canvas.height - size) / 2, size, size, 0, 0, 256, 256);
+  camera.position.copy(savedPos);
+  controls.target.copy(savedTarget);
+  controls.update();
+  const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.85));
+  if (!blob) return;
+  rec.thumb = blob;
+  await updateModel(rec.id, { thumb: blob });
+}
+
+async function loadVRMA(data, silent = false) {
   if (!vrm) {
     setStatus('先にVRMモデルを開いてください', true);
     return;
   }
   if (!silent) setStatus('アニメーションを読み込み中…');
   try {
-    let data = typeof url === 'string' ? null : url;
-    if (!data) {
-      const file = await readModelFile(url, name, 'vrma', setStatus, chooseFile);
-      if (!file) {
-        setStatus('');
-        return;
-      }
-      if (file.kind === 'vrm') {
-        const blobUrl = URL.createObjectURL(new Blob([file.data]));
-        return loadVRM(blobUrl, file.name);
-      }
-      data = file.data;
-    }
     const gltf = await loader.parseAsync(data, '');
     const anim = gltf.userData.vrmAnimations && gltf.userData.vrmAnimations[0];
     if (!anim) throw new Error('VRMAアニメーションが見つかりません');
@@ -307,6 +354,88 @@ function chooseFile(names, kind) {
     panel.hidden = false;
   });
 }
+
+// ---------- model library ----------
+const libGrid = $('lib-grid');
+let libEdit = false;
+const thumbUrls = new Map();
+
+function thumbUrl(rec) {
+  if (!rec.thumb) return null;
+  const old = thumbUrls.get(rec.id);
+  if (old && old.blob === rec.thumb) return old.url;
+  if (old) URL.revokeObjectURL(old.url);
+  const url = URL.createObjectURL(rec.thumb);
+  thumbUrls.set(rec.id, { blob: rec.thumb, url });
+  return url;
+}
+
+async function renderLibrary(highlight = []) {
+  const recs = await listModels();
+  if (highlight.length) {
+    // newly added (e.g. from a ZIP) first
+    recs.sort((a, b) => highlight.includes(b.id) - highlight.includes(a.id));
+  }
+  libGrid.innerHTML = '';
+  const add = document.createElement('button');
+  add.className = 'lib-card lib-add';
+  add.innerHTML = '<div class="lib-thumb">＋</div><div class="lib-name">ファイルから追加<br><small>.vrm / .zip</small></div>';
+  add.addEventListener('click', () => pickFile('vrm'));
+  libGrid.append(add);
+  for (const rec of recs) {
+    const card = document.createElement('button');
+    card.className = 'lib-card';
+    if (rec.id === currentModelId) card.classList.add('current');
+    if (highlight.includes(rec.id)) card.classList.add('new');
+    const th = document.createElement('div');
+    th.className = 'lib-thumb';
+    const url = thumbUrl(rec);
+    if (url) {
+      const img = document.createElement('img');
+      img.src = url;
+      img.alt = '';
+      th.append(img);
+    } else th.textContent = '👤';
+    const nm = document.createElement('div');
+    nm.className = 'lib-name';
+    nm.textContent = rec.title || rec.fileName || '(無題)';
+    card.append(th, nm);
+    if (libEdit) {
+      const del = document.createElement('div');
+      del.className = 'lib-del';
+      del.textContent = '🗑';
+      card.append(del);
+    }
+    card.addEventListener('click', async () => {
+      if (libEdit) {
+        if (confirm(`「${nm.textContent}」を一覧から削除しますか？`)) {
+          await deleteModel(rec.id);
+          renderLibrary();
+        }
+        return;
+      }
+      loadFromLibrary(rec);
+    });
+    libGrid.append(card);
+  }
+  return recs;
+}
+
+async function showLibrary(highlight = [], note = '') {
+  const noteEl = $('lib-note');
+  noteEl.textContent = note;
+  noteEl.hidden = !note;
+  await renderLibrary(highlight);
+  panels.forEach((p) => (p.hidden = true));
+  $('library-panel').hidden = false;
+}
+
+$('btn-lib-edit').addEventListener('click', (e) => {
+  libEdit = !libEdit;
+  e.target.textContent = libEdit ? '完了' : '整理';
+  $('library-panel').classList.toggle('editing', libEdit);
+  renderLibrary();
+});
 
 // ---------- pose evaluation ----------
 const _e = new THREE.Euler();
@@ -731,17 +860,28 @@ function pickFile(kind) {
 }
 fileVrm.addEventListener('change', () => {
   const f = fileVrm.files[0];
-  if (f) loadVRM(URL.createObjectURL(f), f.name);
+  if (f) openFile(URL.createObjectURL(f), f.name, 'vrm');
   fileVrm.value = '';
 });
 fileVrma.addEventListener('change', () => {
   const f = fileVrma.files[0];
-  if (f) loadVRMA(URL.createObjectURL(f), false, f.name);
+  if (f) openFile(URL.createObjectURL(f), f.name, 'vrma');
   fileVrma.value = '';
 });
 
-$('btn-open').addEventListener('click', () => pickFile('vrm'));
-$('btn-open-empty').addEventListener('click', () => pickFile('vrm'));
+$('btn-open').addEventListener('click', () => {
+  const lib = $('library-panel');
+  if (!lib.hidden) {
+    lib.hidden = true;
+    return;
+  }
+  showLibrary();
+});
+$('btn-open-empty').addEventListener('click', async () => {
+  const recs = await listModels();
+  if (recs.length) showLibrary();
+  else pickFile('vrm');
+});
 $('btn-anim').addEventListener('click', () => pickFile('vrma'));
 $('btn-stop-anim').addEventListener('click', stopVRMA);
 $('btn-reset').addEventListener('click', resetCamera);
@@ -791,17 +931,27 @@ window.addEventListener('drop', (e) => {
   const f = e.dataTransfer.files[0];
   if (!f) return;
   const url = URL.createObjectURL(f);
-  if (/\.vrma$/i.test(f.name)) loadVRMA(url, false, f.name);
-  else loadVRM(url, f.name);
+  openFile(url, f.name, /\.vrma$/i.test(f.name) ? 'vrma' : 'vrm');
 });
 
 // ---------- API for the Android side ----------
 window.viewer = {
-  loadVRM: (url, name) => loadVRM(url, name),
-  loadVRMA: (url, name) => loadVRMA(url, false, name || ''),
+  loadVRM: (url, name) => openFile(url, name || '', 'vrm'),
+  loadVRMA: (url, name) => openFile(url, name || '', 'vrma'),
   setStatus,
   // for testing
   _select: (id) => selectMotion(MOTIONS.find((m) => m.id === id)),
+  _motions: MOTIONS,
   _tap: (part) => (reaction = { fn: REACTIONS[part], t: 0, dur: 1.4 }),
 };
+// Reopen the most recently used model.
+let startupHandled = false;
+const _openFile = openFile;
+window.viewer.loadVRM = (url, name) => {
+  startupHandled = true;
+  return _openFile(url, name || '', 'vrm');
+};
+listModels().then((recs) => {
+  if (!startupHandled && !vrm && recs.length) loadFromLibrary(recs[0]);
+});
 if (bridge && bridge.onViewerReady) bridge.onViewerReady();

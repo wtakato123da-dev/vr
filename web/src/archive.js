@@ -30,11 +30,11 @@ function fixName(name) {
 const baseName = (p) => p.split('/').pop();
 
 /**
- * Fetch a model file. If it is a ZIP archive, extract the .vrm (or .vrma) inside,
- * asking the user to choose when there are several.
- * Returns { name, data: ArrayBuffer, kind } or null if the user cancelled.
+ * Fetch a file and return every model inside it.
+ * A plain .vrm/.vrma gives one entry; a ZIP gives all .vrm (or .vrma) files inside.
+ * Returns { kind: 'vrm' | 'vrma', files: [{ name, data: ArrayBuffer }] }.
  */
-export async function readModelFile(url, name, kind, setStatus, choose) {
+export async function readModelEntries(url, name, kind, setStatus) {
   setStatus('ファイルを読み込み中…');
   const res = await fetch(url);
   if (!res.ok) throw new Error(`ファイルを開けませんでした (${res.status})`);
@@ -45,7 +45,7 @@ export async function readModelFile(url, name, kind, setStatus, choose) {
   if (!isZip(u8)) {
     if (!isGlb(u8)) throw new Error('VRM / VRMA / ZIP ファイルではないようです');
     const k = /\.vrma$/i.test(name) ? 'vrma' : kind;
-    return { name, data: buf, kind: k };
+    return { kind: k, files: [{ name, data: buf }] };
   }
 
   setStatus('ZIPを展開中…');
@@ -75,13 +75,12 @@ export async function readModelFile(url, name, kind, setStatus, choose) {
     k = kind === 'vrma' ? 'vrm' : 'vrma';
   }
   if (!entries.length) throw new Error('ZIPの中に .vrm / .vrma ファイルが見つかりませんでした');
-
   entries.sort((a, b) => a[0].localeCompare(b[0]));
-  let idx = 0;
-  if (entries.length > 1) {
-    idx = await choose(entries.map(([n]) => fixName(baseName(n))), k);
-    if (idx < 0) return null;
-  }
-  const [n, data] = entries[idx];
-  return { name: fixName(baseName(n)), data: data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength), kind: k };
+  return {
+    kind: k,
+    files: entries.map(([n, d]) => ({
+      name: fixName(baseName(n)),
+      data: d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength),
+    })),
+  };
 }
