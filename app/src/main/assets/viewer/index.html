@@ -44,6 +44,9 @@
 <div id="motion-panel" class="panel" hidden>
   <div class="panel-head"><span>モーション</span><button class="small close">✕</button></div>
   <div id="motion-list" class="chip-grid"></div>
+  <div class="sub-head">⭐ マイモーション</div>
+  <div id="mymotion-list" class="chip-grid"></div>
+  <div class="row"><button id="btn-edit-mymotion" class="small" hidden>✏️ このマイモーションを編集</button></div>
   <label class="slider">速さ <input type="range" id="opt-speed" min="0.2" max="2.5" step="0.1" value="1"><span id="speed-val">1.0x</span></label>
   <div class="sub-head">VRMAファイル</div>
   <div class="row">
@@ -58,6 +61,7 @@
 <div id="pose-panel" class="panel" hidden>
   <div class="panel-head"><span>ポーズ</span>
     <span><button id="btn-pose-reset" class="small">全部リセット</button><button class="small close">✕</button></span></div>
+  <div class="row"><button id="btn-pose-addframe" class="small accent">🎬 コマに追加</button><button id="btn-pose-studio" class="small">🎬 自作モーション</button></div>
   <div class="sub-head">手の形</div>
   <div id="hand-shapes" class="chip-row"></div>
   <div class="sub-head">動かす部位 <span class="muted">（左右はモデルから見て）</span></div>
@@ -67,6 +71,38 @@
   <label class="slider">左右 <input type="range" id="pose-z" min="-180" max="180" step="1" value="0"><span id="pose-z-val">0°</span></label>
   <div class="row"><button id="btn-pose-bone-reset" class="small">この部位をリセット</button></div>
   <div class="hint">ポーズはモーションに上乗せされます。固めたいときはモーション「静止」を選んでください。</div>
+</div>
+
+<!-- 自作モーション -->
+<div id="studio-panel" class="panel tall" hidden>
+  <div class="panel-head"><span>🎬 自作モーション</span><button class="small close">✕</button></div>
+  <div class="hint">① ポーズ画面やモーションで形を作る → ②「＋コマに追加」をくり返す → ③ 再生。<br>コマとコマの間は自動でなめらかにつながります。</div>
+  <div id="studio-frames" class="chip-row frame-strip"></div>
+  <div class="row">
+    <button id="btn-frame-add" class="small accent">＋ 今の形をコマに追加</button>
+    <button id="btn-goto-pose" class="small">🤸 ポーズ画面へ</button>
+  </div>
+  <div id="frame-tools" hidden>
+    <div class="sub-head" id="frame-title">コマ 1</div>
+    <label class="slider">移動 <input type="range" id="frame-dur" min="0.1" max="3" step="0.1" value="0.6"><span id="frame-dur-val">0.6秒</span></label>
+    <div class="row">
+      <button id="btn-frame-overwrite" class="small">今の形で上書き</button>
+      <button id="btn-frame-dup" class="small">複製</button>
+      <button id="btn-frame-del" class="small">削除</button>
+    </div>
+  </div>
+  <div class="row">
+    <button id="btn-studio-play" class="small accent">▶ 再生</button>
+    <label class="check"><input type="checkbox" id="studio-loop" checked> くり返す</label>
+  </div>
+  <div class="row">
+    <input id="studio-name" class="text" maxlength="20" placeholder="モーションの名前">
+    <button id="btn-studio-save" class="small">💾 保存</button>
+  </div>
+  <div class="row">
+    <button id="btn-studio-new" class="small">新しく作る</button>
+    <button id="btn-studio-delete" class="small" hidden>このモーションを削除</button>
+  </div>
 </div>
 
 <!-- 設定 -->

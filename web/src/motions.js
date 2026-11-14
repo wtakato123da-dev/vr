@@ -28,6 +28,11 @@ export class PoseBuilder {
     this.expr = {};
     this.hands = { left: null, right: null };
   }
+  // set a rotation given as a quaternion ({x, y, z, w, isQuaternion})
+  setQ(bone, q) {
+    this.rot.set(bone, q);
+    return this;
+  }
   set(bone, x = 0, y = 0, z = 0) {
     this.rot.set(bone, [x, y, z]);
     return this;
@@ -97,8 +102,13 @@ export function applyHandShape(P, side, shapeName) {
 // Mirror a pose front/back (negate x and z rotations, hips x/z offset).
 export function mirrorPose(P) {
   for (const e of P.rot.values()) {
-    e[0] = -e[0];
-    e[2] = -e[2];
+    if (e.isQuaternion) {
+      e.x = -e.x;
+      e.z = -e.z;
+    } else {
+      e[0] = -e[0];
+      e[2] = -e[2];
+    }
   }
   P.hips[0] = -P.hips[0];
   P.hips[2] = -P.hips[2];

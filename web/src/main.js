@@ -27,7 +27,7 @@ const canvas = $('canvas');
 const statusEl = $('status');
 const emptyEl = $('empty');
 const infoEl = $('model-info');
-const panels = ['library', 'expr', 'motion', 'pose', 'settings', 'choose'].map((k) => $(`${k}-panel`));
+const panels = ['library', 'expr', 'motion', 'pose', 'settings', 'choose', 'studio'].map((k) => $(`${k}-panel`));
 
 const bridge = window.AndroidBridge; // injected by the Android app (undefined in a plain browser)
 
@@ -454,6 +454,7 @@ function buildPose(m, t) {
 }
 
 function eulerToQuat(e, out) {
+  if (e.isQuaternion) return out.copy(e);
   _e.set(e[0], e[1], e[2], 'XYZ');
   return out.setFromEuler(_e);
 }
@@ -734,7 +735,11 @@ for (const m of MOTIONS) {
   motionBox.append(b);
 }
 function updateMotionButtons() {
-  motionBox.querySelectorAll('.chip').forEach((c) => c.classList.toggle('active', !vrmaAction && c.dataset.id === motion.id));
+  for (const box of [motionBox, $('mymotion-list')]) {
+    box.querySelectorAll('.chip').forEach((c) => c.classList.toggle('active', !vrmaAction && c.dataset.id === motion.id));
+  }
+  const mine = !vrmaAction && motion.custom && !motion.preview;
+  $('btn-edit-mymotion').hidden = !mine;
   $('btn-stop-anim').hidden = !vrmaAction;
   $('vrma-state').textContent = vrmaAction ? '▶ VRMA再生中' : '';
 }
@@ -795,6 +800,268 @@ $('btn-pose-reset').addEventListener('click', () => {
   refreshPoseSliders();
 });
 refreshPoseSliders();
+
+
+// ---------- custom motions (自作モーション) ----------
+// A frame stores every normalized bone rotation in VRM 1.0 orientation, the hips
+// offset and the face, so it works on any model.
+const MY_KEY = 'vrmviewer.myMotions';
+let myMotions = [];
+try {
+  myMotions = JSON.parse(localStorage.getItem(MY_KEY) || '[]');
+} catch {
+  myMotions = [];
+}
+function saveMyMotions() {
+  try {
+    localStorage.setItem(MY_KEY, JSON.stringify(myMotions));
+  } catch (e) {
+    setStatus('保存できませんでした（容量不足の可能性）', true);
+  }
+}
+
+function capturePose() {
+  const h = vrm.humanoid;
+  const flip = isVRM0();
+  const rot = {};
+  for (const name of Object.keys(h.humanBones)) {
+    const n = h.getNormalizedBoneNode(name);
+    if (!n) continue;
+    const q = n.quaternion;
+    const a = [q.x, q.y, q.z, q.w];
+    if (flip) {
+      a[0] = -a[0];
+      a[2] = -a[2];
+    }
+    if (Math.abs(a[3]) > 0.99999) continue;
+    rot[name] = a.map((v) => Math.round(v * 1e4) / 1e4);
+  }
+  const hipsNode = h.getNormalizedBoneNode('hips');
+  let hipsOff = [0, 0, 0];
+  if (hipsNode && hipsRest) {
+    hipsOff = [hipsNode.position.x - hipsRest.x, hipsNode.position.y - hipsRest.y, hipsNode.position.z - hipsRest.z];
+    if (flip) {
+      hipsOff[0] = -hipsOff[0];
+      hipsOff[2] = -hipsOff[2];
+    }
+    hipsOff = hipsOff.map((v) => Math.round(v * 1e4) / 1e4);
+  }
+  const expr = {};
+  for (const [n, v] of Object.entries(exprCurrent)) if (v > 0.02) expr[n] = Math.round(v * 100) / 100;
+  return { rot, hips: hipsOff, expr, dur: 0.6 };
+}
+
+const _qa = new THREE.Quaternion();
+const _qb = new THREE.Quaternion();
+function applyFrames(P, A, B, k) {
+  const bones = new Set([...Object.keys(A.rot), ...Object.keys(B.rot)]);
+  for (const b of bones) {
+    const a = A.rot[b];
+    const c = B.rot[b];
+    a ? _qa.set(a[0], a[1], a[2], a[3]) : _qa.identity();
+    c ? _qb.set(c[0], c[1], c[2], c[3]) : _qb.identity();
+    P.setQ(b, _qa.clone().slerp(_qb, k));
+  }
+  P.move(...[0, 1, 2].map((i) => A.hips[i] + (B.hips[i] - A.hips[i]) * k));
+  const names = new Set([...Object.keys(A.expr), ...Object.keys(B.expr)]);
+  for (const n of names) {
+    const v = (A.expr[n] || 0) + ((B.expr[n] || 0) - (A.expr[n] || 0)) * k;
+    if (v > 0.01) P.face(n, v);
+  }
+}
+
+const HOLD = 0.15; // seconds each frame is held before moving on
+function playFrames(P, frames, t, loop) {
+  const n = frames.length;
+  if (!n) return;
+  if (n === 1) return applyFrames(P, frames[0], frames[0], 0);
+  const segs = [];
+  for (let i = 0; i < (loop ? n : n - 1); i++) segs.push([frames[i], frames[(i + 1) % n]]);
+  const total = segs.reduce((s, [, b]) => s + b.dur + HOLD, 0);
+  let lt = loop ? t % total : Math.min(t, total);
+  for (const [a, b] of segs) {
+    const len = b.dur + HOLD;
+    if (lt <= len || segs[segs.length - 1][1] === b) {
+      const k = smoothstep(Math.min(1, lt / Math.max(0.01, b.dur)));
+      return applyFrames(P, a, b, k);
+    }
+    lt -= len;
+  }
+}
+
+function makeCustomMotion(data, preview = false) {
+  return {
+    id: preview ? '_studio' : 'my:' + data.id,
+    label: data.name,
+    icon: '⭐',
+    custom: data,
+    preview,
+    fn(P, t) {
+      playFrames(P, data.frames, t, data.loop !== false);
+    },
+  };
+}
+function holdMotion(frame) {
+  return { id: '_hold', label: '', icon: '', fn: (P) => applyFrames(P, frame, frame, 0) };
+}
+
+function forceMotion(m) {
+  if (vrmaAction) stopVRMA();
+  prevMotion = motion;
+  prevMotionTime = motionTime;
+  motion = m;
+  motionTime = 0;
+  blend = 0;
+  updateMotionButtons();
+}
+
+// studio state
+let studio = { id: null, name: '', frames: [], loop: true };
+let studioSel = -1;
+
+function resetPoseEdits() {
+  for (const k in poseOffsets) delete poseOffsets[k];
+  handOverride = 'auto';
+  const first = handBox.querySelector('.chip');
+  if (first) setActive(handBox, first);
+  refreshPoseSliders();
+}
+
+function addFrame() {
+  if (!vrm) return setStatus('先にモデルを開いてください', true);
+  const f = capturePose();
+  studio.frames.push(f);
+  studioSel = studio.frames.length - 1;
+  resetPoseEdits();
+  forceMotion(holdMotion(f));
+  renderStudio();
+  setStatus(`コマ ${studio.frames.length} を追加しました`);
+}
+
+function renderStudio() {
+  const strip = $('studio-frames');
+  strip.innerHTML = '';
+  studio.frames.forEach((f, i) => {
+    const b = chip(`<span class="ic">${i + 1}</span>${f.dur.toFixed(1)}秒`, () => {
+      studioSel = i;
+      resetPoseEdits();
+      forceMotion(holdMotion(studio.frames[i]));
+      renderStudio();
+    }, 'frame');
+    if (i === studioSel) b.classList.add('active');
+    strip.append(b);
+  });
+  if (!studio.frames.length) strip.innerHTML = '<div class="muted">まだコマがありません</div>';
+  const tools = $('frame-tools');
+  tools.hidden = studioSel < 0 || !studio.frames[studioSel];
+  if (!tools.hidden) {
+    const f = studio.frames[studioSel];
+    $('frame-title').textContent = `コマ ${studioSel + 1}（${studioSel === 0 ? '最初の形' : `前のコマから ${f.dur.toFixed(1)} 秒で移動`}）`;
+    $('frame-dur').value = String(f.dur);
+    $('frame-dur-val').textContent = f.dur.toFixed(1) + '秒';
+  }
+  $('studio-loop').checked = studio.loop !== false;
+  $('studio-name').value = studio.name || '';
+  $('btn-studio-delete').hidden = !studio.id;
+  $('btn-pose-addframe').textContent = `🎬 コマに追加${studio.frames.length ? `（${studio.frames.length}）` : ''}`;
+}
+
+function openStudio(data) {
+  if (data) {
+    studio = JSON.parse(JSON.stringify(data));
+    studioSel = studio.frames.length ? 0 : -1;
+  }
+  renderStudio();
+  panels.forEach((p) => (p.hidden = true));
+  $('studio-panel').hidden = false;
+}
+
+function renderMyMotions() {
+  const box = $('mymotion-list');
+  box.innerHTML = '';
+  for (const d of myMotions) {
+    const b = chip(`<span class="ic">⭐</span>${escapeHtml(d.name)}`, () => selectMotion(makeCustomMotion(d)));
+    b.dataset.id = 'my:' + d.id;
+    box.append(b);
+  }
+  box.append(chip('<span class="ic">🎬</span>つくる', () => openStudio(studio.frames.length ? null : { id: null, name: '', frames: [], loop: true })));
+  updateMotionButtons();
+}
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+
+$('btn-frame-add').addEventListener('click', addFrame);
+$('btn-pose-addframe').addEventListener('click', addFrame);
+$('btn-pose-studio').addEventListener('click', () => openStudio());
+$('btn-goto-pose').addEventListener('click', () => togglePanel($('pose-panel')));
+$('frame-dur').addEventListener('input', (e) => {
+  const f = studio.frames[studioSel];
+  if (!f) return;
+  f.dur = parseFloat(e.target.value);
+  renderStudio();
+});
+$('btn-frame-overwrite').addEventListener('click', () => {
+  const f = studio.frames[studioSel];
+  if (!f || !vrm) return;
+  studio.frames[studioSel] = { ...capturePose(), dur: f.dur };
+  resetPoseEdits();
+  forceMotion(holdMotion(studio.frames[studioSel]));
+  renderStudio();
+  setStatus(`コマ ${studioSel + 1} を上書きしました`);
+});
+$('btn-frame-dup').addEventListener('click', () => {
+  const f = studio.frames[studioSel];
+  if (!f) return;
+  studio.frames.splice(studioSel + 1, 0, JSON.parse(JSON.stringify(f)));
+  studioSel++;
+  renderStudio();
+});
+$('btn-frame-del').addEventListener('click', () => {
+  if (studioSel < 0) return;
+  studio.frames.splice(studioSel, 1);
+  studioSel = Math.min(studioSel, studio.frames.length - 1);
+  renderStudio();
+});
+$('studio-loop').addEventListener('change', (e) => (studio.loop = e.target.checked));
+$('btn-studio-play').addEventListener('click', () => {
+  if (studio.frames.length < 2) return setStatus('コマを2つ以上追加してください', true);
+  resetPoseEdits();
+  forceMotion(makeCustomMotion(studio, true));
+});
+$('btn-studio-save').addEventListener('click', () => {
+  if (studio.frames.length < 2) return setStatus('コマを2つ以上追加してください', true);
+  studio.name = $('studio-name').value.trim() || `マイモーション${myMotions.length + 1}`;
+  if (!studio.id) studio.id = Date.now().toString(36);
+  const copy = JSON.parse(JSON.stringify(studio));
+  const i = myMotions.findIndex((m) => m.id === copy.id);
+  if (i >= 0) myMotions[i] = copy;
+  else myMotions.push(copy);
+  saveMyMotions();
+  renderMyMotions();
+  renderStudio();
+  setStatus(`「${copy.name}」を保存しました（モーション画面の⭐から再生できます）`);
+});
+$('btn-studio-new').addEventListener('click', () => {
+  if (studio.frames.length && !confirm('作りかけのモーションを閉じて、新しく作りますか？')) return;
+  studio = { id: null, name: '', frames: [], loop: true };
+  studioSel = -1;
+  renderStudio();
+});
+$('btn-studio-delete').addEventListener('click', () => {
+  if (!studio.id || !confirm(`「${studio.name}」を削除しますか？`)) return;
+  myMotions = myMotions.filter((m) => m.id !== studio.id);
+  saveMyMotions();
+  studio = { id: null, name: '', frames: [], loop: true };
+  studioSel = -1;
+  renderMyMotions();
+  renderStudio();
+});
+$('btn-edit-mymotion').addEventListener('click', () => {
+  if (motion.custom) openStudio(motion.custom);
+});
+renderMyMotions();
+renderStudio();
 
 // ---------- tap reactions ----------
 const raycaster = new THREE.Raycaster();
