@@ -617,3 +617,71 @@ Object.assign(BATTLE_MOTIONS, {
 Object.assign(BATTLE_MOTIONS.kick, { range: 1.3, stun: 0.45, push: 0.18, gain: 12 });
 Object.assign(BATTLE_MOTIONS.special, { dmg: 26, range: 1.4, stun: 0.9, push: 0.5, gain: 0, launch: true });
 Object.assign(BATTLE_MOTIONS.punch, { range: 1.1, stun: 0.35, push: 0.12, gain: 10 });
+
+// ---------- battle v3: throw, juggle, knockdown ----------
+const GRAB = {
+  ...FIGHT,
+  rightUpperArm: [0.1, 1.35, 0.15],
+  rightLowerArm: [0, 0.4, 0],
+  leftUpperArm: [0.1, -1.35, -0.15],
+  leftLowerArm: [0, -0.4, 0],
+  spine: [0.15, 0, 0],
+};
+const TWIST = { ...GRAB, spine: [0.1, 0.7, 0], chest: [0, 0.3, 0], rightUpperArm: [0.2, 0.6, 0.6], leftUpperArm: [0.1, -1.6, -0.3], head: [0, -0.5, 0] };
+const TOSS = { ...GRAB, spine: [-0.1, -0.3, 0], rightUpperArm: [-0.5, 1.5, 0], leftUpperArm: [-0.5, -1.5, 0], rightLowerArm: [0, 0, 0], leftLowerArm: [0, 0, 0] };
+
+Object.assign(BATTLE_MOTIONS, {
+  throw: {
+    id: 'b_throw', label: '投げ', icon: '🤼', dur: 0.95, impact: 0.28, dmg: 15, range: 0.8, stun: 0, push: 0, gain: 14, isThrow: true,
+    fn(P, t) {
+      stand(P, t);
+      keyPose(P, once(t, 0.95), [[0, FIGHT], [0.28, GRAB], [0.55, TWIST], [0.75, TOSS], [1, FIGHT]]);
+      P.hand('both', 'open');
+      P.face('angry', 0.9);
+      P.face('aa', once(t, 0.95) > 0.6 && once(t, 0.95) < 0.85 ? 0.8 : 0);
+    },
+  },
+  air: {
+    id: 'b_air', label: '空中', icon: '🌀',
+    fn(P, t) {
+      stand(P, 0, 0);
+      const f = Math.sin(t * 14);
+      P.set('spine', -0.4, 0, 0);
+      P.set('chest', -0.2, 0, 0);
+      P.set('head', -0.35, 0, 0);
+      P.set('leftUpperLeg', -0.7, 0, 0.15);
+      P.set('rightUpperLeg', -0.4, 0, -0.15);
+      P.set('leftLowerLeg', 1.1, 0, 0);
+      P.set('rightLowerLeg', 0.7, 0, 0);
+      P.set('leftUpperArm', 0, 0, 0.6 + f * 0.3);
+      P.set('rightUpperArm', 0, 0, -0.6 - f * 0.3);
+      P.hand('both', 'open');
+      P.face('surprised', 1);
+      P.face('blink', 0.5);
+      P.face('aa', 0.6);
+    },
+  },
+  down: {
+    id: 'b_down', label: 'ダウン', icon: '😵',
+    fn(P, t) {
+      stand(P, 0, 0);
+      const fall = smooth(Math.min(1, t / 0.35));
+      const rise = smooth(Math.max(0, Math.min(1, (t - 1.0) / 0.5)));
+      const k = fall * (1 - rise);
+      P.set('hips', -1.45 * k, 0, 0);
+      P.move(0, -(P.h - 0.13) * k, -0.2 * P.h * k);
+      P.set('leftUpperArm', 0, 0, -1.25 + 0.9 * k);
+      P.set('rightUpperArm', 0, 0, 1.25 - 0.9 * k);
+      P.set('leftUpperLeg', -0.4 * rise, 0, 0.15 * k);
+      P.set('rightUpperLeg', -0.3 * k - 0.4 * rise, 0, -0.1 * k);
+      P.set('rightLowerLeg', 0.6 * k + 0.8 * rise * (1 - rise) * 4, 0, 0);
+      P.set('leftLowerLeg', 0.8 * rise * (1 - rise) * 4, 0, 0);
+      P.set('head', -0.2 * k, 0.3 * k, 0);
+      P.hand('both', 'open');
+      P.face('blink', 0.8 * k);
+      P.face('sad', 0.5 * k);
+    },
+  },
+});
+// launchers keep the opponent close so you can follow up in the air
+Object.assign(BATTLE_MOTIONS.upper, { push: 0.06 });

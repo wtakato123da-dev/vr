@@ -61,14 +61,14 @@ export class Partner {
     this.vrm = null;
   }
 
-  place(x, angle) {
+  place(x, angle, y = 0) {
     if (!this.vrm) return;
-    this.vrm.scene.position.set(x, 0, 0);
+    this.vrm.scene.position.set(x, y, 0);
     this.vrm.scene.rotation.y = this.baseRotY + angle;
   }
 
-  setMotion(m) {
-    if (m === this.motion) return;
+  setMotion(m, force = false) {
+    if (m === this.motion && !force) return;
     this.prevMotion = this.motion;
     this.prevTime = this.time;
     this.motion = m;

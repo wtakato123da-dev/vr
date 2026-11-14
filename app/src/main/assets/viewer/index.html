@@ -132,18 +132,22 @@
     <button id="btn-duo-change" class="small">相方を変える</button>
     <button id="btn-duo-remove" class="small">相方を消す</button>
   </div>
+  <div class="sub-head">ステージ（背景）</div>
+  <div id="duo-stage" class="chip-grid small-chips"></div>
   <div class="hint">シンクロ＝メインと同じ動き、ミラー＝左右反転、別々＝相方だけ好きなモーション。<br>対戦は下のボタンで技を出して、相手の体力を0にすると勝ち！</div>
 </div>
 
 <!-- 対戦 -->
 <div id="battle-hud" hidden>
   <div class="hp"><div class="hp-name" id="hp-name-0">あなた</div><div class="hp-bar"><div class="hp-fill" id="hp-0"></div></div>
-    <div class="sp-bar"><div class="sp-fill" id="sp-0"></div></div><div class="combo" id="combo-0"></div></div>
+    <div class="sp-bar"><div class="sp-fill" id="sp-0"></div></div><div class="wins" id="wins-0"></div><div class="combo" id="combo-0"></div></div>
   <div class="vs">VS<button id="btn-battle-quit">✕</button></div>
   <div class="hp right"><div class="hp-name" id="hp-name-1">あいて</div><div class="hp-bar"><div class="hp-fill" id="hp-1"></div></div>
-    <div class="sp-bar"><div class="sp-fill" id="sp-1"></div></div><div class="combo" id="combo-1"></div></div>
+    <div class="sp-bar"><div class="sp-fill" id="sp-1"></div></div><div class="wins" id="wins-1"></div><div class="combo" id="combo-1"></div></div>
 </div>
-<div id="battle-help" hidden>長押し：◀▶ 移動・🛡 ガード<br>▶まえ ＋ 🦵 ＝ 飛び蹴り ／ 3ヒット後に 🦵 ＝ フィニッシュ<br>攻撃を当てる・受けると必殺ゲージがたまる</div>
+<div id="battle-help" hidden>2本先取！ 長押し：◀▶ 移動・🛡 ガード<br>▶まえ ＋ 🦵 ＝ 飛び蹴り ／ 3ヒット後に 🦵 ＝ フィニッシュ<br>⬆️アッパーで浮かせて追撃＝空中コンボ ／ 🤼投げはガード不能（近距離）</div>
+<div class="bubble-b" id="bb-0" hidden></div>
+<div class="bubble-b" id="bb-1" hidden></div>
 <div id="battle-pad" hidden>
   <div class="pad-left">
     <button data-move="-1">◀<span>うしろ</span></button>
@@ -154,6 +158,7 @@
     <button data-atk="punch">👊<span>パンチ</span></button>
     <button data-atk="kick">🦵<span>キック</span></button>
     <button data-atk="upper">⬆️<span>アッパー</span></button>
+    <button data-atk="throw">🤼<span>投げ</span></button>
     <button data-atk="special" id="btn-sp">🌪️<span>必殺</span></button>
   </div>
 </div>
@@ -174,6 +179,8 @@
     <button id="btn-view-full" class="small">全身</button>
   </div>
   <label class="check"><input type="checkbox" id="opt-rotate"> 自動でぐるっと回る</label>
+  <div class="sub-head">背景ステージ</div>
+  <div id="stage-list" class="chip-grid small-chips"></div>
   <label class="check"><input type="checkbox" id="opt-lookat" checked> カメラ目線</label>
   <label class="check"><input type="checkbox" id="opt-blink" checked> 自動まばたき</label>
   <label class="check"><input type="checkbox" id="opt-touch" checked> タップで反応</label>
