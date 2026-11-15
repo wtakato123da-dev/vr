@@ -778,3 +778,157 @@ Object.assign(BATTLE_MOTIONS, {
 for (const [k, lv] of [['jabR', 'high'], ['jabL', 'high'], ['upper', 'mid'], ['kick', 'mid'], ['dashkick', 'overhead'], ['special', 'mid'], ['punch', 'high']]) {
   BATTLE_MOTIONS[k].level = lv;
 }
+
+// =====================================================================
+// battle v5: 弱中強 normals, special moves and a super (fighting-game style)
+// Each move: { id, label, kind: 'normal'|'special'|'super', tier (1..3 for normals),
+//   dur, hits: [{ t, dmg, stun, push, level, launch?, knockdown? }], range,
+//   gain, advance?, invuln?: [t0, t1], projectile?: { t, speed }, beam?: { t0, t1, n }, fn }
+// =====================================================================
+const MP_POSE = { ...FIGHT, rightUpperArm: [0, 1.55, 0.05], rightLowerArm: [0, 0, 0], spine: [0.05, 0.45, 0], chest: [0, 0.15, 0], head: [0, -0.45, 0] };
+const HP_WIND = { ...FIGHT, rightUpperArm: [0.6, 0.3, 1.15], rightLowerArm: [0, 1.9, 0], spine: [0, -0.35, 0], head: [0, 0.3, 0] };
+const HP_POSE = {
+  ...FIGHT,
+  rightUpperArm: [0.1, 1.5, 0.15],
+  rightLowerArm: [0, 0, 0],
+  leftUpperArm: [0.4, -0.4, -1.1],
+  leftLowerArm: [0, -1.8, 0],
+  spine: [0.3, 0.55, 0],
+  chest: [0.1, 0.2, 0],
+  head: [-0.2, -0.6, 0],
+  leftUpperLeg: [-0.95, 0, 0.25],
+  leftLowerLeg: [1.0, 0, 0],
+  rightUpperLeg: [0.35, 0, -0.25],
+  rightLowerLeg: [0.35, 0, 0],
+  _hips: [0, -0.16, 0.1],
+};
+const LK_POSE = { ...FIGHT, rightUpperLeg: [-0.95, 0, 0], rightLowerLeg: [0.25, 0, 0], rightFoot: [0.4, 0, 0], spine: [-0.08, 0, 0] };
+const HK_CHAMBER = { ...FIGHT, rightUpperLeg: [-1.2, 0, -0.5], rightLowerLeg: [1.7, 0, 0], hips: [0, -0.35, 0], spine: [0, 0.2, 0] };
+const HK_POSE = {
+  ...FIGHT,
+  rightUpperLeg: [-1.45, 0, -0.75],
+  rightLowerLeg: [0.05, 0, 0],
+  rightFoot: [0.5, 0, 0],
+  leftUpperLeg: [0.05, 0, 0.15],
+  leftLowerLeg: [0.15, 0, 0],
+  hips: [0, -0.6, 0.15],
+  spine: [-0.15, 0.4, 0.2],
+  head: [0, 0.3, 0],
+};
+const C_MP = { ...CROUCH_POSE, rightUpperArm: [0, 1.55, 0.05], rightLowerArm: [0, 0, 0], spine: [0.25, 0.45, 0], head: [-0.1, -0.4, 0] };
+const C_LK = { ...CROUCH_POSE, rightUpperLeg: [-1.4, 0, -0.15], rightLowerLeg: [0.6, 0, 0], rightFoot: [0.3, 0, 0] };
+const C_MK = { ...CROUCH_POSE, rightUpperLeg: [-1.55, 0, -0.1], rightLowerLeg: [0.05, 0, 0], rightFoot: [0.45, 0, 0], spine: [0.4, 0, 0], _hips: [0, -0.44, 0] };
+const J_LP = { ...JUMP_POSE, rightUpperArm: [0.2, 1.4, 0], rightLowerArm: [0, 0.2, 0] };
+const J_HP = { ...JUMP_POSE, rightUpperArm: [0.5, 1.3, 0], rightLowerArm: [0, 0, 0], leftUpperArm: [0.5, -1.3, 0], leftLowerArm: [0, 0, 0], spine: [0.35, 0, 0] };
+const J_LK = { ...JUMP_POSE, rightUpperLeg: [-1.1, 0, 0], rightLowerLeg: [0.4, 0, 0], rightFoot: [0.4, 0, 0] };
+const J_HK = { ...JUMP_POSE, rightUpperLeg: [-1.35, 0, -0.3], rightLowerLeg: [0.05, 0, 0], rightFoot: [0.5, 0, 0], spine: [-0.25, 0.2, 0], hips: [0, -0.3, 0] };
+const FB_WIND = {
+  ...FIGHT,
+  rightUpperArm: [0.6, 0.6, 1.1],
+  rightLowerArm: [0, 1.8, 0],
+  leftUpperArm: [0.5, -0.2, -1.0],
+  leftLowerArm: [0, -1.7, 0],
+  spine: [0, 0.5, 0],
+  head: [0, -0.4, 0],
+};
+const FB_PUSH = {
+  ...FIGHT,
+  rightUpperArm: [0.05, 1.3, 0.1],
+  rightLowerArm: [0, 0.15, 0],
+  leftUpperArm: [0.05, -1.3, -0.1],
+  leftLowerArm: [0, -0.15, 0],
+  rightHand: [0, 0, -0.9],
+  leftHand: [0, 0, 0.9],
+  spine: [0.1, 0.25, 0],
+  head: [0, -0.2, 0],
+  leftUpperLeg: [-0.9, 0, 0.25],
+  leftLowerLeg: [0.9, 0, 0],
+  rightUpperLeg: [0.35, 0, -0.25],
+  rightLowerLeg: [0.3, 0, 0],
+  _hips: [0, -0.16, 0],
+};
+const DP_RISE = { ...UPPER_HIT, rightUpperArm: [-1.45, 1.5, 0], rightLowerArm: [0, 0.2, 0], leftUpperLeg: [-1.2, 0, 0.1], leftLowerLeg: [1.9, 0, 0], rightUpperLeg: [-0.2, 0, -0.1], rightLowerLeg: [0.3, 0, 0] };
+
+const mv = (o) => o;
+function seq(dur, keys, face = 0.9, hand = 'fist') {
+  return (P, t) => {
+    stand(P, t);
+    keyPose(P, once(t, dur), keys.map(([p, pose]) => [p, poseH(P, pose)]));
+    P.hand('both', hand);
+    P.face('angry', face);
+  };
+}
+const H = (t, dmg, stun, push, level, extra = {}) => ({ t, dmg, stun, push, level, ...extra });
+
+export const FG = {
+  // ---- standing ----
+  st_LP: mv({ id: 'f_stLP', label: '弱P', kind: 'normal', tier: 1, dur: 0.34, range: 1.0, gain: 5, hits: [H(0.1, 4, 0.26, 0.06, 'high')], fn: seq(0.34, [[0, FIGHT], [0.28, JAB_L], [0.55, JAB_L], [1, FIGHT]], 0.7) }),
+  st_MP: mv({ id: 'f_stMP', label: '中P', kind: 'normal', tier: 2, dur: 0.5, range: 1.15, gain: 8, advance: 0.08, hits: [H(0.18, 8, 0.36, 0.12, 'high')], fn: seq(0.5, [[0, FIGHT], [0.33, MP_POSE], [0.6, MP_POSE], [1, FIGHT]]) }),
+  st_HP: mv({ id: 'f_stHP', label: '強P', kind: 'normal', tier: 3, dur: 0.78, range: 1.25, gain: 12, advance: 0.15, hits: [H(0.32, 13, 0.5, 0.32, 'mid')], fn: seq(0.78, [[0, FIGHT], [0.25, HP_WIND], [0.42, HP_POSE], [0.68, HP_POSE], [1, FIGHT]], 1) }),
+  st_LK: mv({ id: 'f_stLK', label: '弱K', kind: 'normal', tier: 1, dur: 0.4, range: 1.15, gain: 5, hits: [H(0.13, 5, 0.28, 0.08, 'mid')], fn: seq(0.4, [[0, FIGHT], [0.32, LK_POSE], [0.6, LK_POSE], [1, FIGHT]], 0.7) }),
+  st_MK: mv({ id: 'f_stMK', label: '中K', kind: 'normal', tier: 2, dur: 0.62, range: 1.35, gain: 9, hits: [H(0.26, 9, 0.4, 0.18, 'mid')], fn: seq(0.62, [[0, FIGHT], [0.3, KF.kickChamber], [0.45, KF.kick], [0.7, KF.kick], [1, FIGHT]]) }),
+  st_HK: mv({ id: 'f_stHK', label: '強K', kind: 'normal', tier: 3, dur: 0.9, range: 1.45, gain: 13, hits: [H(0.38, 14, 0.55, 0.38, 'high')], fn: seq(0.9, [[0, FIGHT], [0.25, HK_CHAMBER], [0.42, HK_POSE], [0.66, HK_POSE], [1, FIGHT]], 1) }),
+  // ---- crouching ----
+  cr_LP: mv({ id: 'f_crLP', label: 'しゃがみ弱P', kind: 'normal', tier: 1, dur: 0.34, range: 0.95, gain: 5, crouch: true, hits: [H(0.1, 4, 0.26, 0.05, 'mid')], fn: BATTLE_MOTIONS.crouchPunch.fn }),
+  cr_MP: mv({ id: 'f_crMP', label: 'しゃがみ中P', kind: 'normal', tier: 2, dur: 0.5, range: 1.1, gain: 8, crouch: true, hits: [H(0.18, 7, 0.36, 0.1, 'mid')], fn: seq(0.5, [[0, CROUCH_POSE], [0.33, C_MP], [0.6, C_MP], [1, CROUCH_POSE]]) }),
+  cr_HP: mv({ id: 'f_crHP', label: '対空アッパー', kind: 'normal', tier: 3, dur: 0.75, range: 1.0, gain: 12, crouch: true, hits: [H(0.3, 12, 0.6, 0.06, 'mid', { launch: 3.4 })], fn: BATTLE_MOTIONS.upper.fn }),
+  cr_LK: mv({ id: 'f_crLK', label: 'しゃがみ弱K', kind: 'normal', tier: 1, dur: 0.38, range: 1.15, gain: 5, crouch: true, hits: [H(0.12, 4, 0.26, 0.05, 'low')], fn: seq(0.38, [[0, CROUCH_POSE], [0.3, C_LK], [0.6, C_LK], [1, CROUCH_POSE]], 0.7) }),
+  cr_MK: mv({ id: 'f_crMK', label: 'しゃがみ中K', kind: 'normal', tier: 2, dur: 0.6, range: 1.35, gain: 9, crouch: true, hits: [H(0.24, 7, 0.4, 0.12, 'low')], fn: seq(0.6, [[0, CROUCH_POSE], [0.35, C_MK], [0.65, C_MK], [1, CROUCH_POSE]]) }),
+  cr_HK: mv({ id: 'f_crHK', label: '足払い', kind: 'normal', tier: 3, dur: 0.85, range: 1.35, gain: 12, crouch: true, hits: [H(0.36, 10, 0, 0.1, 'low', { knockdown: true })], fn: BATTLE_MOTIONS.sweep.fn }),
+  // ---- jumping (overheads) ----
+  j_LP: mv({ id: 'f_jLP', label: 'ジャンプ弱P', kind: 'normal', tier: 1, air: true, dur: 0.4, range: 1.0, gain: 5, hits: [H(0.12, 5, 0.35, 0.08, 'overhead')], fn: seq(0.4, [[0, JUMP_POSE], [0.3, J_LP], [0.75, J_LP], [1, JUMP_POSE]], 0.7) }),
+  j_MP: mv({ id: 'f_jMP', label: 'ジャンプ中P', kind: 'normal', tier: 2, air: true, dur: 0.45, range: 1.05, gain: 8, hits: [H(0.16, 8, 0.4, 0.1, 'overhead')], fn: BATTLE_MOTIONS.airPunch.fn }),
+  j_HP: mv({ id: 'f_jHP', label: 'ジャンプ強P', kind: 'normal', tier: 3, air: true, dur: 0.55, range: 1.1, gain: 11, hits: [H(0.2, 12, 0.5, 0.18, 'overhead')], fn: seq(0.55, [[0, JUMP_POSE], [0.3, J_HP], [0.8, J_HP], [1, JUMP_POSE]], 1) }),
+  j_LK: mv({ id: 'f_jLK', label: 'ジャンプ弱K', kind: 'normal', tier: 1, air: true, dur: 0.45, range: 1.15, gain: 5, hits: [H(0.13, 6, 0.35, 0.08, 'overhead')], fn: seq(0.45, [[0, JUMP_POSE], [0.3, J_LK], [0.8, J_LK], [1, JUMP_POSE]], 0.7) }),
+  j_MK: mv({ id: 'f_jMK', label: 'ジャンプ中K', kind: 'normal', tier: 2, air: true, dur: 0.6, range: 1.35, gain: 9, hits: [H(0.2, 9, 0.45, 0.15, 'overhead')], fn: BATTLE_MOTIONS.airKick.fn }),
+  j_HK: mv({ id: 'f_jHK', label: 'ジャンプ強K', kind: 'normal', tier: 3, air: true, dur: 0.65, range: 1.45, gain: 12, hits: [H(0.24, 13, 0.55, 0.22, 'overhead')], fn: seq(0.65, [[0, JUMP_POSE], [0.3, J_HK], [0.85, J_HK], [1, JUMP_POSE]], 1) }),
+  // ---- specials ----
+  fireball: mv({
+    id: 'f_fireball', label: '気功弾', kind: 'special', dur: 0.85, range: 0, gain: 8, hits: [], projectile: { t: 0.3 },
+    fn: (P, t) => {
+      seq(0.85, [[0, FIGHT], [0.22, FB_WIND], [0.38, FB_PUSH], [0.8, FB_PUSH], [1, FIGHT]], 1, 'open')(P, t);
+      P.face('aa', t > 0.25 && t < 0.6 ? 0.9 : 0);
+    },
+  }),
+  shoryu: mv({
+    id: 'f_shoryu', label: '昇龍拳', kind: 'special', dur: 1.05, range: 1.05, gain: 10, invuln: [0, 0.28],
+    hits: [H(0.14, 9, 0.6, 0.05, 'mid', { launch: 3.6 }), H(0.3, 5, 0.6, 0.05, 'mid', { launch: 3.2 })],
+    fn: (P, t) => {
+      const p = once(t, 1.05);
+      seq(1.05, [[0, UPPER_LOAD], [0.12, UPPER_LOAD], [0.3, DP_RISE], [0.7, DP_RISE], [1, FIGHT]], 1)(P, t);
+      const lift = p < 0.12 ? 0 : p < 0.45 ? Math.sin(((p - 0.12) / 0.33) * Math.PI / 2) : p < 0.85 ? Math.cos(((p - 0.45) / 0.4) * Math.PI / 2) : 0;
+      P.move(0, lift * 0.75 * P.h, 0);
+      P.face('aa', p > 0.15 && p < 0.6 ? 0.9 : 0);
+    },
+  }),
+  tatsu: mv({
+    id: 'f_tatsu', label: '旋風脚', kind: 'special', dur: 1.15, range: 1.25, gain: 10, advance: 1.0,
+    hits: [H(0.3, 5, 0.45, 0.06, 'mid'), H(0.52, 5, 0.45, 0.06, 'mid'), H(0.74, 6, 0.6, 0.35, 'mid', { knockdown: true })],
+    fn: (P, t) => {
+      stand(P, t);
+      const p = once(t, 1.15);
+      const k = p < 0.15 ? p / 0.15 : p > 0.85 ? (1 - p) / 0.15 : 1;
+      const spin = Math.max(0, Math.min(1, (p - 0.15) / 0.7));
+      P.set('hips', 0, -spin * Math.PI * 6, 0.15 * k);
+      P.set('rightUpperLeg', -0.2 * k, 0, -1.45 * k);
+      P.set('rightLowerLeg', 0.05, 0, 0);
+      P.set('rightFoot', 0.4 * k, 0, 0);
+      P.set('leftUpperLeg', -1.2 * k, 0, 0.1);
+      P.set('leftLowerLeg', 2.0 * k, 0, 0);
+      P.set('leftUpperArm', 0, 0, -1.25 + 1.0 * k);
+      P.set('rightUpperArm', 0, 0, 1.25 - 1.0 * k);
+      P.move(0, Math.sin(Math.min(1, p / 0.9) * Math.PI) * 0.4 * P.h, 0);
+      P.hand('both', 'fist');
+      P.face('angry', 1);
+      P.face('aa', 0.6 * k);
+    },
+  }),
+  super: mv({
+    id: 'f_super', label: '真・気功波', kind: 'super', dur: 2.1, range: 6, gain: 0, beam: { t0: 0.55, t1: 1.65, n: 6 },
+    hits: [0.65, 0.82, 0.99, 1.16, 1.33, 1.5].map((tt, i, a) => H(tt, i === a.length - 1 ? 10 : 5, 0.6, i === a.length - 1 ? 0.6 : 0.03, 'mid', i === a.length - 1 ? { knockdown: true } : {})),
+    fn: (P, t) => {
+      seq(2.1, [[0, FIGHT], [0.18, FB_WIND], [0.26, FB_WIND], [0.32, FB_PUSH], [0.85, FB_PUSH], [1, FIGHT]], 1, 'open')(P, t);
+      P.face('aa', t > 0.5 && t < 1.7 ? 1 : 0);
+    },
+  }),
+};

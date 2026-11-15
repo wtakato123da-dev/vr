@@ -19,7 +19,9 @@ import {
   mirrorPose,
 } from './motions.js';
 import { readModelEntries } from './archive.js';
-import { ACTION_MOTIONS, BATTLE_MOTIONS } from './actions.js';
+import { ACTION_MOTIONS, BATTLE_MOTIONS, FG } from './actions.js';
+import { BattleFX } from './battlefx.js';
+import { sfx, isMuted, setMuted, unlockAudio } from './sfx.js';
 import { Partner } from './partner.js';
 import { STAGES, buildStage, disposeStage } from './stages.js';
 import { Affection } from './affection.js';
@@ -751,19 +753,20 @@ function animate() {
   controls.update();
 
   if (vrm) {
-    motionTime += dt * speed;
-    prevMotionTime += dt * speed;
-    if (blend < 1) blend = Math.min(1, blend + dt / 0.35);
+    const gdt = dt * gameScale(dt); // hit-stop / slow motion in battles
+    motionTime += gdt * speed;
+    prevMotionTime += gdt * speed;
+    if (blend < 1) blend = Math.min(1, blend + gdt / 0.35);
     const facing = partner.vrm && duo.layout === 'face';
     if (vrm.lookAt) vrm.lookAt.target = facing ? partner.headNode() : opts.lookAt ? camera : null;
     if (mixer && vrmaAction) {
       vrmaAction.timeScale = speed;
       mixer.update(dt);
     }
-    const motionExpr = applyBody(dt);
+    const motionExpr = applyBody(gdt);
     updateProps();
     aff.update(dt);
-    updateDuo(dt);
+    updateDuo(gdt, dt);
     applyFace(dt, motionExpr);
     vrm.update(dt);
   }
@@ -1247,7 +1250,7 @@ function removePartner() {
   panels.forEach((p) => (p.hidden = true));
 }
 
-function updateDuo(dt) {
+function updateDuo(dt, realDt = dt) {
   if (!partner.vrm) return;
   const facing = duo.layout === 'face';
   const o = { speed, lookTarget: facing ? vrm.humanoid.getNormalizedBoneNode('head') : camera };
@@ -1257,7 +1260,7 @@ function updateDuo(dt) {
     o.mirror = duo.mode === 'mirror';
   }
   partner.update(dt, o);
-  if (battle) updateBattle(dt);
+  if (battle) updateBattle(dt, realDt);
 }
 
 function renderDuoPanel() {
@@ -1315,9 +1318,12 @@ function hitPartner(x, y) {
 
 // ---------- 対戦 ----------
 // Fighters: 0 = main (left, faces +X), 1 = partner (right, faces -X).
-// Distances are scaled by the models' hips height (u).
+// Distances are scaled by the models' hips height (u). All battle timing uses battle.clock (ms),
+// which stops during hit-stop / super flash and slows down for the K.O.
 let battle = null;
 const BM = BATTLE_MOTIONS;
+const fx3 = new BattleFX(scene);
+const THROW = { ...BM.throw, kind: 'normal', tier: 0, hits: [{ t: 0.28, dmg: 15, throw: true }] };
 
 function hipsH(i) {
   const r = i === 0 ? hipsRest : partner.hipsRest;
@@ -1326,11 +1332,12 @@ function hipsH(i) {
 const unitLen = () => (hipsH(0) + hipsH(1)) / 2;
 const towards = (i) => (i === 0 ? 1 : -1);
 const newFighter = (x) => ({
-  x, y: 0, vy: 0, vx: 0, air: false, jump: false, airAtk: false, landUntil: 0, downUntil: 0, act: null, stunUntil: 0,
+  x, y: 0, vy: 0, vx: 0, air: false, jump: false, airAtk: false, landUntil: 0, downUntil: 0, invulnUntil: 0, act: null, stunUntil: 0,
   inX: 0, inY: 0, crouch: false, blocking: false, blockShow: 0, dashUntil: 0, dashDir: 0,
-  pushV: 0, combo: 0, lastHit: 0, jabAlt: false, cur: null,
+  pushV: 0, combo: 0, lastHit: 0, cur: null,
 });
 const sScale = () => battle.u / 0.9;
+const fighterVrm = (i) => (i === 0 ? vrm : partner.vrm);
 
 // battle lines
 const LINES_B = {
@@ -1338,13 +1345,14 @@ const LINES_B = {
   start1: ['かかってきなさい！', '手加減しないからね！', '勝負だよ！', 'いつでもどうぞ！'],
   thrown: ['きゃっ！', 'わわっ！', 'うそっ！'],
   combo: ['まだまだ！', 'えいっ、えいっ！', 'それそれっ！'],
-  special: ['これでもくらえ！', 'ひっさつ～！', 'いっけー！'],
   roundWin: ['よしっ！', 'まずは一本！', 'やったー！'],
   roundLose: ['うぅ…', 'いたた…', 'くやしい～！'],
   perfect: ['ノーダメージ！', 'かんぺき！'],
   close: ['あ、あぶなかった…！', 'ぎりぎりセーフ！'],
   matchWin: ['わたしの勝ち！✌', '楽しかった！また遊ぼ！', 'えへへ、強いでしょ？'],
   matchLose: ['次は負けないから！', 'もう一回！もう一回！', 'うぅ…強すぎ…'],
+  timeWin: ['時間切れ～！わたしの勝ち！'],
+  timeLose: ['えー、時間切れ！？'],
 };
 const pickL = (k) => LINES_B[k][Math.floor(Math.random() * LINES_B[k].length)];
 
@@ -1352,11 +1360,31 @@ function battleName(rec, fallback) {
   return (rec && (rec.title || rec.fileName)) || fallback;
 }
 
+// game speed for this frame: 0 during hit-stop / super flash, slow for the K.O.
+function gameScale(realDt) {
+  if (!battle) return 1;
+  if (battle.freeze > 0) {
+    battle.freeze -= realDt;
+    if (battle.freeze <= 0) $('super-flash').classList.remove('on');
+    return 0;
+  }
+  if (battle.hitStop > 0) {
+    battle.hitStop -= realDt;
+    return 0;
+  }
+  if (battle.slowmo > 0) {
+    battle.slowmo -= realDt;
+    return 0.3;
+  }
+  return 1;
+}
+
 function startBattle() {
   if (!partner.vrm) return setStatus('先に相方を選んでください', true);
   if (vrmaAction) stopVRMA();
+  unlockAudio();
   const u = unitLen();
-  battle = { u, wins: [0, 0], round: 0, autoStage: false, sp: [0, 0] };
+  battle = { u, wins: [0, 0], round: 0, autoStage: false, sp: [0, 0], clock: 0, hitStop: 0, freeze: 0, slowmo: 0, shake: 0, shakeOff: new THREE.Vector3() };
   if (currentStage === 'none') {
     const pool = STAGES.filter((st) => st.id !== 'none');
     setStage(pool[Math.floor(Math.random() * pool.length)].id, false);
@@ -1371,10 +1399,11 @@ function startBattle() {
   document.body.classList.add('in-battle');
   $('hp-name-0').textContent = battleName(libCache.get(currentModelId), 'あなた');
   $('hp-name-1').textContent = battleName(partner.rec, 'あいて');
+  $('btn-mute').textContent = isMuted() ? '🔇' : '🔊';
   const help = $('battle-help');
   help.hidden = false;
   clearTimeout(startBattle._t);
-  startBattle._t = setTimeout(() => (help.hidden = true), 7000);
+  startBattle._t = setTimeout(() => (help.hidden = true), 8000);
   beginRound();
 }
 
@@ -1382,21 +1411,32 @@ function beginRound() {
   const u = battle.u;
   battle.round++;
   battle.hp = [100, 100];
-  battle.f = [newFighter(-0.65 * u), newFighter(0.65 * u)];
+  battle.f = [newFighter(-0.75 * u), newFighter(0.75 * u)];
   battle.over = false;
   battle.frozen = true;
-  battle.cpu = { next: performance.now() + 2600, guardUntil: 0, queue: [] };
+  battle.timer = 60;
+  battle.firstHit = false;
+  battle.projectiles && battle.projectiles.forEach((pr) => pr.obj.remove());
+  battle.projectiles = [];
+  battle.cpu = { next: 2600, blockUntil: 0, queue: [], seen: new Set() };
+  battle.clock = 0;
   reaction = null;
   partner.reaction = null;
+  fx3.clear();
   placeFighters();
   frameModel();
   battle.camX = controls.target.x;
   setFighterMotion(0, BM.fight, true);
   setFighterMotion(1, BM.fight, true);
   $('battle-result').hidden = true;
+  for (const i of [0, 1]) {
+    $(`hp-${i}`).style.width = '100%';
+    $(`hpt-${i}`).style.width = '100%';
+  }
   renderHUD();
   const final = battle.wins[0] === 1 && battle.wins[1] === 1;
   showBanner(final ? 'FINAL ROUND' : `ROUND ${battle.round}`);
+  sfx.bell();
   const myRound = battle;
   setTimeout(() => {
     if (battle !== myRound) return;
@@ -1415,8 +1455,14 @@ function endBattle() {
   $('battle-pad').hidden = true;
   $('battle-result').hidden = true;
   $('battle-help').hidden = true;
+  $('super-flash').classList.remove('on');
   document.body.classList.remove('in-battle');
   hideBubblesB();
+  if (battle) {
+    camera.position.sub(battle.shakeOff);
+    battle.projectiles.forEach((pr) => pr.obj.remove());
+  }
+  fx3.clear();
   if (battle && battle.autoStage) setStage('none', false);
   battle = null;
   applyDuoLayout();
@@ -1442,70 +1488,94 @@ function setFighterMotion(i, m, restart = false) {
 
 function knockdown(i) {
   const f = battle.f[i];
-  const now = performance.now();
+  const now = battle.clock;
   f.act = null;
   f.blocking = false;
   f.jump = false;
   f.downUntil = now + 1500;
   f.stunUntil = now + 1500;
+  f.invulnUntil = now + 1700;
   setFighterMotion(i, BM.down, true);
 }
 
 function launch(d, vy) {
   d.air = true;
+  d.jump = false;
   d.vy = vy * sScale();
-  d.stunUntil = performance.now() + 60000; // until landing
+  d.stunUntil = battle.clock + 60000; // until landing
 }
 
-function attack(i, kind) {
+// ---------- input → move ----------
+const STR_MUL = { L: 0.85, M: 1, H: 1.2 };
+function resolveMove(i, btn) {
+  const f = battle.f[i];
+  if (btn === 'super') return battle.sp[i] >= 100 && !f.jump ? { move: FG.super, str: 'H' } : null;
+  if (btn === 'throw') return f.jump || f.crouch ? null : { move: THROW, str: 'M' };
+  if (btn === 'sp') {
+    if (f.jump) return null;
+    if (f.inY < 0) return { move: FG.shoryu, str: 'M' };
+    if (f.inX > 0) return { move: FG.tatsu, str: 'M' };
+    return { move: FG.fireball, str: 'M' };
+  }
+  if (FG[btn] && FG[btn].kind === 'special') return f.jump ? null : { move: FG[btn], str: 'M' };
+  const str = btn[0];
+  if (i === 0 && !f.jump) {
+    if (btn[1] === 'P' && cmdMatch('623')) return { move: FG.shoryu, str };
+    if (btn[1] === 'P' && cmdMatch('236')) return { move: FG.fireball, str };
+    if (btn[1] === 'K' && cmdMatch('214')) return { move: FG.tatsu, str };
+  }
+  const key = (f.jump ? 'j_' : f.crouch ? 'cr_' : 'st_') + btn;
+  return FG[key] ? { move: FG[key], str } : null;
+}
+
+function attack(i, btn) {
   if (!battle || battle.over || battle.frozen) return;
   const f = battle.f[i];
-  const now = performance.now();
-  if (f.act || f.stunUntil > now || f.air || f.downUntil > now) return;
-  let move;
-  let finisher = false;
+  const now = battle.clock;
+  if (f.air || f.downUntil > now || f.stunUntil > now) return;
+  const r = resolveMove(i, btn);
+  if (!r) return;
+  const { move, str } = r;
+  if (move === FG.fireball && battle.projectiles.some((pr) => pr.owner === i)) return;
+  if (f.act) {
+    // cancels: weak → stronger normal, or any normal → special/super, once it has connected
+    const cur = f.act.move;
+    const t = (now - f.act.t0) / 1000;
+    const ok =
+      f.act.landed &&
+      t < cur.dur * 0.95 &&
+      cur.kind === 'normal' &&
+      cur !== THROW &&
+      (move.kind !== 'normal' || (move.tier > cur.tier && !move.air && !cur.air));
+    if (!ok) return;
+  }
+  if (move.air && !f.jump) return;
   if (f.jump) {
-    // one attack per jump; both hit high from above (overhead)
-    if (f.airAtk || (kind !== 'punch' && kind !== 'kick')) return;
-    move = kind === 'punch' ? BM.airPunch : BM.airKick;
+    if (f.airAtk) return;
     f.airAtk = true;
-  } else if (kind === 'punch') {
-    if (f.crouch) move = BM.crouchPunch;
-    else if (f.inX > 0) move = BM.upper;
-    else {
-      move = f.jabAlt ? BM.jabL : BM.jabR;
-      f.jabAlt = !f.jabAlt;
-    }
-  } else if (kind === 'kick') {
-    if (f.crouch) move = BM.sweep;
-    else if (f.combo >= 3 && now - f.lastHit < 1300) {
-      move = BM.kick;
-      finisher = true;
-    } else move = f.inX > 0 ? BM.dashkick : BM.kick;
-  } else if (kind === 'throw') {
-    if (f.crouch) return;
-    move = BM.throw;
-  } else if (kind === 'special') {
-    if (battle.sp[i] < 100 || f.crouch) return;
+  }
+  if (move.kind === 'super') {
     battle.sp[i] = 0;
-    move = BM.special;
-    showBanner('必殺！');
-    sayB(i, pickL('special'));
-  } else return;
+    superFlash(i, move);
+  } else if (move.kind === 'special') {
+    sayB(i, `${move.label}！`, 1.1);
+    sfx.shout();
+    nameCallout(i, move.label);
+  }
   f.blocking = false;
   f.dashUntil = 0;
-  f.act = { move, t0: now, hitDone: false, finisher };
-  setFighterMotion(i, move);
-  if (finisher) comboText(i, 'FINISH!', true);
+  if (move.invuln) f.invulnUntil = now + move.invuln[1] * 1000;
+  f.act = { move, str, t0: now, hitIdx: 0, landed: false, fired: false };
+  setFighterMotion(i, move, true);
+  sfx.whoosh(move.tier || 2);
   // the CPU sometimes sees it coming and blocks (and usually guesses the right height)
-  if (i === 0) {
+  if (i === 0 && move.hits.length) {
     const g = battle.f[1];
     const d = g.x - f.x;
-    if (!move.isThrow && !g.act && !g.jump && g.stunUntil < now && d < (move.range + 0.4) * battle.u && Math.random() < (kind === 'special' ? 0.45 : 0.3)) {
+    const lv = move.hits[0].level;
+    if (!move.hits[0].throw && !g.act && !g.jump && g.stunUntil < now && d < (move.range + 0.4) * battle.u && Math.random() < (move.kind !== 'normal' ? 0.45 : 0.3)) {
       battle.cpu.blockUntil = now + move.dur * 1000 + 150;
-      const low = move.level === 'low';
-      battle.cpu.blockLow = Math.random() < 0.75 ? low : !low;
-      if (move.level === 'overhead') battle.cpu.blockLow = Math.random() < 0.25;
+      battle.cpu.blockLow = lv === 'low' ? Math.random() < 0.75 : lv === 'overhead' ? Math.random() < 0.2 : Math.random() < 0.3;
     }
   }
   renderHUD();
@@ -1514,153 +1584,257 @@ function attack(i, kind) {
 function dash(i, dir) {
   if (!battle || battle.over || battle.frozen) return;
   const f = battle.f[i];
-  const now = performance.now();
+  const now = battle.clock;
   if (f.act || f.jump || f.air || f.stunUntil > now || f.downUntil > now) return;
   f.dashUntil = now + 200;
   f.dashDir = dir;
-  const p = actorScreenPos(i === 0 ? vrm : partner.vrm, 'hips');
+  if (dir < 0) f.invulnUntil = now + 120;
+  sfx.dash();
+  const p = actorScreenPos(fighterVrm(i), 'hips');
   if (p) floatText(p.x, p.y + 40, dir > 0 ? 'DASH' : 'BACK', 'dash');
 }
 
 // holding away from the opponent blocks: standing guard stops high/mid/overhead,
 // crouching guard stops high/mid/low
-function canBlock(d, move, now) {
+function canBlock(d, level) {
+  const now = battle.clock;
   if (!(d.inX < 0) || d.act || d.stunUntil > now || d.air || d.jump || d.downUntil > now) return false;
-  const lv = move.level || 'mid';
-  return d.crouch ? lv !== 'overhead' : lv !== 'low';
+  return d.crouch ? level !== 'overhead' : level !== 'low';
 }
 
-function resolveHit(i) {
+function contactPos(di, ai) {
+  const v = fighterVrm(di);
+  const n = v && (v.humanoid.getNormalizedBoneNode('chest') || v.humanoid.getNormalizedBoneNode('spine'));
+  const p = n ? n.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(battle.f[di].x, 1, 0);
+  p.x += Math.sign(battle.f[ai].x - battle.f[di].x) * 0.12;
+  p.z += 0.15;
+  return p;
+}
+
+/** Apply one hit from fighter i. Returns 'hit' | 'block' | 'miss'. */
+function applyHit(i, hit, opts = {}) {
   const f = battle.f[i];
-  const move = f.act.move;
   const di = 1 - i;
   const d = battle.f[di];
-  const now = performance.now();
-  const dist = Math.abs(d.x - f.x);
-  const p = actorScreenPos(di === 0 ? vrm : partner.vrm, 'chest');
-  const away = Math.sign(d.x - f.x) || towards(i);
+  const now = battle.clock;
+  const u = battle.u;
   const s = sScale();
-  if (dist > move.range * battle.u || d.downUntil > now || (move.isThrow && d.air)) {
-    if (p) floatText(p.x, p.y - 20, 'MISS', 'miss');
-    f.combo = 0;
-    return;
+  const move = opts.move || (f.act && f.act.move);
+  const str = opts.str || (f.act && f.act.str) || 'M';
+  const away = Math.sign(d.x - f.x) || towards(i);
+  const sp = actorScreenPos(fighterVrm(di), 'chest');
+  const tier = move.kind === 'super' ? 3 : move.kind === 'special' ? 3 : move.tier || 2;
+
+  if (d.downUntil > now || d.invulnUntil > now) {
+    if (sp && !opts.quiet) floatText(sp.x, sp.y - 20, d.invulnUntil > now && d.downUntil <= now ? '回避' : 'MISS', 'miss');
+    return 'miss';
   }
-  let dmg = move.dmg + Math.round(Math.random() * 3);
-  if (move.isThrow) {
-    // throws can't be guarded
-    if (i === 1) dmg = Math.round(dmg * 0.8);
+  if (!opts.projectile && Math.abs(d.x - f.x) > move.range * u) {
+    if (sp && !opts.quiet) floatText(sp.x, sp.y - 20, 'MISS', 'miss');
+    f.combo = 0;
+    return 'miss';
+  }
+  const cpos = contactPos(di, i);
+
+  // throw (can't be blocked)
+  if (hit.throw) {
+    if (d.jump || d.air) {
+      if (sp) floatText(sp.x, sp.y - 20, 'MISS', 'miss');
+      return 'miss';
+    }
+    let dmg = hit.dmg;
+    if (i === 1) dmg = Math.round(dmg * 0.85);
     battle.hp[di] -= dmg;
     d.act = null;
-    d.blocking = false;
-    d.jump = false;
     launch(d, 2.4);
-    d.pushV = away * 1.6 * battle.u;
+    d.pushV = away * 1.6 * u;
     if (di === 0) reaction = { fn: REACTIONS.hit, t: 0, dur: 0.6 };
     else partner.react('hit', 0.6);
     f.combo = 1;
     f.lastHit = now;
-    battle.sp[i] = Math.min(100, battle.sp[i] + move.gain);
+    battle.sp[i] = Math.min(100, battle.sp[i] + 14);
     battle.sp[di] = Math.min(100, battle.sp[di] + 7);
-    if (p) hitFx(p.x, p.y, dmg, true, '🤼');
+    fx3.spark(cpos, 3);
+    if (sp) floatText(sp.x, sp.y - 30, `-${dmg}`, 'dmg');
+    sfx.throwHit();
+    battle.hitStop = 0.12;
+    battle.shake = 0.05;
     sayB(di, pickL('thrown'));
-  } else if (canBlock(d, move, now)) {
-    const chip = Math.max(1, Math.round(move.dmg * 0.15));
-    d.blockShow = now + 350;
-    battle.hp[di] -= chip;
-    d.pushV = away * move.push * battle.u * 3;
-    battle.sp[di] = Math.min(100, battle.sp[di] + 6);
-    f.combo = 0;
-    if (p) floatText(p.x, p.y - 20, 'GUARD', 'guard');
-    if (p) hitFx(p.x, p.y, chip, false, '🛡️');
-  } else {
-    if (f.act.finisher) dmg = Math.round(dmg * 1.7);
-    if (d.air) dmg = Math.max(1, Math.round(dmg * 0.8)); // juggle scaling
-    if (i === 1) dmg = Math.max(1, Math.round(dmg * 0.8)); // CPU hits a bit softer
-    battle.hp[di] -= dmg;
-    // interrupt the defender
-    d.act = null;
-    d.blocking = false;
-    d.dashUntil = 0;
-    if (d.jump) {
-      // knocked out of a jump: falls down
-      d.jump = false;
-      d.vx = 0;
-      launch(d, 1.2);
-    }
-    const stun = move.stun + (f.act.finisher ? 0.4 : 0);
-    if (d.air) {
-      // juggle: pop them up again
-      d.vy = Math.max(d.vy, (move.launch ? 2.6 : 1.7) * s);
-      d.pushV = away * 0.25 * battle.u;
-    } else if (move.launch || f.act.finisher) {
-      launch(d, move === BM.special || f.act.finisher ? 3.0 : 3.4);
-      d.pushV = away * (move.push + (f.act.finisher ? 0.3 : 0)) * battle.u * 4;
-    } else if (move.knockdown) {
-      d.pushV = away * move.push * battle.u * 6;
-      knockdown(di);
-    } else {
-      d.stunUntil = now + stun * 1000;
-      d.pushV = away * move.push * battle.u * 6;
-    }
-    if (di === 0) reaction = { fn: REACTIONS.hit, t: 0, dur: Math.max(0.5, stun) };
-    else partner.react('hit', Math.max(0.5, stun));
-    f.combo = now - f.lastHit < 1300 ? f.combo + 1 : 1;
-    f.lastHit = now;
-    d.combo = 0;
-    if (f.combo >= 2) comboText(i, d.air && f.combo >= 3 ? `${f.combo} HITS! AIR` : `${f.combo} HITS!`, f.combo >= 4);
-    if (f.combo === 4) sayB(i, pickL('combo'));
-    battle.sp[i] = Math.min(100, battle.sp[i] + move.gain);
-    battle.sp[di] = Math.min(100, battle.sp[di] + move.gain * 0.5);
-    if (p) hitFx(p.x, p.y, dmg, move === BM.special || f.act.finisher);
+    afterHit(di);
+    return 'hit';
   }
-  renderHUD();
+
+  if (canBlock(d, hit.level)) {
+    const chip = Math.max(1, Math.round(hit.dmg * (move.kind === 'normal' ? 0.12 : 0.25)));
+    battle.hp[di] -= chip;
+    d.blockShow = now + 300;
+    d.stunUntil = now + hit.stun * 600;
+    d.pushV = away * (hit.push + 0.05) * u * 4;
+    battle.sp[di] = Math.min(100, battle.sp[di] + 5);
+    f.combo = 0;
+    if (f.act) f.act.landed = true;
+    fx3.spark(cpos, tier, 'guard');
+    if (sp) floatText(sp.x, sp.y - 20, 'GUARD', 'guard');
+    sfx.guard();
+    battle.hitStop = 0.05;
+    renderHP();
+    if (battle.hp[di] <= 0) knockout(di);
+    return 'block';
+  }
+
+  // clean hit
+  const dt = d.act && d.act.hitIdx === 0 ? (now - d.act.t0) / 1000 : Infinity;
+  const counter = d.act && d.act.move.hits && d.act.move.hits[0] && dt < d.act.move.hits[0].t;
+  f.combo = now - f.lastHit < 1400 ? f.combo + 1 : 1;
+  f.lastHit = now;
+  d.combo = 0;
+  let dmg = hit.dmg * (move.kind === 'normal' ? 1 : STR_MUL[str] || 1);
+  if (counter) dmg *= 1.25;
+  if (f.combo >= 3) dmg *= Math.max(0.5, Math.pow(0.88, f.combo - 2)); // combo scaling
+  if (d.air) dmg *= 0.8;
+  if (i === 1) dmg *= 0.85; // CPU hits a bit softer
+  dmg = Math.max(1, Math.round(dmg));
+  battle.hp[di] -= dmg;
+  d.act = null;
+  d.blocking = false;
+  d.dashUntil = 0;
+  if (d.jump) {
+    d.jump = false;
+    d.vx = 0;
+    launch(d, 1.3);
+  }
+  const stun = hit.stun + (counter ? 0.15 : 0);
+  if (d.air) {
+    d.vy = Math.max(d.vy, (hit.launch ? 2.6 : 1.6) * s);
+    d.pushV = away * 0.25 * u;
+  } else if (hit.launch) {
+    launch(d, hit.launch * (move.kind === 'special' ? STR_MUL[str] : 1));
+    d.pushV = away * 0.3 * u;
+  } else if (hit.knockdown) {
+    d.pushV = away * (hit.push + 0.1) * u * 5;
+    knockdown(di);
+  } else {
+    d.stunUntil = now + stun * 1000;
+    d.pushV = away * hit.push * u * 6;
+  }
+  if (di === 0) reaction = { fn: REACTIONS.hit, t: 0, dur: Math.max(0.45, stun) };
+  else partner.react('hit', Math.max(0.45, stun));
+  if (f.act) f.act.landed = true;
+
+  battle.sp[i] = Math.min(100, battle.sp[i] + (move.gain || 8) / Math.max(1, move.hits ? move.hits.length : 1));
+  battle.sp[di] = Math.min(100, battle.sp[di] + 4);
+  // presentation
+  fx3.spark(cpos, tier, counter ? 'counter' : 'hit');
+  if (sp) floatText(sp.x, sp.y - 30, `-${dmg}`, 'dmg');
+  sfx.hit(tier);
+  battle.hitStop = move.kind === 'super' ? 0.05 : 0.04 + tier * 0.03;
+  battle.shake = Math.max(battle.shake, tier >= 3 ? 0.045 : tier * 0.012);
+  if (counter && sp) floatText(sp.x, sp.y - 60, 'COUNTER', 'counter');
+  if (!battle.firstHit) {
+    battle.firstHit = true;
+    const ap = actorScreenPos(fighterVrm(i), 'head');
+    if (ap) floatText(ap.x, ap.y - 50, 'FIRST ATTACK', 'first');
+  }
+  if (f.combo >= 2) comboText(i, d.air && f.combo >= 3 ? `${f.combo} HITS! AIR` : `${f.combo} HITS!`, f.combo >= 4);
+  if (f.combo === 5) sayB(i, pickL('combo'));
+  afterHit(di);
+  return 'hit';
+}
+
+function afterHit(di) {
+  renderHP();
   if (battle.hp[di] <= 0) knockout(di);
 }
 
-function knockout(loser) {
+function knockout(loser, timeOver = false) {
+  if (battle.over) return;
   battle.over = true;
-  battle.hp[loser] = 0;
+  battle.hp[loser] = Math.max(0, battle.hp[loser]);
+  if (!timeOver) battle.hp[loser] = 0;
   const winner = 1 - loser;
-  battle.f[loser].act = null;
-  battle.f[winner].act = null;
-  battle.f[winner].inX = battle.f[winner].inY = 0;
-  battle.f[loser].inX = battle.f[loser].inY = 0;
+  for (const f of battle.f) {
+    f.act = null;
+    f.inX = f.inY = 0;
+  }
   battle.wins[winner]++;
   const matchOver = battle.wins[winner] >= 2;
-  setFighterMotion(loser, BM.ko, true);
-  showBanner('K.O.!');
+  battle.projectiles.forEach((pr) => pr.obj.remove());
+  battle.projectiles = [];
+  if (!timeOver) {
+    setFighterMotion(loser, BM.ko, true);
+    battle.slowmo = 1.4;
+    flashKO();
+    sfx.ko();
+  }
+  showBanner(timeOver ? 'TIME OVER' : 'K.O.!');
   renderHUD();
   const my = battle;
   setTimeout(() => {
     if (battle !== my) return;
     setFighterMotion(winner, MOTIONS.find((m) => m.id === 'banzai'));
     const hpW = battle.hp[winner];
-    sayB(winner, pickL(matchOver ? 'matchWin' : hpW >= 100 ? 'perfect' : hpW < 20 ? 'close' : 'roundWin'));
-  }, 700);
-  setTimeout(() => battle === my && sayB(loser, pickL(matchOver ? 'matchLose' : 'roundLose')), 1500);
+    if (hpW >= 100) showBanner('PERFECT!');
+    sayB(winner, pickL(matchOver ? 'matchWin' : timeOver ? 'timeWin' : hpW >= 100 ? 'perfect' : hpW < 20 ? 'close' : 'roundWin'));
+  }, 1300);
+  setTimeout(() => battle === my && sayB(loser, pickL(matchOver ? 'matchLose' : timeOver ? 'timeLose' : 'roundLose')), 2100);
   if (matchOver) {
     setTimeout(() => {
       if (battle !== my) return;
       $('battle-result-text').innerHTML = `${winner === 0 ? '🏆 WIN!' : '💫 LOSE…'}<small>${battle.wins[0]} - ${battle.wins[1]}</small>`;
       $('battle-result').hidden = false;
-    }, 2600);
+    }, 3200);
   } else {
-    setTimeout(() => battle === my && beginRound(), 3200);
+    setTimeout(() => battle === my && beginRound(), 3800);
   }
 }
 
-function updateBattle(dt) {
-  if (!battle) return;
-  const now = performance.now();
+function superFlash(i, move) {
+  battle.freeze = 0.9;
+  const el = $('super-flash');
+  el.classList.remove('on');
+  void el.offsetWidth;
+  el.classList.add('on');
+  const cut = $('super-cutin');
+  cut.innerHTML = `<small>${i === 0 ? $('hp-name-0').textContent : $('hp-name-1').textContent}</small>${move.label}`;
+  cut.className = i === 0 ? 'left' : 'right';
+  void cut.offsetWidth;
+  cut.classList.add('show');
+  sfx.superFlash();
+  sayB(i, `${move.label}！！`, 1.6);
+}
+
+function nameCallout(i, label) {
+  const p = actorScreenPos(fighterVrm(i), 'head');
+  if (p) floatText(p.x, p.y - 70, label, 'callout');
+}
+
+function flashKO() {
+  const el = $('ko-flash');
+  el.classList.remove('on');
+  void el.offsetWidth;
+  el.classList.add('on');
+}
+
+// ---------- per-frame ----------
+function updateBattle(dt, realDt) {
+  if (!battle || !battle.f) return;
+  battle.clock += dt * 1000;
+  const now = battle.clock;
   const u = battle.u;
   const sc = sScale();
   battle.f[0].inX = dp.x; // main faces +X, so right = forward
   battle.f[0].inY = dp.y;
-  if (!battle.over && !battle.frozen) cpuThink(now);
+  if (!battle.over && !battle.frozen) {
+    cpuThink(now);
+    battle.timer = Math.max(0, battle.timer - dt);
+    if (battle.timer <= 0) {
+      const loser = battle.hp[0] === battle.hp[1] ? 1 : battle.hp[0] < battle.hp[1] ? 0 : 1;
+      knockout(loser, true);
+    }
+  }
   for (const i of [0, 1]) {
     const f = battle.f[i];
     const o = battle.f[1 - i];
-    // airborne: juggled / thrown (lands into a knockdown) or a normal jump
     if (f.air || f.jump) {
       f.vy -= 8.0 * sc * dt;
       f.y += f.vy * dt;
@@ -1670,12 +1844,14 @@ function updateBattle(dt) {
         if (f.air) {
           f.air = false;
           if (!battle.over) knockdown(i);
+          sfx.land();
         } else {
           f.jump = false;
           f.vx = 0;
           f.airAtk = false;
-          if (f.act && f.act.move.level === 'overhead') f.act = null;
+          if (f.act && f.act.move.air) f.act = null;
           f.landUntil = now + 120;
+          sfx.land();
         }
       }
     }
@@ -1686,30 +1862,48 @@ function updateBattle(dt) {
       // no control
     } else if (f.act) {
       const t = (now - f.act.t0) / 1000;
-      const mv = f.act.move;
-      if (mv.advance && t < mv.dur * 0.7) f.x += towards(i) * ((mv.advance * u) / (mv.dur * 0.7)) * dt;
-      if (!f.act.hitDone && t >= mv.impact) {
-        f.act.hitDone = true;
-        resolveHit(i);
+      const m = f.act.move;
+      const adv = m.advance ? m.advance * (m === FG.tatsu ? { L: 0.7, M: 1, H: 1.3 }[f.act.str] : 1) : 0;
+      if (adv && t < m.dur * 0.8) f.x += towards(i) * ((adv * u) / (m.dur * 0.8)) * dt;
+      if (m.projectile && !f.act.fired && t >= m.projectile.t) {
+        f.act.fired = true;
+        spawnProjectile(i, f.act.str);
+      }
+      if (m.beam && !f.act.beamed && t >= m.beam.t0) {
+        f.act.beamed = true;
+        const n = fighterVrm(i).humanoid.getNormalizedBoneNode('chest');
+        const from = n ? n.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(f.x, u * 1.2, 0);
+        from.x += towards(i) * 0.3;
+        fx3.beam(from, towards(i), 6 * u, m.beam.t1 - m.beam.t0);
+        sfx.beam();
+        battle.shake = 0.03;
+      }
+      while (f.act && f.act.hitIdx < m.hits.length && t >= m.hits[f.act.hitIdx].t) {
+        const h = m.hits[f.act.hitIdx];
+        f.act.hitIdx++;
+        applyHit(i, h, { quiet: f.act.hitIdx > 1 });
         if (!battle) return;
       }
-      if (f.act && t >= mv.dur) f.act = null;
+      if (f.act && t >= m.dur) f.act = null;
     } else if (f.jump) {
       // drifting through the air
     } else if (f.stunUntil < now) {
       f.crouch = f.inY < 0;
-      const threat = o.act && !o.act.hitDone && Math.abs(o.x - f.x) < (o.act.move.range + 0.5) * u;
+      const threat =
+        (o.act && o.act.hitIdx < o.act.move.hits.length && Math.abs(o.x - f.x) < (o.act.move.range + 0.6) * u) ||
+        battle.projectiles.some((pr) => pr.owner !== i && Math.abs(pr.x - f.x) < 1.6 * u);
       if (f.inY > 0 && f.landUntil < now) {
         f.jump = true;
         f.crouch = false;
         f.airAtk = false;
         f.vy = 3.3 * sc;
         f.vx = f.inX * 1.3 * u * towards(i);
+        sfx.jump();
         if (i === 1) f.inY = 0;
       } else if (f.dashUntil > now) {
         f.x += towards(i) * f.dashDir * 3.0 * u * dt;
       } else if (f.inX < 0 && threat) {
-        f.blocking = true; // hold back while being attacked = guard
+        f.blocking = true;
       } else if (!f.crouch && f.inX) {
         f.x += towards(i) * f.inX * (f.inX > 0 ? 1.1 : 0.8) * u * dt;
       }
@@ -1719,29 +1913,23 @@ function updateBattle(dt) {
     f.pushV *= Math.exp(-dt * 9);
     if (!battle.over && f.downUntil <= now) {
       const guarding = f.blocking || f.blockShow > now;
-      const m = f.air
-        ? BM.air
-        : f.act
-          ? f.act.move
-          : f.jump
-            ? BM.jump
-            : f.stunUntil > now
-              ? f.crouch ? BM.crouch : BM.fight
-              : f.dashUntil > now
-                ? BM.step
-                : f.crouch
-                  ? guarding ? BM.crouchGuard : BM.crouch
-                  : guarding
-                    ? BM.guard
-                    : f.inX
-                      ? BM.step
-                      : BM.fight;
+      let m;
+      if (f.air) m = BM.air;
+      else if (f.act) m = f.act.move;
+      else if (f.jump) m = BM.jump;
+      else if (f.stunUntil > now) m = guarding ? (f.crouch ? BM.crouchGuard : BM.guard) : f.crouch ? BM.crouch : BM.fight;
+      else if (f.dashUntil > now) m = BM.step;
+      else if (f.crouch) m = guarding ? BM.crouchGuard : BM.crouch;
+      else if (guarding) m = BM.guard;
+      else if (f.inX) m = BM.step;
+      else m = BM.fight;
       setFighterMotion(i, m);
     }
   }
+  updateProjectiles(dt);
   // keep apart and on stage
   const minD = 0.55 * u;
-  const lim = 2.4 * u;
+  const lim = 2.6 * u;
   const [a, b] = battle.f;
   if (b.x - a.x < minD) {
     const c = (a.x + b.x) / 2;
@@ -1751,14 +1939,64 @@ function updateBattle(dt) {
   a.x = Math.max(-lim, Math.min(lim - minD, a.x));
   b.x = Math.max(-lim + minD, Math.min(lim, b.x));
   placeFighters();
-  // camera follows the middle of the two
+  fx3.update(dt);
+  // camera follows the middle of the two, with screen shake
+  camera.position.sub(battle.shakeOff);
   const cx = (a.x + b.x) / 2;
-  const dx = (cx - battle.camX) * Math.min(1, dt * 5);
+  const dx = (cx - battle.camX) * Math.min(1, realDt * 5);
   battle.camX += dx;
   camera.position.x += dx;
   controls.target.x += dx;
+  if (battle.shake > 0.001) {
+    battle.shakeOff.set((Math.random() - 0.5) * battle.shake, (Math.random() - 0.5) * battle.shake, 0);
+    battle.shake *= Math.exp(-realDt * 12);
+  } else battle.shakeOff.set(0, 0, 0);
+  camera.position.add(battle.shakeOff);
   updateBubblesB();
   renderHUD();
+}
+
+function spawnProjectile(i, str) {
+  const v = fighterVrm(i);
+  const n = v.humanoid.getNormalizedBoneNode('chest') || v.humanoid.getNormalizedBoneNode('spine');
+  const p = n.getWorldPosition(new THREE.Vector3());
+  p.x += towards(i) * 0.35 * battle.u;
+  p.y -= 0.05;
+  p.z = 0.05;
+  const speed = { L: 2.2, M: 3.0, H: 3.8 }[str] * battle.u;
+  battle.projectiles.push({ owner: i, x: p.x, y: p.y, dir: towards(i), speed, obj: fx3.ball(p), str });
+  sfx.fireball();
+}
+
+function updateProjectiles(dt) {
+  const u = battle.u;
+  const list = battle.projectiles;
+  for (const pr of list) {
+    if (pr.dead) continue;
+    pr.x += pr.dir * pr.speed * dt;
+    pr.obj.obj.position.x = pr.x;
+    // clash with the other fireball
+    for (const q of list) {
+      if (q !== pr && !q.dead && q.owner !== pr.owner && Math.abs(q.x - pr.x) < 0.2 * u) {
+        pr.dead = q.dead = true;
+        fx3.spark(new THREE.Vector3((pr.x + q.x) / 2, pr.y, 0.05), 3, 'guard');
+        sfx.fireballHit();
+      }
+    }
+    if (pr.dead) continue;
+    const di = 1 - pr.owner;
+    const d = battle.f[di];
+    const jumpedOver = (d.jump || d.air) && d.y > 0.3 * u;
+    if (Math.abs(pr.x - d.x) < 0.3 * u && !jumpedOver && !battle.over) {
+      pr.dead = true;
+      const r = applyHit(pr.owner, { dmg: 10, stun: 0.45, push: 0.25, level: 'mid' }, { move: FG.fireball, str: pr.str, projectile: true });
+      if (r !== 'miss') sfx.fireballHit();
+      else pr.dead = false;
+    }
+    if (Math.abs(pr.x) > 4 * u) pr.dead = true;
+  }
+  for (const pr of list) if (pr.dead) pr.obj.remove();
+  battle.projectiles = list.filter((pr) => !pr.dead);
 }
 
 function cpuThink(now) {
@@ -1767,73 +2005,111 @@ function cpuThink(now) {
   const p0 = battle.f[0];
   const u = battle.u;
   const dist = f.x - p0.x;
+  const r = Math.random();
   if ((c.blockUntil || 0) > now) {
     f.inX = -1;
     f.inY = c.blockLow ? -1 : 0;
     f.crouch = c.blockLow;
     return;
   }
-  if (f.act || f.stunUntil > now || f.air || f.downUntil > now) return;
+  // incoming fireball: jump it or block it
+  const pr = battle.projectiles.find((q) => q.owner === 0 && Math.abs(q.x - f.x) < 1.5 * u);
+  if (pr && !c.seen.has(pr) && !f.act && !f.jump && f.stunUntil < now) {
+    c.seen.add(pr);
+    if (r < 0.35) {
+      f.inX = 1;
+      f.inY = 1;
+    } else if (r < 0.8) {
+      c.blockUntil = now + 900;
+      c.blockLow = false;
+    }
+    return;
+  }
+  if (f.act) {
+    if (c.queue.length && f.act.landed) attack(1, c.queue.shift());
+    return;
+  }
+  if (f.stunUntil > now || f.air || f.downUntil > now) return;
   if (f.jump) {
-    // attack on the way down when close
-    if (!f.airAtk && f.vy < 0.6 && dist < 1.4 * u) attack(1, Math.random() < 0.6 ? 'kick' : 'punch');
+    if (!f.airAtk && f.vy < 0.6 && dist < 1.5 * u) attack(1, ['HK', 'MK', 'HP'][Math.floor(Math.random() * 3)]);
     return;
   }
-  // follow up on a juggled player
-  if (p0.air && dist < 1.0 * u) {
-    f.inX = f.inY = 0;
-    f.crouch = false;
-    attack(1, 'punch');
+  c.queue = [];
+  // anti-air
+  if (p0.jump && dist < 1.6 * u && r < 0.5) {
+    if (Math.random() < 0.6) attack(1, 'shoryu');
+    else {
+      f.crouch = true;
+      attack(1, 'HP');
+    }
     return;
   }
-  if (c.queue.length && now > c.next - 300) {
-    attack(1, c.queue.shift());
-    c.next = now + 350;
+  // juggle a launched player
+  if (p0.air && dist < 1.1 * u) {
+    attack(1, 'MP');
     return;
   }
   if (now < c.next) return;
   f.inX = 0;
   f.inY = 0;
   f.crouch = false;
-  const r = Math.random();
   if (p0.downUntil > now) {
-    f.inX = dist > 0.9 * u ? 1 : 0;
+    f.inX = dist > 1.0 * u ? 1 : 0;
     c.next = now + 300;
     return;
   }
-  const playerBlocking = p0.inX < 0;
-  if (dist < 0.75 * u && (playerBlocking ? r < 0.5 : r < 0.12)) {
-    attack(1, 'throw');
-  } else if (battle.sp[1] >= 100 && dist < 1.35 * u && r < 0.5) {
-    attack(1, 'special');
-  } else if (dist > 1.3 * u) {
-    if (r < 0.15) {
+  const noBall = !battle.projectiles.some((q) => q.owner === 1);
+  if (battle.sp[1] >= 100 && dist < 4 * u && r < 0.4) {
+    attack(1, 'super');
+  } else if (dist > 2.0 * u) {
+    if (r < 0.35 && noBall) attack(1, 'fireball');
+    else if (r < 0.5) {
       f.inX = 1;
-      f.inY = 1; // jump in
-    } else if (r < 0.35) dash(1, 1);
+      f.inY = 1;
+    } else if (r < 0.7) dash(1, 1);
     else f.inX = 1;
-    c.next = now + 300 + Math.random() * 400;
-    return;
-  } else if (r < 0.25) {
-    c.queue = Math.random() < 0.5 ? ['punch', 'punch'] : ['punch', 'punch', 'kick'];
-    attack(1, c.queue.shift());
-  } else if (r < 0.37) attack(1, 'kick');
-  else if (r < 0.47) {
-    f.inY = -1;
-    f.crouch = true;
-    attack(1, Math.random() < 0.6 ? 'kick' : 'punch'); // sweep / low punch
-  } else if (r < 0.55) {
-    f.inX = 1;
-    attack(1, 'punch'); // uppercut
-  } else if (r < 0.63) dash(1, -1);
-  else if (r < 0.7) {
-    f.inX = 0;
-    f.inY = 1; // neutral jump
-  } else if (r < 0.85) {
-    c.blockUntil = now + 600 + Math.random() * 500;
-    c.blockLow = Math.random() < 0.4;
+  } else if (dist > 1.35 * u) {
+    if (r < 0.2 && noBall) attack(1, 'fireball');
+    else if (r < 0.35) attack(1, 'tatsu');
+    else if (r < 0.5) {
+      f.inX = 1;
+      f.inY = 1;
+    } else if (r < 0.65) dash(1, 1);
+    else f.inX = 1;
+  } else {
+    const playerBlocking = p0.inX < 0;
+    if (dist < 0.8 * u && (playerBlocking ? r < 0.35 : r < 0.1)) attack(1, 'throw');
+    else if (r < 0.45) {
+      const strings = [
+        ['LP', 'MP', 'HP'],
+        ['LK', 'MK', 'HK'],
+        ['MP', 'fireball'],
+        ['LP', 'LP', 'tatsu'],
+        ['MK', 'shoryu'],
+        ['LP', 'MK'],
+      ];
+      c.queue = strings[Math.floor(Math.random() * strings.length)].slice();
+      attack(1, c.queue.shift());
+    } else if (r < 0.57) {
+      f.inY = -1;
+      f.crouch = true;
+      attack(1, Math.random() < 0.5 ? 'MK' : 'HK');
+    } else if (r < 0.63) attack(1, 'shoryu');
+    else if (r < 0.7) dash(1, -1);
+    else if (r < 0.85) {
+      c.blockUntil = now + 600 + Math.random() * 500;
+      c.blockLow = Math.random() < 0.4;
+    }
   }
-  c.next = now + 900 + Math.random() * 900;
+  c.next = now + 700 + Math.random() * 800;
+}
+
+function renderHP() {
+  for (const i of [0, 1]) {
+    const w = `${Math.max(0, battle.hp[i])}%`;
+    $(`hp-${i}`).style.width = w;
+    $(`hpt-${i}`).style.width = w;
+  }
 }
 
 function renderHUD() {
@@ -1843,18 +2119,18 @@ function renderHUD() {
     const sp = $(`sp-${i}`);
     sp.style.width = `${battle.sp[i]}%`;
     sp.parentElement.classList.toggle('full', battle.sp[i] >= 100);
-  }
-  for (const i of [0, 1]) {
     $(`wins-${i}`).textContent = '●'.repeat(battle.wins[i]) + '○'.repeat(Math.max(0, 2 - battle.wins[i]));
   }
-  const now = performance.now();
+  $('timer').textContent = String(Math.ceil(battle.timer));
+  $('timer').classList.toggle('low', battle.timer <= 10);
   const f = battle.f[0];
   if (!f) return;
-  const busy = battle.over || battle.frozen || !!f.act || f.stunUntil > now || f.air || f.downUntil > now || (f.jump && f.airAtk);
+  const now = battle.clock;
+  const busy = battle.over || battle.frozen || f.stunUntil > now || f.air || f.downUntil > now;
   document.querySelectorAll('#battle-pad [data-atk]').forEach((b) => {
-    b.disabled = busy || (b.dataset.atk === 'special' && battle.sp[0] < 100);
+    b.disabled = busy || (b.dataset.atk === 'super' && battle.sp[0] < 100);
   });
-  $('btn-sp').classList.toggle('ready', battle.sp[0] >= 100);
+  $('btn-super').classList.toggle('ready', battle.sp[0] >= 100);
 }
 
 // speech bubbles above each fighter
@@ -1879,7 +2155,7 @@ function updateBubblesB() {
       el.hidden = true;
       continue;
     }
-    const p = actorScreenPos(i === 0 ? vrm : partner.vrm, 'head');
+    const p = actorScreenPos(fighterVrm(i), 'head');
     if (p) {
       el.style.left = `${p.x}px`;
       el.style.top = `${p.y - 40}px`;
@@ -1899,18 +2175,6 @@ function actorScreenPos(v, bone) {
   return { x: ((p.x + 1) / 2) * window.innerWidth, y: ((1 - p.y) / 2) * window.innerHeight };
 }
 
-function hitFx(x, y, dmg, big, icon = '💥') {
-  const layer = $('fx-layer');
-  const boom = document.createElement('span');
-  boom.className = 'boom' + (big ? ' big' : '');
-  boom.textContent = icon;
-  boom.style.left = `${x}px`;
-  boom.style.top = `${y}px`;
-  layer.append(boom);
-  setTimeout(() => boom.remove(), 900);
-  floatText(x, y - 30, `-${dmg}`, 'dmg');
-}
-
 function floatText(x, y, text, cls) {
   const el = document.createElement('span');
   el.className = cls;
@@ -1918,7 +2182,7 @@ function floatText(x, y, text, cls) {
   el.style.left = `${x}px`;
   el.style.top = `${y}px`;
   $('fx-layer').append(el);
-  setTimeout(() => el.remove(), 900);
+  setTimeout(() => el.remove(), 1000);
 }
 
 function comboText(i, text, big) {
@@ -1998,15 +2262,27 @@ try {
 }
 
 // d-pad: drag your thumb; 8 directions. Double-tap ◀/▶ to dash.
+// Directions are also recorded (numpad notation, 6 = towards the opponent) for command specials.
 const dp = { x: 0, y: 0 };
 const DIRS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
 let dpTap = { dir: 0, t: 0 };
+const cmdBuf = [];
+function cmdMatch(pattern) {
+  const now = performance.now();
+  const recent = cmdBuf.filter((e) => now - e.t < 550).map((e) => e.d);
+  let k = 0;
+  for (const d of recent) if (d === pattern[k]) k++;
+  return k >= pattern.length;
+}
 function setDpad(x, y) {
   if (x === dp.x && y === dp.y) return;
   const wasX = dp.x;
   const wasY = dp.y;
   dp.x = x;
   dp.y = y;
+  const digit = String((y === 1 ? 7 : y === 0 ? 4 : 1) + (x + 1));
+  cmdBuf.push({ d: digit, t: performance.now() });
+  if (cmdBuf.length > 16) cmdBuf.shift();
   if (x !== 0 && y === 0 && (wasX !== x || wasY !== 0)) {
     const now = performance.now();
     if (dpTap.dir === x && now - dpTap.t < 300) {
@@ -2037,6 +2313,7 @@ function setDpad(x, y) {
   };
   pad.addEventListener('pointerdown', (e) => {
     e.preventDefault();
+    unlockAudio();
     pid = e.pointerId;
     pad.setPointerCapture && pad.setPointerCapture(pid);
     update(e);
@@ -2053,13 +2330,17 @@ function setDpad(x, y) {
   pad.addEventListener('pointerup', end);
   pad.addEventListener('pointercancel', end);
 }
-
 document.querySelectorAll('#battle-pad [data-atk]').forEach((b) =>
   b.addEventListener('pointerdown', (e) => {
     e.preventDefault();
+    unlockAudio();
     attack(0, b.dataset.atk);
   })
 );
+$('btn-mute').addEventListener('click', () => {
+  setMuted(!isMuted());
+  $('btn-mute').textContent = isMuted() ? '🔇' : '🔊';
+});
 $('btn-battle-quit').addEventListener('click', endBattle);
 $('btn-battle-end').addEventListener('click', endBattle);
 $('btn-battle-again').addEventListener('click', startBattle);

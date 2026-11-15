@@ -1,0 +1,137 @@
+// Tiny synthesized sound effects (WebAudio, no files).
+let ctx = null;
+let master = null;
+let muted = false;
+try {
+  muted = localStorage.getItem('vrmviewer.mute') === '1';
+} catch {
+  /* ignore */
+}
+
+function ac() {
+  if (!ctx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    ctx = new AC();
+    master = ctx.createGain();
+    master.gain.value = 0.5;
+    master.connect(ctx.destination);
+  }
+  if (ctx.state === 'suspended') ctx.resume();
+  return ctx;
+}
+
+export function setMuted(m) {
+  muted = m;
+  try {
+    localStorage.setItem('vrmviewer.mute', m ? '1' : '0');
+  } catch {
+    /* ignore */
+  }
+}
+export const isMuted = () => muted;
+export function unlockAudio() {
+  ac();
+}
+
+function noise(dur) {
+  const c = ctx;
+  const buf = c.createBuffer(1, Math.max(1, Math.floor(c.sampleRate * dur)), c.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const src = c.createBufferSource();
+  src.buffer = buf;
+  return src;
+}
+
+function env(node, t0, a, peak, d) {
+  node.gain.setValueAtTime(0.0001, t0);
+  node.gain.exponentialRampToValueAtTime(peak, t0 + a);
+  node.gain.exponentialRampToValueAtTime(0.0001, t0 + a + d);
+}
+
+function burst(freq, q, dur, vol, type = 'bandpass') {
+  const c = ac();
+  if (!c || muted) return;
+  const t = c.currentTime;
+  const n = noise(dur + 0.05);
+  const f = c.createBiquadFilter();
+  f.type = type;
+  f.frequency.value = freq;
+  f.Q.value = q;
+  const g = c.createGain();
+  env(g, t, 0.004, vol, dur);
+  n.connect(f).connect(g).connect(master);
+  n.start(t);
+  n.stop(t + dur + 0.05);
+}
+
+function tone(f0, f1, dur, vol, type = 'sine', delay = 0) {
+  const c = ac();
+  if (!c || muted) return;
+  const t = c.currentTime + delay;
+  const o = c.createOscillator();
+  o.type = type;
+  o.frequency.setValueAtTime(f0, t);
+  o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+  const g = c.createGain();
+  env(g, t, 0.01, vol, dur);
+  o.connect(g).connect(master);
+  o.start(t);
+  o.stop(t + dur + 0.05);
+}
+
+export const sfx = {
+  whoosh(tier = 1) {
+    burst(900 + tier * 300, 0.8, 0.08 + tier * 0.04, 0.15 + tier * 0.05, 'bandpass');
+  },
+  hit(tier = 1) {
+    burst(260 - tier * 50, 1.2, 0.08 + tier * 0.05, 0.6 + tier * 0.15, 'lowpass');
+    tone(180 - tier * 30, 50, 0.12 + tier * 0.05, 0.5);
+    if (tier >= 3) burst(2500, 0.7, 0.12, 0.25);
+  },
+  guard() {
+    tone(1200, 900, 0.06, 0.25, 'square');
+    burst(3000, 2, 0.05, 0.2);
+  },
+  fireball() {
+    tone(220, 660, 0.25, 0.25, 'sawtooth');
+    burst(1500, 0.6, 0.3, 0.2);
+  },
+  fireballHit() {
+    burst(600, 0.8, 0.25, 0.6, 'lowpass');
+    tone(300, 60, 0.3, 0.4);
+  },
+  shout() {
+    tone(500, 320, 0.18, 0.18, 'triangle');
+  },
+  superFlash() {
+    tone(120, 1200, 0.6, 0.3, 'sawtooth');
+    tone(240, 2400, 0.6, 0.15, 'square', 0.05);
+  },
+  beam() {
+    burst(400, 0.5, 1.1, 0.4, 'lowpass');
+    tone(110, 90, 1.1, 0.3, 'sawtooth');
+  },
+  ko() {
+    tone(160, 30, 1.2, 0.7);
+    burst(200, 0.6, 0.8, 0.6, 'lowpass');
+  },
+  bell() {
+    tone(880, 870, 0.8, 0.3);
+    tone(1320, 1300, 0.6, 0.15);
+  },
+  jump() {
+    tone(300, 600, 0.1, 0.12, 'triangle');
+  },
+  land() {
+    burst(150, 1, 0.08, 0.3, 'lowpass');
+  },
+  dash() {
+    burst(1800, 0.7, 0.12, 0.2);
+  },
+  throwHit() {
+    burst(180, 1, 0.3, 0.7, 'lowpass');
+    tone(120, 40, 0.35, 0.5);
+  },
+};

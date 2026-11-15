@@ -139,13 +139,17 @@
 
 <!-- 対戦 -->
 <div id="battle-hud" hidden>
-  <div class="hp"><div class="hp-name" id="hp-name-0">あなた</div><div class="hp-bar"><div class="hp-fill" id="hp-0"></div></div>
+  <div class="hp"><div class="hp-name" id="hp-name-0">あなた</div><div class="hp-bar"><div class="hp-trail" id="hpt-0"></div><div class="hp-fill" id="hp-0"></div></div>
     <div class="sp-bar"><div class="sp-fill" id="sp-0"></div></div><div class="wins" id="wins-0"></div><div class="combo" id="combo-0"></div></div>
-  <div class="vs">VS<button id="btn-battle-quit">✕</button></div>
-  <div class="hp right"><div class="hp-name" id="hp-name-1">あいて</div><div class="hp-bar"><div class="hp-fill" id="hp-1"></div></div>
+  <div class="vs"><div id="timer">60</div><div class="vs-row"><button id="btn-mute">🔊</button><button id="btn-battle-quit">✕</button></div></div>
+  <div class="hp right"><div class="hp-name" id="hp-name-1">あいて</div><div class="hp-bar"><div class="hp-trail" id="hpt-1"></div><div class="hp-fill" id="hp-1"></div></div>
     <div class="sp-bar"><div class="sp-fill" id="sp-1"></div></div><div class="wins" id="wins-1"></div><div class="combo" id="combo-1"></div></div>
 </div>
-<div id="battle-help" hidden><b>2本先取！</b> 左の方向パッドで操作<br>▲ジャンプ ／ ▼しゃがみ ／ ◀▶を2回でダッシュ<br>相手と反対方向でガード（◀＝立ち・↙＝しゃがみ）<br>👊速い・短い ／ 🦵重い・長い ／ ▶+👊アッパー ／ ▶+🦵飛び蹴り<br>▼+🦵足払い ／ 空中で👊🦵 ／ 🤼投げはガード不能</div>
+<div id="battle-help" hidden><b>2本先取・60秒</b>　左パッド：▲ジャンプ ▼しゃがみ ◀▶2回ダッシュ／相手と逆でガード<br>
+👊🦵 弱＝速い・中・強＝重い。<b>弱→中→強</b>とつなげる＆当てて<b>必殺技でキャンセル</b><br>
+必殺：<b>必殺</b>ボタン＝気功弾／▼+必殺＝昇龍拳／▶+必殺＝旋風脚<br>
+コマンドでも：↓↘→+P 気功弾・→↓↘+P 昇龍拳・↓↙←+K 旋風脚<br>
+ゲージMAXで<b>超</b>＝超必殺「真・気功波」</div>
 <div class="bubble-b" id="bb-0" hidden></div>
 <div class="bubble-b" id="bb-1" hidden></div>
 <div id="battle-pad" hidden>
@@ -157,13 +161,25 @@
     <div id="dpad-knob"></div>
   </div>
   <div class="pad-right">
-    <button data-atk="punch" class="punch">👊<span>パンチ</span></button>
-    <button data-atk="kick" class="kick">🦵<span>キック</span></button>
-    <button data-atk="throw" class="throw">🤼<span>投げ</span></button>
-    <button data-atk="special" id="btn-sp">🌪️<span>必殺</span></button>
+    <div class="atk-grid">
+      <button data-atk="LP" class="p l">👊<span>弱P</span></button>
+      <button data-atk="MP" class="p m">👊<span>中P</span></button>
+      <button data-atk="HP" class="p h">👊<span>強P</span></button>
+      <button data-atk="LK" class="k l">🦵<span>弱K</span></button>
+      <button data-atk="MK" class="k m">🦵<span>中K</span></button>
+      <button data-atk="HK" class="k h">🦵<span>強K</span></button>
+    </div>
+    <div class="atk-side">
+      <button data-atk="throw" class="throw">投げ</button>
+      <button data-atk="sp" class="sp">必殺</button>
+      <button data-atk="super" id="btn-super">超</button>
+    </div>
   </div>
 </div>
 <div id="battle-banner" hidden></div>
+<div id="super-flash"></div>
+<div id="super-cutin"></div>
+<div id="ko-flash"></div>
 <div id="battle-result" hidden>
   <div id="battle-result-text"></div>
   <div class="row"><button id="btn-battle-again" class="accent">もう一回</button><button id="btn-battle-end">やめる</button></div>
