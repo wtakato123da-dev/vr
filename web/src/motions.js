@@ -1161,12 +1161,31 @@ export const JANKEN_MOTIONS = {
           P.face('aa', 0.35 + osc * 0.35);
           break;
         }
+        case 'annoyed': { // 同じ所ばっかり！: pouting, half-angry, shaking her head
+          const sh = Math.sin(t * 2.6);
+          P.set('neck', 0.05, sh * 0.2, 0);
+          P.set('head', 0.08, sh * 0.3, -0.12);
+          P.face('angry', 0.55);
+          P.face('happy', 0.25);
+          P.face('ou', 0.55);
+          P.face('blink', 0.25);
+          break;
+        }
+        case 'troubledShut': { // 困った顔で目をぎゅっ
+          const sh = Math.sin(t * 2);
+          P.set('neck', 0.1, sh * 0.15, 0.1);
+          P.set('head', 0.15, sh * 0.2, 0.18);
+          P.face('sad', 0.8);
+          P.face('blink', 0.9);
+          P.face('ih', 0.4 + osc * 0.2);
+          break;
+        }
         case 'pant': { // ハァハァ: catching her breath
           const br = Math.sin(t * 2.4);
-          P.set('spine', 0.3 + br * 0.04, 0, 0);
+          P.set('spine', 0.18 + br * 0.04, 0, 0);
           P.set('chest', br * 0.05, 0, 0);
-          P.set('neck', 0.15, 0, 0);
-          P.set('head', 0.15 - br * 0.05, 0, 0.1);
+          P.set('neck', -0.05, 0, 0);
+          P.set('head', -0.08 - br * 0.05, 0, 0.1);
           P.set('leftShoulder', 0, 0, br * 0.05);
           P.set('rightShoulder', 0, 0, -br * 0.05);
           P.face('happy', 0.45);
@@ -1179,6 +1198,18 @@ export const JANKEN_MOTIONS = {
           P.face('happy', 0.7);
           P.face('blink', 0.7);
           P.face('aa', osc * 0.6);
+      }
+      if (tk.breath > 0.02) {
+        // 息遣い: chest and shoulders heave, mouth opens with each breath
+        const rate = 2.2 + tk.breath * 1.6;
+        const br = Math.sin(t * rate);
+        const inhale = Math.max(0, br);
+        P.add('chest', -inhale * 0.06 * tk.breath, 0, 0);
+        P.add('spine', br * 0.03 * tk.breath, 0, 0);
+        P.add('leftShoulder', 0, 0, inhale * 0.08 * tk.breath);
+        P.add('rightShoulder', 0, 0, -inhale * 0.08 * tk.breath);
+        P.add('neck', -inhale * 0.04 * tk.breath, 0, 0);
+        P.face('aa', (0.15 + inhale * 0.35) * tk.breath);
       }
       if (tk.facing === 'back' || tk.facing === 'side') {
         // turned away / sideways: twist back towards the viewer as much as possible

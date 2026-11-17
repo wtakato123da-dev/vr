@@ -2413,6 +2413,7 @@ const JK_LINES = {
   recover: ['ふぅ…ちょっと回復…', 'まだまだ平気だもん！'],
   breath: ['ふぅっ…', 'はぁ…はぁ…', 'すぅ…はぁ…', 'ふぅ～…あぶなかった…', 'はぁはぁ…い、今のうちに…'],
   notTickled: ['ふふん、どうしたの？', 'もうおしまい？'],
+  sameSpot: ['もう～！そこばっかり～！', 'お、同じところはずるい～！', 'ちょっと！しつこい～！あはは', 'む～っ！そこはもう禁止～！'],
   xStart: ['え、えっ…う、動けない～！', 'こ、このポーズはずるいよ～！', 'の、伸ばされたまま…！？'],
   endlessUp: ['はぁ…はぁ…ま、まだやるの…！？', 'ちょっと休ませて…あはは…'],
   exposedStart: ['えっ…バンザイして…？む、無防備…！', 'て、手を下ろしちゃダメなの！？'],
@@ -2566,6 +2567,7 @@ function endJanken() {
   tkPose.facing = 'front';
   tkPose.crouch = false;
   tkPose.crouchK = 0;
+  tkPose.breath = 0;
   tkPose.exposed = false;
   tkPose.xpose = false;
   if (vrm) vrm.scene.rotation.y = mainBaseRotY;
@@ -2750,13 +2752,7 @@ function startTickle(opts = {}) {
       : '🪶 くすぐりの刑！';
   $('tk-endless').hidden = !jk.endless;
   if (jk.endless) updateEndlessTitle();
-  resetCamera();
-  // nudge the view so the face isn't hidden under the gauge at the top
-  const lift = (hipsRest ? hipsRest.y : 0.9) * 0.22;
-  camera.position.y += lift;
-  controls.target.y += lift;
-  camera.position.z += 0.35;
-  controls.update();
+  tickleCamera(jk.cam || 'full');
   controls.enabled = false;
   tkPose.variant = '';
   setTickleVariant('hold');
@@ -2787,6 +2783,34 @@ function setTickleVariant(v) {
     };
   }
   selectMotion(tickledVariants[v]);
+}
+
+// camera framing while tickling: 'full' | 'upper' | 'face'
+function tickleCamera(mode) {
+  if (!jk) return;
+  jk.cam = mode;
+  if (mode === 'full') {
+    resetCamera();
+    const lift = (hipsRest ? hipsRest.y : 0.9) * 0.22;
+    camera.position.y += lift;
+    controls.target.y += lift;
+    camera.position.z += 0.35;
+    controls.update();
+  } else if (mode === 'face') {
+    // face close-up, framed a little low so the gauge at the top doesn't cover it
+    const head = vrm.humanoid.getNormalizedBoneNode('head');
+    const hp = head ? head.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(0, 1.4, 0);
+    const t = hp.clone().add(new THREE.Vector3(0, 0.1, 0));
+    controls.target.copy(t);
+    camera.position.set(t.x, t.y, t.z + 1.45);
+    controls.update();
+  } else {
+    jankenCamera(false);
+    camera.position.y += 0.12;
+    controls.target.y += 0.12;
+    controls.update();
+  }
+  document.querySelectorAll('#tk-cam [data-cam]').forEach((c) => c.classList.toggle('active', c.dataset.cam === mode));
 }
 
 function setTkStatus(text) {
@@ -2924,6 +2948,19 @@ function tickleMove(x, y, dist) {
             : `stage${st}`;
     jkSay(pickJ(special), 1.5);
     if (st >= 1) sfx.laugh();
+  }
+  // same spot for a while: sometimes troubled / annoyed
+  if (zone !== jk.spotZone || now - jk.lastRub > 600) {
+    jk.spotZone = zone;
+    jk.spotSince = now;
+  } else if (now - jk.spotSince > 3000 && now > (jk.spotCooldown || 0)) {
+    jk.spotCooldown = now + 4500;
+    if (Math.random() < 0.55) {
+      setTickleVariant(Math.random() < 0.5 ? 'annoyed' : 'troubledShut');
+      jk.nextVariant = now + 2200;
+      jkSay(pickJ('sameSpot'), 1.8);
+      jk.lastLine = now;
+    }
   }
   $('tk-zone').textContent = `${z.label}${z.mul >= 1.5 ? '（弱点！）' : ''}${behind && !jk.exposed ? '（うしろから！）' : ''}`;
   renderTickle();
@@ -3178,6 +3215,14 @@ function updateJanken(dt) {
       jk.stamina = Math.min(100, jk.stamina + dt * rec);
     } else if (jk.guard !== 'none') jk.stamina = Math.min(100, jk.stamina + dt * 1.0);
     if (jk.keepLimit) jk.stamina = Math.min(14, Math.max(3, jk.stamina));
+    // heavy breathing as stamina runs low
+    tkPose.breath = Math.max(0, Math.min(1, (55 - jk.stamina) / 45));
+    if (tkPose.breath > 0.25 && now > (jk.nextBreath || 0)) {
+      jk.nextBreath = now + (1700 - tkPose.breath * 600) * (0.85 + Math.random() * 0.3);
+      const hp = headScreenPos();
+      if (hp) floatText(hp.x + (Math.random() - 0.5) * 30, hp.y + 55, Math.random() < 0.5 ? 'はぁ…' : '💨', 'breathTxt');
+      sfx.breath(tkPose.breath);
+    }
     // sink into / rise from a crouch slowly
     const ckTarget = tkPose.crouch || tkPose.guard === 'crouch' ? 1 : 0;
     tkPose.crouchK = (tkPose.crouchK || 0) + (ckTarget - (tkPose.crouchK || 0)) * Math.min(1, dt * 1.6);
@@ -3266,6 +3311,7 @@ HANDS.forEach((h) => {
 $('btn-jk-quit').addEventListener('click', endJanken);
 $('btn-play-janken').addEventListener('click', startJanken);
 $('btn-play-endless').addEventListener('click', startEndless);
+document.querySelectorAll('#tk-cam [data-cam]').forEach((c) => c.addEventListener('click', () => tickleCamera(c.dataset.cam)));
 $('btn-keep-limit').addEventListener('click', toggleKeepLimit);
 $('btn-crouch').addEventListener('click', toggleCrouch);
 document.querySelectorAll('#tk-endless [data-pose]').forEach((c) => c.addEventListener('click', () => setEndlessPose(c.dataset.pose)));

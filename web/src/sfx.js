@@ -137,6 +137,10 @@ export const sfx = {
       tone(f, f * 0.8, 0.07, 0.12, 'triangle', i * 0.09);
     }
   },
+  breath(strength = 0.5) {
+    // a soft "haa": filtered noise in and out
+    burst(900, 0.6, 0.35, 0.08 + strength * 0.12, 'lowpass');
+  },
   pop() {
     tone(500, 900, 0.08, 0.2, 'triangle');
   },

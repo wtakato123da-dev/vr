@@ -386,3 +386,10 @@ body.being-tickled #canvas { animation: wobble 0.18s ease-in-out infinite altern
 #tk-endless .chip-row { justify-content: center; gap: 4px; align-items: center; flex-wrap: nowrap; }
 #tk-endless .chip { font-size: 11px; padding: 5px 8px; }
 #tk-endless .tk-lbl { color: #fff; text-shadow: 0 1px 3px #000; margin-right: 2px; }
+
+#tk-cam { justify-content: flex-end; gap: 4px; margin-top: 3px; }
+#tk-cam .chip { font-size: 10px; padding: 3px 8px; }
+.breathTxt { position: absolute; transform: translate(-50%, -50%); font-size: 14px; font-weight: 700; color: rgba(255, 255, 255, 0.85);
+  text-shadow: 0 1px 3px #000; pointer-events: none; animation: breath-puff 1.4s ease-out forwards; }
+@keyframes breath-puff { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.7); } 20% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(-50% + 18px), -110%) scale(1.2); } }
