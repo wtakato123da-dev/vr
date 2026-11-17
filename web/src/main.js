@@ -2484,6 +2484,8 @@ function startEndless() {
   jk.endless = true;
   jk.giveups = 0;
   jk.facing = 0;
+  jk.keepLimit = false;
+  $('btn-keep-limit').classList.remove('active');
   applyTicklePose('normal');
   document.querySelectorAll('#tk-endless .chip').forEach((c) => c.classList.toggle('active', c.dataset.pose === 'normal' || c.dataset.facing === 'front'));
   jkSay('え、ずっとくすぐるの！？', 2);
@@ -2494,26 +2496,29 @@ function startEndless() {
 // pose: 'normal' | 'up' (バンザイ) | 'crouchUp' (しゃがみバンザイ) | 'x' | 'i' (上下磔)
 function applyTicklePose(pose) {
   jk.pose = pose;
-  jk.exposed = pose !== 'normal';
+  jk.exposed = pose !== 'normal' && pose !== 'crouch';
   jk.xpose = pose === 'x' || pose === 'i' ? pose : false;
   tkPose.exposed = jk.exposed;
   tkPose.xpose = jk.xpose;
-  tkPose.crouch = pose === 'crouchUp';
+  tkPose.crouch = pose === 'crouchUp' || pose === 'crouch';
+  tkPose.upStyle = pose === 'upOver' ? 'over' : pose === 'upBehind' ? 'behind' : 'v';
   jk.guard = 'none';
   tkPose.guard = 'none';
   jk.turnUntil = 0;
 }
-const POSE_TITLES = { normal: 'ふつう', up: 'バンザイ', crouchUp: 'しゃがみバンザイ', x: '上下磔（X字）', i: '上下磔（まっすぐ）' };
+const POSE_TITLES = { normal: 'ふつう', crouch: 'しゃがみ', up: 'バンザイ', crouchUp: 'しゃがみバンザイ', upOver: 'ひじ曲げバンザイ', upBehind: '頭の後ろで手を組む', x: '上下磔（X字）', i: '上下磔（まっすぐ）' };
 const SIDE_TURN = 0.45;
 const BACK_TURN = 0.78; // not a full 180° so she can still twist round to show her face
 const FACING_NAMES = { 0: '正面', [SIDE_TURN]: '横向き', [BACK_TURN]: '背中' };
 function setEndlessPose(pose) {
   if (!jk || !jk.endless) return;
   applyTicklePose(pose);
-  document.querySelectorAll('#tk-endless [data-pose]').forEach((c) => c.classList.toggle('active', c.dataset.pose === pose));
+  $('btn-keep-limit').addEventListener('click', toggleKeepLimit);
+document.querySelectorAll('#tk-endless [data-pose]').forEach((c) => c.classList.toggle('active', c.dataset.pose === pose));
   updateEndlessTitle();
-  setTkStatus(pose === 'normal' ? '' : pose === 'x' || pose === 'i' ? '動けない！ どこでもくすぐり放題！' : '🙌 無防備！ わきの下も狙える！');
-  if (pose !== 'normal') jkSay(pickJ(pose === 'crouchUp' ? 'crouchUp' : pose === 'x' || pose === 'i' ? 'xStart' : jk.facing === BACK_TURN ? 'backExposed' : 'exposedStart'), 2);
+  setTkStatus(pose === 'normal' || pose === 'crouch' ? '' : pose === 'x' || pose === 'i' ? '動けない！ どこでもくすぐり放題！' : '🙌 無防備！ わきの下も狙える！');
+  if (pose === 'crouch') jkSay('しゃ、しゃがんで守っちゃえ…！', 1.8);
+  else if (pose !== 'normal') jkSay(pickJ(pose === 'crouchUp' ? 'crouchUp' : pose === 'x' || pose === 'i' ? 'xStart' : jk.facing === BACK_TURN ? 'backExposed' : 'exposedStart'), 2);
 }
 function setEndlessFacing(f) {
   if (!jk || !jk.endless) return;
@@ -2523,7 +2528,18 @@ function setEndlessFacing(f) {
   updateEndlessTitle();
 }
 function updateEndlessTitle() {
-  $('tk-title-text').textContent = `♾️ ${POSE_TITLES[jk.pose || 'normal']}・${FACING_NAMES[jk.facing || 0]}`;
+  $('tk-title-text').textContent = `♾️ ${POSE_TITLES[jk.pose || 'normal']}・${FACING_NAMES[jk.facing || 0]}${jk.keepLimit ? '・限界キープ' : ''}`;
+}
+function toggleKeepLimit() {
+  if (!jk || !jk.endless) return;
+  jk.keepLimit = !jk.keepLimit;
+  $('btn-keep-limit').classList.toggle('active', jk.keepLimit);
+  if (jk.keepLimit) {
+    jk.stamina = Math.min(jk.stamina, 14);
+    jkSay('え、ずっと限界のまま…！？ あはははっ！', 2);
+    showBannerJK('限界寸前キープ！');
+  }
+  updateEndlessTitle();
 }
 
 function endJanken() {
@@ -2534,6 +2550,7 @@ function endJanken() {
   tkPose.guard = 'none';
   tkPose.facing = 'front';
   tkPose.crouch = false;
+  tkPose.crouchK = 0;
   tkPose.exposed = false;
   tkPose.xpose = false;
   if (vrm) vrm.scene.rotation.y = mainBaseRotY;
@@ -2636,9 +2653,9 @@ function jankenResult(result) {
     sfx.win();
     if (full) {
       // バンザイの刑: hands up, defenceless
-      const poses = ['up', 'up', 'crouchUp', 'x', 'i'];
+      const poses = ['up', 'up', 'upOver', 'upBehind', 'crouchUp', 'x', 'i'];
       applyTicklePose(poses[Math.floor(Math.random() * poses.length)]);
-      jk.facing = (jk.pose === 'up' || jk.pose === 'crouchUp') && Math.random() < 0.4 ? BACK_TURN : 0;
+      jk.facing = ['up', 'crouchUp', 'upOver', 'upBehind'].includes(jk.pose) && Math.random() < 0.4 ? BACK_TURN : 0;
       tkPose.stage = 0;
       tkPose.level = 0.1;
       tkPose.variant = 'hold';
@@ -2893,7 +2910,8 @@ function tickleMove(x, y, dist) {
   }
   $('tk-zone').textContent = `${z.label}${z.mul >= 1.5 ? '（弱点！）' : ''}${behind && !jk.exposed ? '（うしろから！）' : ''}`;
   renderTickle();
-  if (jk.stamina <= 0) tickleEnd(true);
+  if (jk.keepLimit) jk.stamina = Math.max(3, jk.stamina);
+  else if (jk.stamina <= 0) tickleEnd(true);
 }
 
 function renderTickle() {
@@ -3141,6 +3159,10 @@ function updateJanken(dt) {
       const rec = jk.guard !== 'none' ? 3.0 : now < jk.turnUntil ? 0.5 : now - jk.lastRub > 1200 ? 2.2 : 0.6;
       jk.stamina = Math.min(100, jk.stamina + dt * rec);
     } else if (jk.guard !== 'none') jk.stamina = Math.min(100, jk.stamina + dt * 1.0);
+    if (jk.keepLimit) jk.stamina = Math.min(14, Math.max(3, jk.stamina));
+    // sink into / rise from a crouch slowly
+    const ckTarget = tkPose.crouch || tkPose.guard === 'crouch' ? 1 : 0;
+    tkPose.crouchK = (tkPose.crouchK || 0) + (ckTarget - (tkPose.crouchK || 0)) * Math.min(1, dt * 1.6);
     const st = stageFromStamina();
     const target = rubbing ? 0.3 + 0.7 * ((100 - jk.stamina) / 100) : 0.12 + 0.2 * ((100 - jk.stamina) / 100);
     tkPose.level += (target - tkPose.level) * Math.min(1, dt * (rubbing ? 1.0 : 0.8));

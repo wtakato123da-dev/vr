@@ -959,6 +959,22 @@ export const JANKEN_MOTIONS = {
         P.set('leftLowerArm', 0, straight ? 0 : -0.1, w2 * 0.05 * amp);
         P.set('rightLowerArm', 0, straight ? 0 : 0.1, -w2 * 0.05 * amp);
         P.hand('both', st >= 2 ? 'fist' : 'open');
+      } else if (tk.exposed && tk.upStyle === 'over') {
+        // ひじ曲げバンザイ（頭上）: elbows bent, hands crossed over the head
+        const sag = st >= 3 ? 0.1 + Math.abs(w2) * 0.15 : st * 0.03 * k;
+        P.set('leftUpperArm', shiver * 2, 0, 1.35 - sag);
+        P.set('rightUpperArm', -shiver * 2, 0, -1.35 + sag);
+        P.set('leftLowerArm', 0, 0, 1.05 + w2 * 0.08 * amp);
+        P.set('rightLowerArm', 0, 0, -1.05 - w2 * 0.08 * amp);
+        P.hand('both', 'relax');
+      } else if (tk.exposed && tk.upStyle === 'behind') {
+        // ひじ曲げバンザイ（頭の後ろ）: elbows out to the sides, hands behind the head
+        const sag = st >= 3 ? 0.08 + Math.abs(w2) * 0.12 : 0;
+        P.set('leftUpperArm', shiver * 2, 0.5, 0.55 - sag);
+        P.set('rightUpperArm', -shiver * 2, -0.5, -0.55 + sag);
+        P.set('leftLowerArm', 0, -1.2, 1.6 + w2 * 0.05 * amp);
+        P.set('rightLowerArm', 0, 1.2, -1.6 - w2 * 0.05 * amp);
+        P.hand('both', 'relax');
       } else if (tk.exposed) {
         // hands up and defenceless — same base pose as 「手を上げて待機」 (the idle pose mirrored):
         // arms raised in a V, elbows slightly bent, hands relaxed. They tremble and sag as it gets harder.
@@ -1008,18 +1024,7 @@ export const JANKEN_MOTIONS = {
       P.set('spine', 0.12 * k + (st >= 1 ? 0.12 : 0) + w * 0.05 * amp, w * 0.3 * amp + shiver, w2 * 0.14 * amp);
       P.set('chest', 0.06 * k, w * 0.12 * amp, 0);
       P.set('hips', 0, -w * 0.14 * amp, w2 * 0.07 * amp);
-      if (tk.crouch || tk.guard === 'crouch') {
-        // しゃがみ: squatting down, small bounces
-        const b = Math.abs(w2) * 0.05 * amp;
-        P.set('leftUpperLeg', -1.55, 0, -0.12 + w * 0.04 * amp);
-        P.set('rightUpperLeg', -1.55, 0, 0.12 + w * 0.04 * amp);
-        P.set('leftLowerLeg', 2.3 - b, 0, 0);
-        P.set('rightLowerLeg', 2.3 - b, 0, 0);
-        P.set('leftFoot', -0.75, 0, 0);
-        P.set('rightFoot', -0.75, 0, 0);
-        P.add('spine', tk.guard === 'crouch' ? 0.35 : 0.1, 0, 0);
-        P.move(0, -0.38 * P.h + b * P.h * 0.3, 0);
-      } else if (tk.exposed && tk.xpose) {
+      if (tk.exposed && tk.xpose) {
         // feet planted (apart for X, together for straight): only small wriggles of hips and knees
         const spread = tk.xpose === 'i' ? 0.02 : 0.32;
         P.set('leftUpperLeg', 0, 0, spread + w * 0.03 * amp);
@@ -1037,6 +1042,27 @@ export const JANKEN_MOTIONS = {
         P.set('leftLowerLeg', knee * 1.7 + Math.max(0, w) * 0.5 * amp, 0, 0);
         P.set('rightLowerLeg', knee * 1.7 + Math.max(0, -w) * 0.5 * amp, 0, 0);
         P.move(0, -knee * 0.13 * P.h + Math.abs(w2) * 0.02 * amp * P.h, 0);
+      }
+
+      // しゃがみ: blend the legs into a squat by tk.crouchK (0..1, eased by the viewer so she sinks slowly)
+      const ck = tk.crouchK || 0;
+      if (ck > 0.001) {
+        const b = Math.abs(w2) * 0.05 * amp;
+        const squat = {
+          leftUpperLeg: [-1.55, 0, -0.12 + w * 0.04 * amp],
+          rightUpperLeg: [-1.55, 0, 0.12 + w * 0.04 * amp],
+          leftLowerLeg: [2.3 - b, 0, 0],
+          rightLowerLeg: [2.3 - b, 0, 0],
+          leftFoot: [-0.75, 0, 0],
+          rightFoot: [-0.75, 0, 0],
+        };
+        for (const [bone, sv] of Object.entries(squat)) {
+          const e = P.rot.get(bone);
+          const cur = e && !e.isQuaternion ? e : [0, 0, 0];
+          P.set(bone, ...cur.map((v, i) => v + (sv[i] - v) * ck));
+        }
+        P.add('spine', (tk.guard === 'crouch' ? 0.35 : 0.1) * ck, 0, 0);
+        P.move(0, (-0.38 * P.h + b * P.h * 0.3) * ck - P.hips[1] * ck * 0.7, 0);
       }
 
       // ---- head & face per expression variant ----
