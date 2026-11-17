@@ -27,6 +27,7 @@ import { Partner } from './partner.js';
 import { STAGES, buildStage, disposeStage } from './stages.js';
 import { Affection } from './affection.js';
 import { makeProp } from './props.js';
+import { limitEyeClosing } from './eyes.js';
 import { listModels, saveModel, getModelData, updateModel, deleteModel } from './library.js';
 
 // ---------- DOM ----------
@@ -742,11 +743,14 @@ function applyFace(dt, motionExpr) {
     }
   }
 
+  const out = {};
   for (const n of names) {
     let v = exprCurrent[n] || 0;
     if (n === 'blink') v = Math.max(v, blinkW);
-    em.setValue(n, Math.min(1, v));
+    out[n] = Math.min(1, v);
   }
+  limitEyeClosing(out);
+  for (const n of names) em.setValue(n, out[n]);
 }
 
 // ---------- loop ----------
