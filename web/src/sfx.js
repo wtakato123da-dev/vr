@@ -130,6 +130,25 @@ export const sfx = {
   dash() {
     burst(1800, 0.7, 0.12, 0.2);
   },
+  laugh() {
+    // a few quick "ha" bursts
+    for (let i = 0; i < 3; i++) {
+      const f = 520 + Math.random() * 120;
+      tone(f, f * 0.8, 0.07, 0.12, 'triangle', i * 0.09);
+    }
+  },
+  pop() {
+    tone(500, 900, 0.08, 0.2, 'triangle');
+  },
+  win() {
+    tone(660, 660, 0.12, 0.2, 'square');
+    tone(880, 880, 0.12, 0.2, 'square', 0.12);
+    tone(1320, 1320, 0.25, 0.2, 'square', 0.24);
+  },
+  lose() {
+    tone(500, 300, 0.35, 0.2, 'triangle');
+    tone(380, 200, 0.45, 0.2, 'triangle', 0.3);
+  },
   throwHit() {
     burst(180, 1, 0.3, 0.7, 'lowpass');
     tone(120, 40, 0.35, 0.5);

@@ -17,6 +17,7 @@ import {
   HAND_SHAPE_LABELS,
   applyHandShape,
   mirrorPose,
+  JANKEN_MOTIONS,
 } from './motions.js';
 import { readModelEntries } from './archive.js';
 import { ACTION_MOTIONS, BATTLE_MOTIONS, FG } from './actions.js';
@@ -34,7 +35,7 @@ const canvas = $('canvas');
 const statusEl = $('status');
 const emptyEl = $('empty');
 const infoEl = $('model-info');
-const panels = ['library', 'expr', 'motion', 'pose', 'settings', 'choose', 'studio', 'duo'].map((k) => $(`${k}-panel`));
+const panels = ['library', 'expr', 'motion', 'pose', 'settings', 'choose', 'studio', 'duo', 'game'].map((k) => $(`${k}-panel`));
 
 const bridge = window.AndroidBridge; // injected by the Android app (undefined in a plain browser)
 
@@ -475,6 +476,8 @@ const _qi = new THREE.Quaternion();
 function buildPose(m, t) {
   const P = new PoseBuilder();
   P.h = hipsRest ? hipsRest.y : 0.9;
+  P.tickle = tickleLevel;
+  P.jkHand = jkHandShape;
   m.fn(P, t);
   if (handOverride !== 'auto') P.hand('both', handOverride);
   for (const side of ['left', 'right']) {
@@ -766,6 +769,7 @@ function animate() {
     const motionExpr = applyBody(gdt);
     updateProps();
     aff.update(dt);
+    updateJanken(dt);
     updateDuo(gdt, dt);
     applyFace(dt, motionExpr);
     vrm.update(dt);
@@ -2356,6 +2360,388 @@ $('btn-duo-change').addEventListener('click', () => {
   showLibrary([], '相方にするモデルをタップしてください');
 });
 
+
+// ---------- 🎮 じゃんけん → くすぐりの刑 ----------
+let tickleLevel = 0; // 0..1, drives the squirming
+let jkHandShape = 'fist';
+let jk = null; // game state
+const JM = JANKEN_MOTIONS;
+const HANDS = [
+  { id: 'rock', icon: '✊', label: 'グー', shape: 'fist' },
+  { id: 'scissors', icon: '✌️', label: 'チョキ', shape: 'peace' },
+  { id: 'paper', icon: '✋', label: 'パー', shape: 'open' },
+];
+const beats = { rock: 'scissors', scissors: 'paper', paper: 'rock' };
+// ticklish places (others don't tickle)
+const ZONES = {
+  feet: { label: '足の裏', mul: 1.6 },
+  sides: { label: 'わき腹', mul: 1.3 },
+  tummy: { label: 'おなか', mul: 1.0 },
+  arms: { label: 'うで', mul: 0.6 },
+};
+const JK_LINES = {
+  start: ['じゃんけんしよ！負けたらくすぐりの刑だよ？', 'じゃんけん勝負！手加減しないからね！'],
+  draw: ['あいこでしょ！', 'もう一回！'],
+  modelLose: ['えっ、うそ…！', 'ま、まって…くすぐりはダメ…！', 'ひ、ひぃ～…お手柔らかに…'],
+  laugh: ['あはははっ！', 'く、くすぐったい～！', 'ひゃははは！', 'やめてぇ～！', 'そこダメ～！あはは！', 'ひぃ～っ！'],
+  feet: ['足の裏はダメぇ～！', 'ひゃっ！足はほんとに弱いの～！'],
+  notThere: ['そこはくすぐったくないよ？', 'ふふん、そこは平気～'],
+  giveup: ['ギ、ギブアップ～！', 'ま、まいりました～…！', 'もう無理ぃ～…あはは…'],
+  survived: ['ふぅ…た、耐えきった…！', 'へへん、時間切れ～！'],
+  modelWin: ['やったー！くすぐりの刑だよ～！', 'わたしの勝ち！覚悟してね～♪'],
+  tickleYou: ['こちょこちょこちょ～！', 'ほらほら～！', 'がまんできるかな～？'],
+  youEndured: ['えー！がまんできちゃった！？', 'むぅ…強いなぁ'],
+  youLost: ['ふふっ、笑ったでしょ～！', 'わたしの勝ち～♪'],
+};
+const pickJ = (k) => JK_LINES[k][Math.floor(Math.random() * JK_LINES[k].length)];
+
+function jkSay(text, sec = 2.2) {
+  // reuse the main speech bubble even when the affection feature is off
+  const was = aff.enabled;
+  aff.enabled = true;
+  aff.say(text, sec);
+  aff.enabled = was;
+}
+
+function jankenCamera(close = false) {
+  const head = vrm.humanoid.getNormalizedBoneNode('head');
+  const chest = vrm.humanoid.getNormalizedBoneNode('chest') || vrm.humanoid.getNormalizedBoneNode('spine');
+  if (!head || !chest) return resetCamera();
+  const hp = head.getWorldPosition(new THREE.Vector3());
+  const cp = chest.getWorldPosition(new THREE.Vector3());
+  const t = close ? hp.clone().add(new THREE.Vector3(0, -0.05, 0)) : hp.clone().lerp(cp, 0.5);
+  const dist = close ? 1.25 : 2.6;
+  controls.target.copy(t);
+  camera.position.set(t.x, t.y + (close ? 0 : 0.05), t.z + dist);
+  controls.update();
+}
+
+function startJanken() {
+  if (!vrm) return setStatus('先にモデルを開いてください', true);
+  if (battle) endBattle();
+  if (partner.vrm) removePartner();
+  unlockAudio();
+  jk = { phase: 'pick', score: [0, 0], rounds: 0, timer: 0, meter: 0, endure: 0 };
+  panels.forEach((p) => (p.hidden = true));
+  document.body.classList.add('in-game');
+  $('jk-hud').hidden = false;
+  jankenCamera();
+  forceMotion(MOTIONS[0]);
+  renderJK();
+  jkSay(pickJ('start'), 3);
+  showJKHands(true);
+}
+
+function endJanken() {
+  if (!jk) return;
+  clearTimeout(jk.to);
+  jk = null;
+  tickleLevel = 0;
+  controls.enabled = true;
+  document.body.classList.remove('in-game');
+  for (const id of ['jk-hud', 'jk-hands', 'jk-reveal', 'tk-hud', 'endure-hud']) $(id).hidden = true;
+  $('feather').hidden = true;
+  selectMotion(MOTIONS[0]);
+  resetCamera();
+}
+
+function renderJK() {
+  if (!jk) return;
+  $('jk-score').textContent = `あなた ${jk.score[0]} - ${jk.score[1]} ${battleName(libCache.get(currentModelId), 'モデル')}`;
+}
+
+function showJKHands(on) {
+  $('jk-hands').hidden = !on;
+  $('jk-hands').querySelectorAll('button').forEach((b) => (b.disabled = !on));
+}
+
+function pickHand(id) {
+  if (!jk || jk.phase !== 'pick') return;
+  jk.phase = 'chant';
+  showJKHands(false);
+  $('jk-reveal').hidden = true;
+  const mine = HANDS.find((h) => h.id === id);
+  const theirs = HANDS[Math.floor(Math.random() * 3)];
+  selectMotion(JM.chant);
+  const draw = jk.lastDraw;
+  jkSay(draw ? 'あいこで…' : 'じゃん…けん…', 1);
+  sfx.pop();
+  jk.to = setTimeout(() => {
+    if (!jk) return;
+    jkHandShape = theirs.shape;
+    forceMotion(JM.reveal);
+    jkSay(draw ? 'しょ！' : 'ぽん！', 1);
+    sfx.pop();
+    const r = $('jk-reveal');
+    const result = mine.id === theirs.id ? 'draw' : beats[mine.id] === theirs.id ? 'win' : 'lose';
+    r.innerHTML = `<div class="jk-vs"><span>${mine.icon}<small>あなた</small></span><b>VS</b><span>${theirs.icon}<small>${battleName(libCache.get(currentModelId), 'モデル')}</small></span></div>
+      <div class="jk-result ${result}">${result === 'draw' ? 'あいこ！' : result === 'win' ? 'かち！' : 'まけ…'}</div>`;
+    r.hidden = false;
+    jk.to = setTimeout(() => jankenResult(result), 1300);
+  }, 950);
+}
+
+function jankenResult(result) {
+  if (!jk) return;
+  if (result === 'draw') {
+    jk.lastDraw = true;
+    jk.phase = 'pick';
+    $('jk-reveal').hidden = true;
+    selectMotion(JM.chant);
+    jkSay(pickJ('draw'), 1.5);
+    showJKHands(true);
+    return;
+  }
+  jk.lastDraw = false;
+  jk.rounds++;
+  $('jk-reveal').hidden = true;
+  if (result === 'win') {
+    jk.score[0]++;
+    sfx.win();
+    selectMotion(JM.nervous);
+    jkSay(pickJ('modelLose'), 2);
+    showBannerJK('くすぐりの刑！');
+    jk.to = setTimeout(startTickle, 1600);
+  } else {
+    jk.score[1]++;
+    sfx.lose();
+    selectMotion(MOTIONS.find((m) => m.id === 'banzai'));
+    jkSay(pickJ('modelWin'), 2);
+    showBannerJK('くすぐられの刑…！');
+    jk.to = setTimeout(startEndure, 1600);
+  }
+  renderJK();
+}
+
+function showBannerJK(text) {
+  const b = $('jk-banner');
+  b.textContent = text;
+  b.hidden = false;
+  b.classList.remove('show');
+  void b.offsetWidth;
+  b.classList.add('show');
+  clearTimeout(showBannerJK._t);
+  showBannerJK._t = setTimeout(() => (b.hidden = true), 1500);
+}
+
+// ---- you won: tickle the model ----
+function startTickle() {
+  if (!jk) return;
+  jk.phase = 'tickle';
+  jk.meter = 0;
+  jk.timer = 12;
+  jk.lastLine = 0;
+  jk.lastRub = 0;
+  tickleLevel = 0;
+  resetCamera();
+  // nudge the view so the face isn't hidden under the gauge at the top
+  const lift = (hipsRest ? hipsRest.y : 0.9) * 0.16;
+  camera.position.y += lift;
+  controls.target.y += lift;
+  camera.position.z += 0.25;
+  controls.update();
+  controls.enabled = false;
+  forceMotion(JM.tickled);
+  $('tk-hud').hidden = false;
+  renderTickle();
+}
+
+function tickleZone(point) {
+  const h = vrm.humanoid;
+  const pos = (b) => {
+    const n = h.getNormalizedBoneNode(b);
+    return n ? n.getWorldPosition(new THREE.Vector3()) : null;
+  };
+  const sc = hipsRest ? hipsRest.y / 0.9 : 1;
+  const inv = vrm.scene.matrixWorld.clone().invert();
+  const L = (v) => v.clone().applyMatrix4(inv); // model-local coordinates
+  const lp = L(point);
+  const feet = ['leftFoot', 'rightFoot'].map(pos).filter(Boolean).map(L);
+  const hips = pos('hips');
+  const chest = pos('upperChest') || pos('chest') || pos('spine');
+  const footY = feet.length ? Math.max(...feet.map((f) => f.y)) : 0.1 * sc;
+  if (lp.y < footY + 0.06 * sc) return 'feet';
+  if (hips && chest) {
+    const lh = L(hips);
+    const lc = L(chest);
+    // the torso band from the hips to the chest; arms hugging the sides still count as "sides"
+    if (lp.y > lh.y - 0.04 * sc && lp.y < lc.y + 0.02 * sc) {
+      const off = Math.abs(lp.x - lh.x);
+      if (off < 0.07 * sc) return 'tummy';
+      if (off < 0.26 * sc) return 'sides';
+    }
+    if (lp.y >= lc.y + 0.02 * sc && Math.abs(lp.x - lh.x) > 0.2 * sc) return 'arms';
+  }
+  return null;
+}
+
+function tickleMove(x, y, dist) {
+  if (!jk || jk.phase !== 'tickle') return;
+  const f = $('feather');
+  f.hidden = false;
+  f.style.left = `${x}px`;
+  f.style.top = `${y}px`;
+  const hit = hitModel(x, y);
+  if (!hit) return;
+  const zone = tickleZone(hit.point);
+  const now = performance.now();
+  if (!zone) {
+    $('tk-zone').textContent = '';
+    if (now - jk.lastLine > 2500) {
+      jk.lastLine = now;
+      jkSay(pickJ('notThere'), 1.6);
+    }
+    return;
+  }
+  const z = ZONES[zone];
+  jk.meter = Math.min(100, jk.meter + dist * 0.04 * z.mul);
+  jk.lastRub = now;
+  tickleLevel = Math.min(1, tickleLevel + dist * 0.004 * z.mul);
+  if (Math.random() < 0.25) floatText(x + (Math.random() - 0.5) * 40, y - 20, 'こちょ', 'kocho');
+  if (now - jk.lastLine > 1300) {
+    jk.lastLine = now;
+    jkSay(zone === 'feet' && Math.random() < 0.6 ? pickJ('feet') : pickJ('laugh'), 1.3);
+    sfx.laugh();
+  }
+  $('tk-zone').textContent = `${z.label}${z.mul >= 1.5 ? '（弱点！）' : ''}`;
+  renderTickle();
+  if (jk.meter >= 100) tickleEnd(true);
+}
+
+function renderTickle() {
+  if (!jk) return;
+  $('tk-fill').style.width = `${jk.meter}%`;
+  $('tk-time').textContent = Math.ceil(jk.timer);
+}
+
+function tickleEnd(giveUp) {
+  if (!jk || jk.phase !== 'tickle') return;
+  jk.phase = 'after';
+  controls.enabled = true;
+  $('tk-hud').hidden = true;
+  $('feather').hidden = true;
+  if (giveUp) {
+    tickleLevel = 1;
+    forceMotion(JM.giveup);
+    jkSay(pickJ('giveup'), 2.5);
+    showBannerJK('ギブアップ！');
+    sfx.win();
+    if (aff.enabled) aff.add(2);
+  } else {
+    tickleLevel = 0;
+    selectMotion(MOTIONS[0]);
+    jkSay(pickJ('survived'), 2.5);
+    showBannerJK('時間切れ…');
+  }
+  jk.to = setTimeout(nextJanken, 3000);
+}
+
+// ---- the model won: it tickles you, mash ガマン to endure ----
+function startEndure() {
+  if (!jk) return;
+  jk.phase = 'endure';
+  jk.endure = 0;
+  jk.timer = 6;
+  jk.lastLine = 0;
+  jankenCamera(true);
+  forceMotion(JM.tickler);
+  $('endure-hud').hidden = false;
+  document.body.classList.add('being-tickled');
+  renderEndure();
+}
+
+function renderEndure() {
+  if (!jk) return;
+  $('en-fill').style.width = `${Math.min(100, jk.endure)}%`;
+  $('en-time').textContent = Math.ceil(jk.timer);
+}
+
+function endureTap() {
+  if (!jk || jk.phase !== 'endure') return;
+  jk.endure = Math.min(100, jk.endure + 4.5);
+  renderEndure();
+  if (jk.endure >= 100) endureEnd(true);
+}
+
+function endureEnd(ok) {
+  if (!jk || jk.phase !== 'endure') return;
+  jk.phase = 'after';
+  $('endure-hud').hidden = true;
+  document.body.classList.remove('being-tickled');
+  resetCamera();
+  if (ok) {
+    selectMotion(MOTIONS.find((m) => m.id === 'shrug'));
+    jkSay(pickJ('youEndured'), 2.5);
+    showBannerJK('がまん成功！');
+    sfx.win();
+  } else {
+    selectMotion(MOTIONS.find((m) => m.id === 'peace'));
+    jkSay(pickJ('youLost'), 2.5);
+    showBannerJK('笑っちゃった…');
+    sfx.lose();
+  }
+  if (aff.enabled) aff.add(1);
+  jk.to = setTimeout(nextJanken, 3000);
+}
+
+function nextJanken() {
+  if (!jk) return;
+  jk.phase = 'pick';
+  tickleLevel = 0;
+  jankenCamera();
+  selectMotion(JM.chant);
+  jkSay('もう一回！じゃんけん…', 1.8);
+  showJKHands(true);
+}
+
+function updateJanken(dt) {
+  if (!jk) return;
+  const now = performance.now();
+  if (jk.phase === 'tickle') {
+    jk.timer -= dt;
+    // calm down a little when you stop
+    if (now - jk.lastRub > 250) tickleLevel = Math.max(0.25, tickleLevel - dt * 0.8);
+    jk.meter = Math.max(0, jk.meter - dt * 2);
+    renderTickle();
+    if (jk.timer <= 0) tickleEnd(false);
+  } else if (jk.phase === 'endure') {
+    jk.timer -= dt;
+    jk.endure = Math.max(0, jk.endure - dt * 6);
+    if (now - jk.lastLine > 1500) {
+      jk.lastLine = now;
+      jkSay(pickJ('tickleYou'), 1.4);
+      sfx.laugh();
+    }
+    renderEndure();
+    if (jk.timer <= 0) endureEnd(false);
+  }
+}
+
+HANDS.forEach((h) => {
+  const b = document.createElement('button');
+  b.innerHTML = `${h.icon}<span>${h.label}</span>`;
+  b.addEventListener('click', () => pickHand(h.id));
+  $('jk-hands').append(b);
+});
+$('btn-jk-quit').addEventListener('click', endJanken);
+$('btn-endure').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  endureTap();
+});
+$('btn-play-janken').addEventListener('click', startJanken);
+$('btn-play-battle').addEventListener('click', () => {
+  panels.forEach((p) => (p.hidden = true));
+  if (partner.vrm) openDuoPanel();
+  else {
+    libPickPartner = true;
+    showLibrary([], '⚔️ 対戦相手にするモデルをタップしてください');
+  }
+});
+$('btn-play-view').addEventListener('click', () => {
+  resetCamera();
+  $('game-panel').hidden = true;
+});
+
 // ---------- tap reactions ----------
 const raycaster = new THREE.Raycaster();
 let downInfo = null;
@@ -2368,7 +2754,13 @@ function hitModel(x, y) {
   return raycaster.intersectObject(vrm.scene, true)[0] || null;
 }
 
+let tickleDrag = null;
 canvas.addEventListener('pointerdown', (e) => {
+  if (jk && jk.phase === 'tickle') {
+    tickleDrag = { x: e.clientX, y: e.clientY };
+    tickleMove(e.clientX, e.clientY, 25);
+    return;
+  }
   downInfo = { x: e.clientX, y: e.clientY, t: performance.now() };
   petting = null;
   // touching the head starts なでなで (camera rotation is paused while stroking)
@@ -2381,6 +2773,12 @@ canvas.addEventListener('pointerdown', (e) => {
   }
 });
 canvas.addEventListener('pointermove', (e) => {
+  if (tickleDrag) {
+    const d = Math.hypot(e.clientX - tickleDrag.x, e.clientY - tickleDrag.y);
+    tickleDrag = { x: e.clientX, y: e.clientY };
+    tickleMove(e.clientX, e.clientY, d);
+    return;
+  }
   if (!petting) return;
   const d = Math.hypot(e.clientX - petting.lastX, e.clientY - petting.lastY);
   petting.lastX = e.clientX;
@@ -2389,6 +2787,12 @@ canvas.addEventListener('pointermove', (e) => {
   if (petting.total > 12) aff.onPetMove(d, e.clientX, e.clientY);
 });
 const endPointer = (e) => {
+  if (tickleDrag) {
+    tickleDrag = null;
+    $('feather').hidden = true;
+    return;
+  }
+  if (jk) return;
   const wasPetting = petting && petting.total > 12;
   petting = null;
   controls.enabled = true;
@@ -2486,7 +2890,7 @@ $('btn-open-empty').addEventListener('click', async () => {
 });
 $('btn-anim').addEventListener('click', () => pickFile('vrma'));
 $('btn-stop-anim').addEventListener('click', stopVRMA);
-$('btn-reset').addEventListener('click', resetCamera);
+
 $('btn-view-face').addEventListener('click', () => zoomTo('face'));
 $('btn-view-upper').addEventListener('click', () => zoomTo('upper'));
 $('btn-view-full').addEventListener('click', resetCamera);
@@ -2550,6 +2954,7 @@ window.viewer = {
   _motions: MOTIONS,
   _battle: () => battle,
   _cpuAttack: (k) => attack(1, k),
+  _jk: () => jk,
   _select2: (id) => selectMotion([...MOTIONS, ...ACTION_MOTIONS].find((m) => m.id === id)),
   _tap: (part) => (reaction = { fn: REACTIONS[part], t: 0, dur: 1.4 }),
 };

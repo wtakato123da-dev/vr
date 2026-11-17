@@ -898,3 +898,126 @@ export const POSE_BONES = [
   ['leftLowerLeg', '左ひざ'],
   ['leftFoot', '左足首'],
 ];
+
+// ---------- じゃんけん / くすぐり ----------
+export const JANKEN_MOTIONS = {
+  // 最初はグー: fist bobbing in front of the chest
+  chant: {
+    id: 'jk_chant',
+    label: 'じゃんけん',
+    fn(P, t) {
+      stand(P, t);
+      const bob = Math.max(0, Math.sin(t * Math.PI * 2.4));
+      P.set('rightUpperArm', -0.5 - bob * 0.35, 0.6, 1.0);
+      P.set('rightLowerArm', 0, 1.6 + bob * 0.2, 0);
+      P.hand('right', 'fist');
+      P.set('head', 0.05, 0, Math.sin(t * Math.PI * 1.2) * 0.06);
+      P.face('happy', 0.5);
+    },
+  },
+  // ぽん！: arm thrown forward showing the hand (shape set by the viewer)
+  reveal: {
+    id: 'jk_reveal',
+    label: 'ぽん',
+    fn(P, t) {
+      stand(P, t);
+      const k = smooth(Math.min(1, t / 0.15));
+      P.set('rightUpperArm', -0.35 * k, 1.25 * k, 1.25 - 1.0 * k);
+      P.set('rightLowerArm', 0, 0.35 * (1 - k) + 0.1, 0);
+      P.set('rightHand', 0, 0, 0);
+      P.set('spine', 0.05 * k, 0.15 * k, 0);
+      P.hand('right', P.jkHand || 'fist');
+      P.face('happy', 0.4);
+    },
+  },
+  // laughing and squirming while being tickled (intensity via P.tickle 0..1)
+  tickled: {
+    id: 'jk_tickled',
+    label: 'くすぐられ',
+    fn(P, t) {
+      stand(P, t);
+      const k = P.tickle == null ? 1 : P.tickle;
+      const w = Math.sin(t * 14);
+      const w2 = Math.sin(t * 9 + 1);
+      // arms pulled in to protect the sides
+      P.set('leftUpperArm', -0.4 * k, -0.6 * k, -1.25 + 0.15 * k + w2 * 0.15 * k);
+      P.set('rightUpperArm', -0.4 * k, 0.6 * k, 1.25 - 0.15 * k - w2 * 0.15 * k);
+      P.set('leftLowerArm', 0, -1.9 * k, 0);
+      P.set('rightLowerArm', 0, 1.9 * k, 0);
+      P.set('spine', 0.25 * k + w * 0.05 * k, w * 0.25 * k, w2 * 0.12 * k);
+      P.set('chest', 0.1 * k, w * 0.12 * k, 0);
+      P.set('neck', 0, 0, -w * 0.1 * k);
+      P.set('head', 0.1 * k + Math.abs(w2) * 0.15 * k, -w * 0.15 * k, w2 * 0.15 * k);
+      P.set('hips', 0, -w * 0.12 * k, w2 * 0.06 * k);
+      P.set('leftUpperLeg', -0.35 * k - Math.max(0, w) * 0.25 * k, 0, 0.05);
+      P.set('rightUpperLeg', -0.35 * k - Math.max(0, -w) * 0.25 * k, 0, -0.05);
+      P.set('leftLowerLeg', 0.6 * k + Math.max(0, w) * 0.4 * k, 0, 0);
+      P.set('rightLowerLeg', 0.6 * k + Math.max(0, -w) * 0.4 * k, 0, 0);
+      P.move(0, -0.06 * k * P.h + Math.abs(w2) * 0.02 * P.h, 0);
+      P.hand('both', 'fist');
+      P.face('happy', 0.6 + 0.4 * k);
+      P.face('blink', 0.35 + 0.4 * k);
+      P.face('aa', (0.3 + 0.7 * Math.abs(Math.sin(t * 18))) * k);
+    },
+  },
+  // nervous before the punishment
+  nervous: {
+    id: 'jk_nervous',
+    label: 'ドキドキ',
+    fn(P, t) {
+      stand(P, t);
+      const s = Math.sin(t * 20) * 0.02;
+      P.set('leftUpperArm', -0.5, -0.7, -1.1);
+      P.set('rightUpperArm', -0.5, 0.7, 1.1);
+      P.set('leftLowerArm', 0, -1.8, 0);
+      P.set('rightLowerArm', 0, 1.8, 0);
+      P.set('spine', -0.08, 0, s);
+      P.set('head', 0.05, 0, s * 3);
+      P.hand('both', 'fist');
+      P.face('surprised', 0.6);
+      P.face('sad', 0.3);
+    },
+  },
+  // the model tickling you (towards the camera)
+  tickler: {
+    id: 'jk_tickler',
+    label: 'こちょこちょ',
+    fn(P, t) {
+      stand(P, t);
+      const w = Math.sin(t * 16);
+      P.set('leftUpperArm', -0.25 + w * 0.08, -1.2, -0.3);
+      P.set('rightUpperArm', -0.25 - w * 0.08, 1.2, 0.3);
+      P.set('leftLowerArm', 0, -0.6 - w * 0.2, 0);
+      P.set('rightLowerArm', 0, 0.6 + w * 0.2, 0);
+      P.set('spine', 0.25, Math.sin(t * 3) * 0.1, 0);
+      P.set('head', -0.15, 0, Math.sin(t * 4) * 0.1);
+      P.hand('both', Math.floor(t * 12) % 2 ? 'open' : 'relax');
+      P.face('happy', 1);
+      P.face('aa', 0.5 + 0.3 * Math.abs(Math.sin(t * 10)));
+    },
+  },
+  // collapsed after giving up
+  giveup: {
+    id: 'jk_giveup',
+    label: 'ギブアップ',
+    fn(P, t) {
+      stand(P, t);
+      const e = smooth(Math.min(1, t / 0.6));
+      P.move(0, -0.38 * e * P.h, 0);
+      P.set('leftUpperLeg', -1.5 * e, 0, -0.12 * e);
+      P.set('rightUpperLeg', -1.5 * e, 0, 0.12 * e);
+      P.set('leftLowerLeg', 2.3 * e, 0, 0);
+      P.set('rightLowerLeg', 2.3 * e, 0, 0);
+      P.set('leftFoot', -0.75 * e, 0, 0);
+      P.set('rightFoot', -0.75 * e, 0, 0);
+      P.set('spine', 0.4 * e, 0, Math.sin(t * 6) * 0.05);
+      P.set('head', 0.2 * e, 0, 0.15 * e);
+      P.set('leftUpperArm', -0.8 * e, -0.3, -1.1);
+      P.set('rightUpperArm', -0.8 * e, 0.3, 1.1);
+      P.hand('both', 'relax');
+      P.face('happy', 0.7);
+      P.face('blink', 0.8);
+      P.face('aa', 0.3 + 0.3 * Math.abs(Math.sin(t * 5)));
+    },
+  },
+};
