@@ -958,14 +958,32 @@ export const JANKEN_MOTIONS = {
         P.set('leftLowerArm', 0, -0.2, w2 * 0.06 * amp);
         P.set('rightLowerArm', 0, 0.2, -w2 * 0.06 * amp);
         P.hand('both', st >= 3 ? 'fist' : 'relax');
-      } else {
-        // pulling the arms in to protect the sides, harder at higher stages
-        const g = Math.min(1, 0.35 + st * 0.22) * Math.max(0.35, k);
-        P.set('leftUpperArm', -0.4 * g, -0.6 * g, -1.25 + 0.15 * g + w2 * 0.12 * amp);
-        P.set('rightUpperArm', -0.4 * g, 0.6 * g, 1.25 - 0.15 * g - w2 * 0.12 * amp);
-        P.set('leftLowerArm', 0, -1.9 * g, 0);
-        P.set('rightLowerArm', 0, 1.9 * g, 0);
+      } else if (tk.guard === 'hug') {
+        // 抱え込みガード: arms crossed, hugging herself, shoulders hunched
+        P.set('leftUpperArm', -0.45, -0.95, -1.12 + shiver);
+        P.set('rightUpperArm', -0.4, 0.95, 1.12 - shiver);
+        P.set('leftLowerArm', 0, -1.75, 0);
+        P.set('rightLowerArm', 0, 1.65, 0);
+        P.set('leftShoulder', 0, 0, 0.1);
+        P.set('rightShoulder', 0, 0, -0.1);
+        P.hand('both', 'relax');
+      } else if (tk.guard === 'sides') {
+        // わき腹ガード: elbows clamped tight against the sides
+        P.set('leftUpperArm', -0.15, -0.25, -1.42 + shiver);
+        P.set('rightUpperArm', -0.15, 0.25, 1.42 - shiver);
+        P.set('leftLowerArm', 0, -1.35, 0);
+        P.set('rightLowerArm', 0, 1.35, 0);
+        P.set('leftShoulder', 0, 0, 0.12);
+        P.set('rightShoulder', 0, 0, -0.12);
         P.hand('both', 'fist');
+      } else {
+        // open: arms flapping loosely — the sides are reachable
+        const fl = 0.15 + 0.2 * amp;
+        P.set('leftUpperArm', -0.15, -0.2, -1.0 + w2 * fl);
+        P.set('rightUpperArm', -0.15, 0.2, 1.0 + w2 * fl);
+        P.set('leftLowerArm', 0, -0.7 - Math.abs(w) * 0.4 * amp, 0);
+        P.set('rightLowerArm', 0, 0.7 + Math.abs(w) * 0.4 * amp, 0);
+        P.hand('both', st >= 2 ? 'fist' : 'relax');
       }
 
       // ---- body ----
@@ -1082,6 +1100,13 @@ export const JANKEN_MOTIONS = {
           P.face('happy', 0.7);
           P.face('blink', 0.7);
           P.face('aa', osc * 0.6);
+      }
+      if (tk.turned) {
+        // facing away: now and then she peeks back over her shoulder
+        const peek = Math.max(0, Math.sin(t * 0.8));
+        P.add('neck', 0, 0.35 * peek, 0);
+        P.add('head', 0, 0.45 * peek, 0);
+        P.add('spine', 0, 0.15 * peek, 0);
       }
     },
   },

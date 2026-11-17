@@ -322,3 +322,18 @@ body.being-tickled #canvas { animation: wobble 0.18s ease-in-out infinite altern
 #jk-hint[hidden] { display: none; }
 #jk-hint.show { animation: hint-pop 0.5s ease-out; }
 @keyframes hint-pop { 0% { transform: translateX(-50%) scale(0.4); opacity: 0; } 60% { transform: translateX(-50%) scale(1.12); opacity: 1; } 100% { transform: translateX(-50%) scale(1); } }
+
+.tk-row { display: flex; align-items: center; gap: 6px; }
+.tk-row .tk-bar { flex: 1; }
+.tk-lbl { font-size: 11px; font-weight: 800; color: var(--muted); }
+#tk-fill.hi { background: linear-gradient(90deg, #3ddc84, #8af1b4); }
+#tk-fill.mid { background: linear-gradient(90deg, #ffd34d, #ffe58a); }
+#tk-fill.lo { background: linear-gradient(90deg, #ff5b5b, #ff8fb1); }
+#tk-fill { transition: width 0.15s, background 0.3s; }
+#tk-guard { font-size: 16px; animation: sp-glow 0.5s ease-in-out infinite alternate; }
+#tk-guard[hidden] { display: none; }
+#tk-status { font-size: 13px; font-weight: 800; color: #8ad4ff; min-height: 1em; margin-top: 4px; }
+#tk-endless { justify-content: center; margin-top: 6px; }
+#tk-endless[hidden] { display: none; }
+#tk-endless .chip { font-size: 12px; padding: 5px 10px; }
+#jk-power[hidden] { display: none; }

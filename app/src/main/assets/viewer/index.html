@@ -191,6 +191,7 @@
   <div class="panel-head"><span>🎮 遊ぶ</span><button class="small close">✕</button></div>
   <div class="game-list">
     <button id="btn-play-janken" class="game-card"><span class="ic">✊✌️✋</span><b>じゃんけん</b><small>勝ったらくすぐりの刑！負けたらくすぐられの刑…</small></button>
+    <button id="btn-play-endless" class="game-card"><span class="ic">♾️🪶</span><b>くすぐりエンドレス</b><small>時間無制限！ガードを崩してひたすらこちょこちょ</small></button>
     <button id="btn-play-battle" class="game-card"><span class="ic">⚔️</span><b>カンフー対戦</b><small>相方を選んで格ゲー風バトル</small></button>
     <button id="btn-play-view" class="game-card small-card"><span class="ic">🎯</span><b>視点をリセット</b></button>
   </div>
@@ -208,9 +209,15 @@
 <div id="jk-reveal" hidden></div>
 <div id="jk-banner" hidden></div>
 <div id="tk-hud" hidden>
-  <div class="tk-title"><span id="tk-title-text">🪶 くすぐりの刑！</span> <span id="tk-time">40</span>秒 <b id="tk-stage"></b></div>
-  <div class="tk-bar"><div id="tk-fill"></div></div>
-  <div class="tk-hint">わき腹・おなか・足の裏・うで（無防備ならわきの下も）を指でこちょこちょ！ <b id="tk-zone"></b></div>
+  <div class="tk-title"><span id="tk-title-text">🪶 くすぐりの刑！</span> <span id="tk-time">40秒</span> <b id="tk-stage"></b></div>
+  <div class="tk-row"><span class="tk-lbl">体力</span><div class="tk-bar"><div id="tk-fill"></div></div><span id="tk-guard" hidden>🛡</span></div>
+  <div id="tk-status"></div>
+  <div class="tk-hint">わき腹・おなか・足の裏・うで（うしろ向きなら背中、無防備ならわきの下も）をこちょこちょ！ <b id="tk-zone"></b></div>
+  <div id="tk-endless" class="chip-row" hidden>
+    <button class="chip round active" data-style="normal">ふつう</button>
+    <button class="chip round" data-style="up">🙌 バンザイ</button>
+    <button class="chip round" data-style="back">🙌 背中バンザイ</button>
+  </div>
 </div>
 <div id="feather" hidden>🪶</div>
 <div id="endure-hud" hidden>
