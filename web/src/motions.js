@@ -949,15 +949,15 @@ export const JANKEN_MOTIONS = {
 
       // ---- arms ----
       if (tk.exposed) {
-        // hands up and defenceless; they tremble and sag as it gets harder to hold
-        const sag = st >= 3 ? 0.2 + Math.abs(w2) * 0.25 : st * 0.05 * k;
-        P.set('leftUpperArm', shiver * 2, 0, 1.4 - sag);
-        P.set('rightUpperArm', -shiver * 2, 0, -1.4 + sag);
-        P.set('leftLowerArm', 0, 0, 0.95 + w2 * 0.1 * amp);
-        P.set('rightLowerArm', 0, 0, -0.95 - w2 * 0.1 * amp);
-        P.set('leftShoulder', 0, 0, 0.1);
-        P.set('rightShoulder', 0, 0, -0.1);
-        P.hand('both', st >= 2 ? 'fist' : 'relax');
+        // hands up and defenceless — same base pose as 「手を上げて待機」 (the idle pose mirrored):
+        // arms raised in a V, elbows slightly bent, hands relaxed. They tremble and sag as it gets harder.
+        const sag = st >= 3 ? 0.15 + Math.abs(w2) * 0.2 : st * 0.04 * k;
+        const breath = Math.sin(t * 1.6) * 0.02;
+        P.set('leftUpperArm', shiver * 2, 0, 1.25 + breath - sag);
+        P.set('rightUpperArm', -shiver * 2, 0, -1.25 - breath + sag);
+        P.set('leftLowerArm', 0, -0.2, w2 * 0.06 * amp);
+        P.set('rightLowerArm', 0, 0.2, -w2 * 0.06 * amp);
+        P.hand('both', st >= 3 ? 'fist' : 'relax');
       } else {
         // pulling the arms in to protect the sides, harder at higher stages
         const g = Math.min(1, 0.35 + st * 0.22) * Math.max(0.35, k);
