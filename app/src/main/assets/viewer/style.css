@@ -337,3 +337,20 @@ body.being-tickled #canvas { animation: wobble 0.18s ease-in-out infinite altern
 #tk-endless[hidden] { display: none; }
 #tk-endless .chip { font-size: 12px; padding: 5px 10px; }
 #jk-power[hidden] { display: none; }
+
+/* compact tickle HUD so the face and arms stay visible */
+#jk-hud { padding: 4px 8px; font-size: 12px; }
+#jk-hud .small { padding: 4px 8px; font-size: 12px; }
+#tk-hud { top: calc(env(safe-area-inset-top) + 44px); left: 10px; right: 10px; padding: 4px 8px !important;
+  background: rgba(20, 22, 28, 0.55); }
+#tk-hud .tk-title { font-size: 12px; margin-bottom: 2px; }
+#tk-hud .tk-bar { height: 8px; }
+#tk-status { font-size: 11px; margin-top: 2px; min-height: 0; }
+#tk-status:empty { display: none; }
+#tk-hint { font-size: 10px; margin-top: 2px; }
+#tk-hint[hidden] { display: none; }
+#tk-zone { display: block; font-size: 11px; color: #ffd34d; min-height: 0; }
+#tk-zone:empty { display: none; }
+#tk-endless { position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 12px); margin: 0; gap: 6px; }
+#tk-endless .chip { background: rgba(20, 22, 28, 0.75); }
+#tk-endless .chip.active { background: var(--accent); }

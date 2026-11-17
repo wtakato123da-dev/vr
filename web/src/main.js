@@ -761,7 +761,7 @@ function animate() {
     const gdt = dt * gameScale(dt); // hit-stop / slow motion in battles
     motionTime += gdt * speed;
     prevMotionTime += gdt * speed;
-    if (blend < 1) blend = Math.min(1, blend + gdt / 0.35);
+    if (blend < 1) blend = Math.min(1, blend + gdt / (motion.blendIn || 0.35));
     const facing = partner.vrm && duo.layout === 'face';
     if (vrm.lookAt) vrm.lookAt.target = facing ? partner.headNode() : opts.lookAt ? camera : null;
     if (mixer && vrmaAction) {
@@ -2404,6 +2404,9 @@ const JK_LINES = {
   back: ['せ、背中はダメぇ～！', 'うしろからはずるい～！'],
   backExposed: ['う、うしろ向きでバンザイ…！？', 'み、見えないからこわいよ～！'],
   recover: ['ふぅ…ちょっと回復…', 'まだまだ平気だもん！'],
+  breath: ['ふぅっ…', 'はぁ…はぁ…', 'すぅ…はぁ…', 'ふぅ～…あぶなかった…', 'はぁはぁ…い、今のうちに…'],
+  notTickled: ['ふふん、どうしたの？', 'もうおしまい？'],
+  xStart: ['え、えっ…X字…！？う、動けない～！', 'こ、このポーズはずるいよ～！'],
   endlessUp: ['はぁ…はぁ…ま、まだやるの…！？', 'ちょっと休ませて…あはは…'],
   exposedStart: ['えっ…バンザイして…？む、無防備…！', 'て、手を下ろしちゃダメなの！？'],
   feet: ['足の裏はダメぇ～！', 'ひゃっ！足はほんとに弱いの～！'],
@@ -2484,14 +2487,16 @@ function setEndlessStyle(style) {
   if (!jk || !jk.endless) return;
   jk.exposed = style !== 'normal';
   jk.backExposed = style === 'back';
+  jk.xpose = style === 'x';
   tkPose.exposed = jk.exposed;
+  tkPose.xpose = jk.xpose;
   jk.guard = 'none';
   tkPose.guard = 'none';
   jk.turnTarget = 0;
-  setTkStatus(style === 'normal' ? '' : style === 'back' ? '🙌 うしろ向きで無防備！ 背中・わき腹・わきの下を狙え！' : '🙌 無防備！ わきの下も狙える！');
+  setTkStatus(style === 'normal' ? '' : style === 'back' ? '🙌 うしろ向きで無防備！ 背中・わき腹・わきの下を狙え！' : style === 'x' ? '✖️ 動けない！ どこでもくすぐり放題！' : '🙌 無防備！ わきの下も狙える！');
   document.querySelectorAll('#tk-endless .chip').forEach((c) => c.classList.toggle('active', c.dataset.style === style));
-  $('tk-title-text').textContent = style === 'normal' ? '♾️ くすぐりエンドレス' : style === 'back' ? '♾️ 背中バンザイ' : '♾️ バンザイ';
-  if (style !== 'normal') jkSay(pickJ(style === 'back' ? 'backExposed' : 'exposedStart'), 2);
+  $('tk-title-text').textContent = style === 'normal' ? '♾️ くすぐりエンドレス' : style === 'back' ? '♾️ 背中バンザイ' : style === 'x' ? '♾️ 上下磔' : '♾️ バンザイ';
+  if (style !== 'normal') jkSay(pickJ(style === 'back' ? 'backExposed' : style === 'x' ? 'xStart' : 'exposedStart'), 2);
 }
 
 function endJanken() {
@@ -2597,7 +2602,10 @@ function jankenResult(result) {
     sfx.win();
     if (full) {
       // バンザイの刑: hands up, defenceless
-      jk.backExposed = Math.random() < 0.5;
+      const r3 = Math.random();
+      jk.backExposed = r3 < 0.33;
+      jk.xpose = r3 >= 0.66;
+      tkPose.xpose = jk.xpose;
       tkPose.exposed = true;
       tkPose.guard = 'none';
       tkPose.stage = 0;
@@ -2606,8 +2614,8 @@ function jankenResult(result) {
       tickleLevel = 0.1;
       jk.turnTarget = jk.backExposed ? 1 : 0;
       forceMotion(JM.tickled);
-      jkSay(pickJ(jk.backExposed ? 'backExposed' : 'exposedStart'), 2.4);
-      showBannerJK(jk.backExposed ? '背中バンザイの刑！ 無防備！' : 'バンザイの刑！ 無防備！');
+      jkSay(pickJ(jk.xpose ? 'xStart' : jk.backExposed ? 'backExposed' : 'exposedStart'), 2.4);
+      showBannerJK(jk.xpose ? '上下磔の刑！ 動けない！' : jk.backExposed ? '背中バンザイの刑！ 無防備！' : 'バンザイの刑！ 無防備！');
     } else {
       selectMotion(JM.nervous);
       jkSay(jk.streak >= 2 ? `${jk.streak}連勝…！？うそでしょ～！` : pickJ('modelLose'), 2);
@@ -2667,27 +2675,51 @@ function startTickle(opts = {}) {
   tkPose.exposed = jk.exposed;
   tkPose.guard = 'none';
   tickleLevel = 0;
+  tkPose.xpose = !!jk.xpose;
   $('tk-title-text').textContent = jk.endless
     ? '♾️ くすぐりエンドレス'
     : jk.exposed
-      ? jk.backExposed ? '🙌 背中バンザイの刑！' : '🙌 バンザイの刑（無防備）！'
+      ? jk.xpose ? '✖️ 上下磔の刑！' : jk.backExposed ? '🙌 背中バンザイの刑！' : '🙌 バンザイの刑（無防備）！'
       : '🪶 くすぐりの刑！';
   $('tk-endless').hidden = !jk.endless;
   resetCamera();
   // nudge the view so the face isn't hidden under the gauge at the top
-  const lift = (hipsRest ? hipsRest.y : 0.9) * 0.16;
+  const lift = (hipsRest ? hipsRest.y : 0.9) * 0.22;
   camera.position.y += lift;
   controls.target.y += lift;
-  camera.position.z += 0.25;
+  camera.position.z += 0.35;
   controls.update();
   controls.enabled = false;
-  forceMotion(JM.tickled);
+  tkPose.variant = '';
+  setTickleVariant('hold');
   $('tk-hud').hidden = false;
   setTkStatus('');
+  $('tk-hint').hidden = false;
+  clearTimeout(startTickle._t);
+  startTickle._t = setTimeout(() => ($('tk-hint').hidden = true), 5000);
   renderTickle();
 }
 
 const stageFromStamina = () => stageOf(100 - jk.stamina);
+
+// switch expression/pose variants with a smooth crossfade (bending forward eases in slowly)
+const tickledVariants = {};
+function setTickleVariant(v) {
+  if (tkPose.variant === v && motion && motion.tkVariant === v) return;
+  tkPose.variant = v;
+  if (!tickledVariants[v]) {
+    tickledVariants[v] = {
+      id: `jk_tickled_${v}`,
+      tkVariant: v,
+      blendIn: v === 'doubleOver' ? 1.2 : v === 'pant' || v === 'iyaiya' ? 0.8 : 0.6,
+      fn(P, t) {
+        P.tk = { ...tkPose, variant: v };
+        JM.tickled.fn(P, t);
+      },
+    };
+  }
+  selectMotion(tickledVariants[v]);
+}
 
 function setTkStatus(text) {
   $('tk-status').textContent = text;
@@ -2853,7 +2885,7 @@ function tickleEnd(giveUp) {
     jk.to = setTimeout(() => {
       if (!jk) return;
       jkSay(pickJ('endlessUp'), 2.2);
-      const keep = { exposed: jk.exposed, backExposed: jk.backExposed };
+      const keep = { exposed: jk.exposed, backExposed: jk.backExposed, xpose: jk.xpose };
       Object.assign(jk, keep);
       startTickle({ endless: true });
     }, 3200);
@@ -2863,6 +2895,8 @@ function tickleEnd(giveUp) {
   $('tk-hud').hidden = true;
   jk.exposed = false;
   jk.backExposed = false;
+  jk.xpose = false;
+  tkPose.xpose = false;
   jk.turnTarget = 0;
   tkPose.exposed = false;
   if (giveUp) {
@@ -2975,7 +3009,7 @@ function updateJanken(dt) {
     tkPose.turned = jk.turnAmt > 0.5;
     // stamina: recovers while guarding or resting
     if (!rubbing) {
-      const rec = jk.guard !== 'none' ? 3.0 : jk.turnAmt > 0.5 ? 0.3 : 1.0;
+      const rec = jk.guard !== 'none' ? 3.0 : jk.turnAmt > 0.5 ? 0.5 : now - jk.lastRub > 1200 ? 2.2 : 0.6;
       jk.stamina = Math.min(100, jk.stamina + dt * rec);
     } else if (jk.guard !== 'none') jk.stamina = Math.min(100, jk.stamina + dt * 1.0);
     const st = stageFromStamina();
@@ -2994,14 +3028,17 @@ function updateJanken(dt) {
     }
     const restVariant = st >= 1 ? 'pant' : 'lookAway';
     if (!rubbing && now - jk.lastRub > 1200) {
-      if (tkPose.variant !== restVariant) {
-        tkPose.variant = restVariant;
-        if (st >= 1 && Math.random() < 0.5) jkSay(pickJ('pant'), 1.5);
+      setTickleVariant(restVariant);
+      // catching her breath while you're not getting her
+      if (now - jk.lastLine > 2600) {
+        jk.lastLine = now;
+        jkSay(pickJ(jk.stamina < 100 ? 'breath' : 'notTickled'), 1.6);
       }
     } else if (now > jk.nextVariant) {
-      const list = STAGE_VARIANTS[st];
-      tkPose.variant = list[Math.floor(Math.random() * list.length)];
-      jk.nextVariant = now + 2000 + Math.random() * 1800;
+      const low = jk.stamina < 25;
+      const list = low ? ['iyaiya', 'iyaiya', 'hysteric', 'laughUp', 'troubled'] : STAGE_VARIANTS[st];
+      setTickleVariant(list[Math.floor(Math.random() * list.length)]);
+      jk.nextVariant = now + 2200 + Math.random() * 1800;
     }
     renderTickle();
     if (jk.timer <= 0) tickleEnd(false);

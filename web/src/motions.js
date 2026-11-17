@@ -948,7 +948,15 @@ export const JANKEN_MOTIONS = {
       const shiver = Math.sin(t * 14) * 0.01 * (st + 1);
 
       // ---- arms ----
-      if (tk.exposed) {
+      if (tk.exposed && tk.xpose) {
+        // 上下磔: arms up in a V and feet apart (an X), can't move — just wriggles
+        const sag = st >= 3 ? 0.1 + Math.abs(w2) * 0.12 : 0;
+        P.set('leftUpperArm', shiver * 2, 0, 1.45 - sag);
+        P.set('rightUpperArm', -shiver * 2, 0, -1.45 + sag);
+        P.set('leftLowerArm', 0, -0.1, w2 * 0.05 * amp);
+        P.set('rightLowerArm', 0, 0.1, -w2 * 0.05 * amp);
+        P.hand('both', st >= 2 ? 'fist' : 'open');
+      } else if (tk.exposed) {
         // hands up and defenceless — same base pose as 「手を上げて待機」 (the idle pose mirrored):
         // arms raised in a V, elbows slightly bent, hands relaxed. They tremble and sag as it gets harder.
         const sag = st >= 3 ? 0.15 + Math.abs(w2) * 0.2 : st * 0.04 * k;
@@ -990,12 +998,24 @@ export const JANKEN_MOTIONS = {
       P.set('spine', 0.12 * k + (st >= 1 ? 0.12 : 0) + w * 0.05 * amp, w * 0.3 * amp + shiver, w2 * 0.14 * amp);
       P.set('chest', 0.06 * k, w * 0.12 * amp, 0);
       P.set('hips', 0, -w * 0.14 * amp, w2 * 0.07 * amp);
-      const knee = (st >= 2 ? 0.45 : 0.15) * k;
-      P.set('leftUpperLeg', -knee - Math.max(0, w) * 0.3 * amp, 0, 0.04);
-      P.set('rightUpperLeg', -knee - Math.max(0, -w) * 0.3 * amp, 0, -0.04);
-      P.set('leftLowerLeg', knee * 1.7 + Math.max(0, w) * 0.5 * amp, 0, 0);
-      P.set('rightLowerLeg', knee * 1.7 + Math.max(0, -w) * 0.5 * amp, 0, 0);
-      P.move(0, -knee * 0.13 * P.h + Math.abs(w2) * 0.02 * amp * P.h, 0);
+      if (tk.exposed && tk.xpose) {
+        // feet planted apart: only small wriggles of the hips and knees
+        P.set('leftUpperLeg', 0, 0, 0.28 + w * 0.03 * amp);
+        P.set('rightUpperLeg', 0, 0, -0.28 + w * 0.03 * amp);
+        P.set('leftLowerLeg', Math.max(0, w) * 0.12 * amp, 0, 0);
+        P.set('rightLowerLeg', Math.max(0, -w) * 0.12 * amp, 0, 0);
+        P.set('leftFoot', 0, 0, -0.28);
+        P.set('rightFoot', 0, 0, 0.28);
+        P.set('hips', 0, -w * 0.1 * amp, w2 * 0.08 * amp);
+        P.move(0, -0.04 * P.h, 0);
+      } else {
+        const knee = (st >= 2 ? 0.45 : 0.15) * k;
+        P.set('leftUpperLeg', -knee - Math.max(0, w) * 0.3 * amp, 0, 0.04);
+        P.set('rightUpperLeg', -knee - Math.max(0, -w) * 0.3 * amp, 0, -0.04);
+        P.set('leftLowerLeg', knee * 1.7 + Math.max(0, w) * 0.5 * amp, 0, 0);
+        P.set('rightLowerLeg', knee * 1.7 + Math.max(0, -w) * 0.5 * amp, 0, 0);
+        P.move(0, -knee * 0.13 * P.h + Math.abs(w2) * 0.02 * amp * P.h, 0);
+      }
 
       // ---- head & face per expression variant ----
       const osc = Math.abs(Math.sin(t * (st >= 2 ? 6 : 4)));
@@ -1080,6 +1100,17 @@ export const JANKEN_MOTIONS = {
           P.face('blink', 1);
           P.face('ee', 0.85);
           P.face('sad', 0.2);
+          break;
+        }
+        case 'iyaiya': { // 体力が少ない: 上を向いてイヤイヤ（首を振る）
+          const sh = Math.sin(t * 3.2);
+          P.set('neck', -0.2, sh * 0.25, 0);
+          P.set('head', -0.35, sh * 0.45, sh * 0.1);
+          P.add('spine', -0.08, 0, 0);
+          P.face('sad', 0.6);
+          P.face('happy', 0.45);
+          P.face('blink', 0.9);
+          P.face('aa', 0.35 + osc * 0.35);
           break;
         }
         case 'pant': { // ハァハァ: catching her breath
