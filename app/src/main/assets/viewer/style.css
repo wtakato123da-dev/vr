@@ -380,3 +380,9 @@ body.being-tickled #canvas { animation: wobble 0.18s ease-in-out infinite altern
 @keyframes tg-ring { from { transform: scale(1.9); opacity: 0.4; } to { transform: scale(0.75); opacity: 1; } }
 @keyframes tg-out { to { transform: translate(-50%, -50%) scale(1.5); opacity: 0; } }
 @keyframes tg-hit { 0% { transform: translate(-50%, -50%) scale(1.2); } 100% { transform: translate(-50%, -50%) scale(0.4); opacity: 0; } }
+
+#tk-endless { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+#tk-endless[hidden] { display: none; }
+#tk-endless .chip-row { justify-content: center; gap: 4px; align-items: center; flex-wrap: nowrap; }
+#tk-endless .chip { font-size: 11px; padding: 5px 8px; }
+#tk-endless .tk-lbl { color: #fff; text-shadow: 0 1px 3px #000; margin-right: 2px; }

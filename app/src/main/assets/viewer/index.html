@@ -214,12 +214,20 @@
   <div id="tk-status"></div>
   <div class="tk-hint" id="tk-hint">わき腹・おなか・足の裏・うで（うしろ向きなら背中、無防備ならわきの下も）をこちょこちょ！</div>
   <b id="tk-zone"></b>
-  <div id="tk-endless" class="chip-row" hidden>
-    <button class="chip round active" data-style="normal">ふつう</button>
-    <button class="chip round" data-style="up">🙌 バンザイ</button>
-    <button class="chip round" data-style="back">🙌 背中</button>
-    <button class="chip round" data-style="x">✖️ X字</button>
-    <button class="chip round" data-style="i">｜ まっすぐ</button>
+  <div id="tk-endless" hidden>
+    <div class="chip-row">
+      <span class="tk-lbl">向き</span>
+      <button class="chip round active" data-facing="front">正面</button>
+      <button class="chip round" data-facing="side">横</button>
+      <button class="chip round" data-facing="back">背中</button>
+    </div>
+    <div class="chip-row">
+      <button class="chip round active" data-pose="normal">ふつう</button>
+      <button class="chip round" data-pose="up">🙌 バンザイ</button>
+      <button class="chip round" data-pose="crouchUp">🙌 しゃがみ</button>
+      <button class="chip round" data-pose="x">✖️ X字</button>
+      <button class="chip round" data-pose="i">｜ まっすぐ</button>
+    </div>
   </div>
 </div>
 <div id="feather" hidden>🪶</div>

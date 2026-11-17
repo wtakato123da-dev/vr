@@ -969,6 +969,13 @@ export const JANKEN_MOTIONS = {
         P.set('leftLowerArm', 0, -0.2, w2 * 0.06 * amp);
         P.set('rightLowerArm', 0, 0.2, -w2 * 0.06 * amp);
         P.hand('both', st >= 3 ? 'fist' : 'relax');
+      } else if (tk.guard === 'crouch') {
+        // しゃがみガード: squatting, arms wrapped round the shins covering the feet
+        P.set('leftUpperArm', -1.0, -0.2, -1.2 + shiver);
+        P.set('rightUpperArm', -1.0, 0.2, 1.2 - shiver);
+        P.set('leftLowerArm', 0, -1.0, 0);
+        P.set('rightLowerArm', 0, 1.0, 0);
+        P.hand('both', 'relax');
       } else if (tk.guard === 'hug') {
         // 抱え込みガード: arms crossed, hugging herself, shoulders hunched
         P.set('leftUpperArm', -0.45, -0.95, -1.12 + shiver);
@@ -1001,7 +1008,18 @@ export const JANKEN_MOTIONS = {
       P.set('spine', 0.12 * k + (st >= 1 ? 0.12 : 0) + w * 0.05 * amp, w * 0.3 * amp + shiver, w2 * 0.14 * amp);
       P.set('chest', 0.06 * k, w * 0.12 * amp, 0);
       P.set('hips', 0, -w * 0.14 * amp, w2 * 0.07 * amp);
-      if (tk.exposed && tk.xpose) {
+      if (tk.crouch || tk.guard === 'crouch') {
+        // しゃがみ: squatting down, small bounces
+        const b = Math.abs(w2) * 0.05 * amp;
+        P.set('leftUpperLeg', -1.55, 0, -0.12 + w * 0.04 * amp);
+        P.set('rightUpperLeg', -1.55, 0, 0.12 + w * 0.04 * amp);
+        P.set('leftLowerLeg', 2.3 - b, 0, 0);
+        P.set('rightLowerLeg', 2.3 - b, 0, 0);
+        P.set('leftFoot', -0.75, 0, 0);
+        P.set('rightFoot', -0.75, 0, 0);
+        P.add('spine', tk.guard === 'crouch' ? 0.35 : 0.1, 0, 0);
+        P.move(0, -0.38 * P.h + b * P.h * 0.3, 0);
+      } else if (tk.exposed && tk.xpose) {
         // feet planted (apart for X, together for straight): only small wriggles of hips and knees
         const spread = tk.xpose === 'i' ? 0.02 : 0.32;
         P.set('leftUpperLeg', 0, 0, spread + w * 0.03 * amp);
@@ -1136,12 +1154,19 @@ export const JANKEN_MOTIONS = {
           P.face('blink', 0.7);
           P.face('aa', osc * 0.6);
       }
-      if (tk.turned) {
-        // facing away: now and then she peeks back over her shoulder
-        const peek = Math.max(0, Math.sin(t * 0.8));
-        P.add('neck', 0, 0.35 * peek, 0);
-        P.add('head', 0, 0.45 * peek, 0);
-        P.add('spine', 0, 0.15 * peek, 0);
+      if (tk.facing === 'back' || tk.facing === 'side') {
+        // turned away / sideways: twist back towards the viewer as much as possible
+        const back = tk.facing === 'back';
+        const k2 = back ? 1 : 0.75;
+        const sway = Math.sin(t * 0.7) * 0.06;
+        P.add('spine', 0, -0.32 * k2, 0);
+        P.add('chest', 0, -0.28 * k2, 0);
+        // damp the expression's own side-to-side head turn so the face keeps coming back to you
+        for (const [bone, yaw] of [['neck', -0.45 * k2], ['head', -0.6 * k2]]) {
+          const e = P.rot.get(bone) || [0, 0, 0];
+          const cur = e.isQuaternion ? [0, 0, 0] : e;
+          P.set(bone, cur[0], cur[1] * 0.25 + yaw + sway, cur[2] + (back && bone === 'head' ? 0.1 : 0));
+        }
       }
     },
   },
