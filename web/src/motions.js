@@ -930,34 +930,129 @@ export const JANKEN_MOTIONS = {
       P.face('happy', 0.4);
     },
   },
-  // laughing and squirming while being tickled (intensity via P.tickle 0..1)
+  // being tickled. Driven by P.tk = { level 0..1, stage 0..3, variant, exposed } from the viewer:
+  //   stage 0 ガマン (holding it in) → 1 クスクス → 2 大笑い → 3 限界
   tickled: {
     id: 'jk_tickled',
     label: 'くすぐられ',
     fn(P, t) {
       stand(P, t);
-      const k = P.tickle == null ? 1 : P.tickle;
-      const w = Math.sin(t * 14);
-      const w2 = Math.sin(t * 9 + 1);
-      // arms pulled in to protect the sides
-      P.set('leftUpperArm', -0.4 * k, -0.6 * k, -1.25 + 0.15 * k + w2 * 0.15 * k);
-      P.set('rightUpperArm', -0.4 * k, 0.6 * k, 1.25 - 0.15 * k - w2 * 0.15 * k);
-      P.set('leftLowerArm', 0, -1.9 * k, 0);
-      P.set('rightLowerArm', 0, 1.9 * k, 0);
-      P.set('spine', 0.25 * k + w * 0.05 * k, w * 0.25 * k, w2 * 0.12 * k);
-      P.set('chest', 0.1 * k, w * 0.12 * k, 0);
-      P.set('neck', 0, 0, -w * 0.1 * k);
-      P.set('head', 0.1 * k + Math.abs(w2) * 0.15 * k, -w * 0.15 * k, w2 * 0.15 * k);
-      P.set('hips', 0, -w * 0.12 * k, w2 * 0.06 * k);
-      P.set('leftUpperLeg', -0.35 * k - Math.max(0, w) * 0.25 * k, 0, 0.05);
-      P.set('rightUpperLeg', -0.35 * k - Math.max(0, -w) * 0.25 * k, 0, -0.05);
-      P.set('leftLowerLeg', 0.6 * k + Math.max(0, w) * 0.4 * k, 0, 0);
-      P.set('rightLowerLeg', 0.6 * k + Math.max(0, -w) * 0.4 * k, 0, 0);
-      P.move(0, -0.06 * k * P.h + Math.abs(w2) * 0.02 * P.h, 0);
-      P.hand('both', 'fist');
-      P.face('happy', 0.6 + 0.4 * k);
-      P.face('blink', 0.35 + 0.4 * k);
-      P.face('aa', (0.3 + 0.7 * Math.abs(Math.sin(t * 18))) * k);
+      const tk = P.tk || { level: 1, stage: 2, variant: 'laughUp', exposed: false };
+      const k = tk.level;
+      const st = tk.stage;
+      const v = tk.variant;
+      const amp = [0.22, 0.45, 0.75, 1.0][st] * k;
+      const fq = [9, 10, 12, 14][st];
+      const w = Math.sin(t * fq);
+      const w2 = Math.sin(t * fq * 0.63 + 1);
+      const shiver = Math.sin(t * 38) * 0.012 * (st + 1);
+
+      // ---- arms ----
+      if (tk.exposed) {
+        // hands up and defenceless; they tremble and sag as it gets harder to hold
+        const sag = st >= 3 ? 0.2 + Math.abs(w2) * 0.25 : st * 0.05 * k;
+        P.set('leftUpperArm', shiver * 2, 0, 1.4 - sag);
+        P.set('rightUpperArm', -shiver * 2, 0, -1.4 + sag);
+        P.set('leftLowerArm', 0, 0, 0.95 + w2 * 0.1 * amp);
+        P.set('rightLowerArm', 0, 0, -0.95 - w2 * 0.1 * amp);
+        P.set('leftShoulder', 0, 0, 0.1);
+        P.set('rightShoulder', 0, 0, -0.1);
+        P.hand('both', st >= 2 ? 'fist' : 'relax');
+      } else {
+        // pulling the arms in to protect the sides, harder at higher stages
+        const g = Math.min(1, 0.35 + st * 0.22) * Math.max(0.35, k);
+        P.set('leftUpperArm', -0.4 * g, -0.6 * g, -1.25 + 0.15 * g + w2 * 0.12 * amp);
+        P.set('rightUpperArm', -0.4 * g, 0.6 * g, 1.25 - 0.15 * g - w2 * 0.12 * amp);
+        P.set('leftLowerArm', 0, -1.9 * g, 0);
+        P.set('rightLowerArm', 0, 1.9 * g, 0);
+        P.hand('both', 'fist');
+      }
+
+      // ---- body ----
+      P.set('spine', 0.12 * k + (st >= 1 ? 0.12 : 0) + w * 0.05 * amp, w * 0.3 * amp + shiver, w2 * 0.14 * amp);
+      P.set('chest', 0.06 * k, w * 0.12 * amp, 0);
+      P.set('hips', 0, -w * 0.14 * amp, w2 * 0.07 * amp);
+      const knee = (st >= 2 ? 0.45 : 0.15) * k;
+      P.set('leftUpperLeg', -knee - Math.max(0, w) * 0.3 * amp, 0, 0.04);
+      P.set('rightUpperLeg', -knee - Math.max(0, -w) * 0.3 * amp, 0, -0.04);
+      P.set('leftLowerLeg', knee * 1.7 + Math.max(0, w) * 0.5 * amp, 0, 0);
+      P.set('rightLowerLeg', knee * 1.7 + Math.max(0, -w) * 0.5 * amp, 0, 0);
+      P.move(0, -knee * 0.13 * P.h + Math.abs(w2) * 0.02 * amp * P.h, 0);
+
+      // ---- head & face per expression variant ----
+      const osc = Math.abs(Math.sin(t * (st >= 2 ? 18 : 12)));
+      switch (v) {
+        case 'hold': // ガマン: lips pressed, eyes squeezed, trembling
+          P.set('neck', 0.1, 0, shiver * 4);
+          P.set('head', 0.12, Math.sin(t * 3) * 0.05, shiver * 5);
+          P.face('blink', 0.6);
+          P.face('sad', 0.35);
+          P.face('ih', 0.35);
+          break;
+        case 'giggle': // クスクス: closed-eye smile, head down, shoulders shaking
+          P.set('neck', 0.15, 0, 0);
+          P.set('head', 0.18 + osc * 0.04, 0, Math.sin(t * 4) * 0.08);
+          P.add('spine', osc * 0.04, 0, 0);
+          P.face('happy', 0.8);
+          P.face('blink', 0.95);
+          P.face('ih', 0.3 + osc * 0.3);
+          break;
+        case 'laughUp': // 上を向いて目を瞑って大笑い
+          P.set('neck', -0.2, 0, 0);
+          P.set('head', -0.4 - osc * 0.06, w * 0.1, w2 * 0.08);
+          P.add('spine', -0.15, 0, 0);
+          P.face('happy', 1);
+          P.face('blink', 1);
+          P.face('aa', 0.5 + osc * 0.5);
+          break;
+        case 'troubled': // 目を瞑って困り顔で笑う
+          P.set('neck', 0.05, 0, 0.12);
+          P.set('head', 0.1, -w * 0.15, 0.22 + w2 * 0.06);
+          P.face('sad', 0.7);
+          P.face('blink', 1);
+          P.face('happy', 0.35);
+          P.face('aa', 0.3 + osc * 0.35);
+          break;
+        case 'protest': // も、もう～！
+          P.set('head', 0.05, Math.sin(t * 9) * 0.25, 0);
+          P.face('angry', 0.45);
+          P.face('happy', 0.35);
+          P.face('ou', 0.6);
+          P.face('blink', 0.3);
+          break;
+        case 'wince': // 片目をつむって
+          P.set('head', 0.05, 0.12, -0.2);
+          P.face('blinkLeft', 1);
+          P.face('happy', 0.75);
+          P.face('ee', 0.4 + osc * 0.3);
+          break;
+        case 'hysteric': // 限界: head swinging up and down
+          P.set('neck', Math.sin(t * 5) * 0.25, 0, 0);
+          P.set('head', Math.sin(t * 5) * 0.35, w * 0.15, w2 * 0.15);
+          P.face('happy', 1);
+          P.face('blink', 1);
+          P.face('sad', 0.3);
+          P.face('aa', 0.7 + osc * 0.3);
+          break;
+        case 'pant': { // ハァハァ: catching her breath
+          const br = Math.sin(t * 5);
+          P.set('spine', 0.3 + br * 0.04, 0, 0);
+          P.set('chest', br * 0.05, 0, 0);
+          P.set('neck', 0.15, 0, 0);
+          P.set('head', 0.15 - br * 0.05, 0, 0.1);
+          P.set('leftShoulder', 0, 0, br * 0.05);
+          P.set('rightShoulder', 0, 0, -br * 0.05);
+          P.face('happy', 0.45);
+          P.face('blink', 0.55);
+          P.face('sad', 0.2);
+          P.face('aa', 0.35 + (br + 1) * 0.15);
+          break;
+        }
+        default:
+          P.face('happy', 0.7);
+          P.face('blink', 0.7);
+          P.face('aa', osc * 0.6);
+      }
     },
   },
   // nervous before the punishment

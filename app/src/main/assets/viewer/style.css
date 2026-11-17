@@ -301,3 +301,16 @@ body.in-game #toolbar, body.in-game #aff-gauge, body.in-game #btn-duo { display:
   text-shadow: 0 2px 3px #000; animation: heart-up 0.8s ease-out forwards; --dx: 0px; pointer-events: none; }
 body.being-tickled #canvas { animation: wobble 0.18s ease-in-out infinite alternate; }
 @keyframes wobble { from { transform: translate(-2px, 1px) rotate(-0.3deg); } to { transform: translate(2px, -1px) rotate(0.3deg); } }
+
+.jk-left { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+#jk-power { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; color: var(--muted); }
+.jk-pbar { flex: 1; height: 7px; border-radius: 4px; background: rgba(255,255,255,0.12); overflow: hidden; max-width: 140px; }
+#jk-power-fill { height: 100%; width: 0; background: linear-gradient(90deg, #ff8fb1, #ffd34d); transition: width 0.4s; }
+#jk-power.full #jk-power-fill { animation: sp-glow 0.6s ease-in-out infinite alternate; }
+#jk-power.full span:first-child { color: #ffd34d; }
+#jk-streak { color: #ff8f5b; }
+#tk-stage { margin-left: 6px; font-size: 13px; }
+#tk-stage.st0 { color: #8ad4ff; }
+#tk-stage.st1 { color: #b9f18a; }
+#tk-stage.st2 { color: #ffd34d; }
+#tk-stage.st3 { color: #ff5b8c; animation: sp-glow 0.4s ease-in-out infinite alternate; }

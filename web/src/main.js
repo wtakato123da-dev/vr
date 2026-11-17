@@ -477,6 +477,7 @@ function buildPose(m, t) {
   const P = new PoseBuilder();
   P.h = hipsRest ? hipsRest.y : 0.9;
   P.tickle = tickleLevel;
+  P.tk = tkPose;
   P.jkHand = jkHandShape;
   m.fn(P, t);
   if (handOverride !== 'auto') P.hand('both', handOverride);
@@ -2363,6 +2364,7 @@ $('btn-duo-change').addEventListener('click', () => {
 
 // ---------- 🎮 じゃんけん → くすぐりの刑 ----------
 let tickleLevel = 0; // 0..1, drives the squirming
+const tkPose = { level: 0, stage: 0, variant: 'hold', exposed: false };
 let jkHandShape = 'fist';
 let jk = null; // game state
 const JM = JANKEN_MOTIONS;
@@ -2374,6 +2376,7 @@ const HANDS = [
 const beats = { rock: 'scissors', scissors: 'paper', paper: 'rock' };
 // ticklish places (others don't tickle)
 const ZONES = {
+  armpits: { label: 'わきの下', mul: 1.9 },
   feet: { label: '足の裏', mul: 1.6 },
   sides: { label: 'わき腹', mul: 1.3 },
   tummy: { label: 'おなか', mul: 1.0 },
@@ -2384,6 +2387,13 @@ const JK_LINES = {
   draw: ['あいこでしょ！', 'もう一回！'],
   modelLose: ['えっ、うそ…！', 'ま、まって…くすぐりはダメ…！', 'ひ、ひぃ～…お手柔らかに…'],
   laugh: ['あはははっ！', 'く、くすぐったい～！', 'ひゃははは！', 'やめてぇ～！', 'そこダメ～！あはは！', 'ひぃ～っ！'],
+  stage0: ['っ…！', 'く、くすぐったくなんか…ないもん…', 'んっ…ガマン…ガマン…', '……っ（ぷるぷる）'],
+  stage1: ['ふふっ…', 'んふふ…だ、だめ…', 'くすくす…', 'ちょ、ちょっと…ふふっ'],
+  stage2: ['あはははっ！', 'ひゃははは！', 'く、くすぐったい～！', 'やめてぇ～！あはは！', 'も、もう～！あははっ'],
+  stage3: ['ひーっ！もうダメぇ～！', 'げ、げんかい～！あははは！', 'ゆるしてぇ～！', 'おなかいたい～！あははっ'],
+  pant: ['はぁ…はぁ…', 'ひ、ひどい…', 'ちょ、ちょっと休憩…'],
+  armpits: ['わきはダメぇ～！！', 'ひゃっ！そこは反則～！'],
+  exposedStart: ['えっ…バンザイして…？む、無防備…！', 'て、手を下ろしちゃダメなの！？'],
   feet: ['足の裏はダメぇ～！', 'ひゃっ！足はほんとに弱いの～！'],
   notThere: ['そこはくすぐったくないよ？', 'ふふん、そこは平気～'],
   giveup: ['ギ、ギブアップ～！', 'ま、まいりました～…！', 'もう無理ぃ～…あはは…'],
@@ -2394,6 +2404,14 @@ const JK_LINES = {
   youLost: ['ふふっ、笑ったでしょ～！', 'わたしの勝ち～♪'],
 };
 const pickJ = (k) => JK_LINES[k][Math.floor(Math.random() * JK_LINES[k].length)];
+const STAGE_NAMES = ['ガマン中…', 'クスクス…', '大笑い！', '限界寸前！！'];
+const STAGE_VARIANTS = [
+  ['hold', 'hold', 'protest'],
+  ['giggle', 'wince', 'giggle', 'troubled'],
+  ['laughUp', 'troubled', 'giggle', 'wince', 'protest', 'laughUp'],
+  ['hysteric', 'laughUp', 'troubled', 'hysteric'],
+];
+const stageOf = (m) => (m < 25 ? 0 : m < 50 ? 1 : m < 78 ? 2 : 3);
 
 function jkSay(text, sec = 2.2) {
   // reuse the main speech bubble even when the affection feature is off
@@ -2421,7 +2439,7 @@ function startJanken() {
   if (battle) endBattle();
   if (partner.vrm) removePartner();
   unlockAudio();
-  jk = { phase: 'pick', score: [0, 0], rounds: 0, timer: 0, meter: 0, endure: 0 };
+  jk = { phase: 'pick', score: [0, 0], rounds: 0, timer: 0, meter: 0, endure: 0, streak: 0, power: 0, exposed: false };
   panels.forEach((p) => (p.hidden = true));
   document.body.classList.add('in-game');
   $('jk-hud').hidden = false;
@@ -2448,6 +2466,9 @@ function endJanken() {
 function renderJK() {
   if (!jk) return;
   $('jk-score').textContent = `あなた ${jk.score[0]} - ${jk.score[1]} ${battleName(libCache.get(currentModelId), 'モデル')}`;
+  $('jk-power-fill').style.width = `${Math.min(100, jk.power)}%`;
+  $('jk-power').classList.toggle('full', jk.power >= 100);
+  $('jk-streak').textContent = jk.streak >= 2 ? `🔥${jk.streak}連勝` : '';
 }
 
 function showJKHands(on) {
@@ -2497,12 +2518,31 @@ function jankenResult(result) {
   $('jk-reveal').hidden = true;
   if (result === 'win') {
     jk.score[0]++;
+    jk.streak++;
+    const full = jk.power >= 100;
+    jk.power = full ? 0 : Math.min(100, jk.power + 30 + 15 * (jk.streak - 1));
+    jk.exposed = full;
     sfx.win();
-    selectMotion(JM.nervous);
-    jkSay(pickJ('modelLose'), 2);
-    showBannerJK('くすぐりの刑！');
-    jk.to = setTimeout(startTickle, 1600);
+    if (full) {
+      // バンザイの刑: hands up, defenceless
+      tkPose.exposed = true;
+      tkPose.stage = 0;
+      tkPose.level = 0.1;
+      tkPose.variant = 'hold';
+      tickleLevel = 0.1;
+      forceMotion(JM.tickled);
+      jkSay(pickJ('exposedStart'), 2.4);
+      showBannerJK('バンザイの刑！ 無防備！');
+    } else {
+      selectMotion(JM.nervous);
+      jkSay(jk.streak >= 2 ? `${jk.streak}連勝…！？うそでしょ～！` : pickJ('modelLose'), 2);
+      showBannerJK(jk.streak >= 2 ? `${jk.streak}連勝！くすぐりの刑！` : 'くすぐりの刑！');
+    }
+    renderJK();
+    jk.to = setTimeout(startTickle, full ? 2400 : 1600);
   } else {
+    jk.streak = 0;
+    jk.power = Math.min(100, jk.power + 10);
     jk.score[1]++;
     sfx.lose();
     selectMotion(MOTIONS.find((m) => m.id === 'banzai'));
@@ -2529,10 +2569,17 @@ function startTickle() {
   if (!jk) return;
   jk.phase = 'tickle';
   jk.meter = 0;
-  jk.timer = 12;
+  jk.timer = jk.exposed ? 25 : 20;
   jk.lastLine = 0;
   jk.lastRub = 0;
+  jk.stage = 0;
+  jk.nextVariant = 0;
+  tkPose.level = 0.1;
+  tkPose.stage = 0;
+  tkPose.variant = 'hold';
+  tkPose.exposed = jk.exposed;
   tickleLevel = 0;
+  $('tk-title-text').textContent = jk.exposed ? '🙌 バンザイの刑（無防備）！' : '🪶 くすぐりの刑！';
   resetCamera();
   // nudge the view so the face isn't hidden under the gauge at the top
   const lift = (hipsRest ? hipsRest.y : 0.9) * 0.16;
@@ -2561,6 +2608,12 @@ function tickleZone(point) {
   const chest = pos('upperChest') || pos('chest') || pos('spine');
   const footY = feet.length ? Math.max(...feet.map((f) => f.y)) : 0.1 * sc;
   if (lp.y < footY + 0.06 * sc) return 'feet';
+  if (jk && jk.exposed) {
+    for (const b of ['leftUpperArm', 'rightUpperArm']) {
+      const sh = pos(b);
+      if (sh && sh.distanceTo(point) < 0.13 * sc) return 'armpits';
+    }
+  }
   if (hips && chest) {
     const lh = L(hips);
     const lc = L(chest);
@@ -2594,14 +2647,15 @@ function tickleMove(x, y, dist) {
     return;
   }
   const z = ZONES[zone];
-  jk.meter = Math.min(100, jk.meter + dist * 0.04 * z.mul);
+  jk.meter = Math.min(100, jk.meter + dist * 0.022 * z.mul * (jk.exposed ? 1.4 : 1));
   jk.lastRub = now;
-  tickleLevel = Math.min(1, tickleLevel + dist * 0.004 * z.mul);
   if (Math.random() < 0.25) floatText(x + (Math.random() - 0.5) * 40, y - 20, 'こちょ', 'kocho');
-  if (now - jk.lastLine > 1300) {
+  const st = stageOf(jk.meter);
+  if (now - jk.lastLine > (st === 0 ? 2200 : 1500)) {
     jk.lastLine = now;
-    jkSay(zone === 'feet' && Math.random() < 0.6 ? pickJ('feet') : pickJ('laugh'), 1.3);
-    sfx.laugh();
+    const special = zone === 'feet' && st >= 1 && Math.random() < 0.5 ? 'feet' : zone === 'armpits' && st >= 1 && Math.random() < 0.6 ? 'armpits' : `stage${st}`;
+    jkSay(pickJ(special), 1.5);
+    if (st >= 1) sfx.laugh();
   }
   $('tk-zone').textContent = `${z.label}${z.mul >= 1.5 ? '（弱点！）' : ''}`;
   renderTickle();
@@ -2612,6 +2666,8 @@ function renderTickle() {
   if (!jk) return;
   $('tk-fill').style.width = `${jk.meter}%`;
   $('tk-time').textContent = Math.ceil(jk.timer);
+  $('tk-stage').textContent = STAGE_NAMES[stageOf(jk.meter)];
+  $('tk-stage').className = `st${stageOf(jk.meter)}`;
 }
 
 function tickleEnd(giveUp) {
@@ -2620,6 +2676,8 @@ function tickleEnd(giveUp) {
   controls.enabled = true;
   $('tk-hud').hidden = true;
   $('feather').hidden = true;
+  jk.exposed = false;
+  tkPose.exposed = false;
   if (giveUp) {
     tickleLevel = 1;
     forceMotion(JM.giveup);
@@ -2629,6 +2687,7 @@ function tickleEnd(giveUp) {
     if (aff.enabled) aff.add(2);
   } else {
     tickleLevel = 0;
+    tkPose.variant = 'pant';
     selectMotion(MOTIONS[0]);
     jkSay(pickJ('survived'), 2.5);
     showBannerJK('時間切れ…');
@@ -2699,9 +2758,35 @@ function updateJanken(dt) {
   const now = performance.now();
   if (jk.phase === 'tickle') {
     jk.timer -= dt;
-    // calm down a little when you stop
-    if (now - jk.lastRub > 250) tickleLevel = Math.max(0.25, tickleLevel - dt * 0.8);
-    jk.meter = Math.max(0, jk.meter - dt * 2);
+    const rubbing = now - jk.lastRub < 250;
+    if (!rubbing) jk.meter = Math.max(0, jk.meter - dt * 1.5);
+    const st = stageOf(jk.meter);
+    // the body reacts gradually: eases towards a level set by the laugh gauge
+    const target = rubbing ? 0.3 + 0.7 * (jk.meter / 100) : 0.12 + 0.2 * (jk.meter / 100);
+    tkPose.level += (target - tkPose.level) * Math.min(1, dt * (rubbing ? 2.5 : 1.5));
+    tickleLevel = tkPose.level;
+    if (st !== tkPose.stage) {
+      if (st > tkPose.stage) {
+        showBannerJK(STAGE_NAMES[st]);
+        jkSay(pickJ(`stage${st}`), 1.6);
+        jk.lastLine = now;
+        if (st >= 2) sfx.laugh();
+      }
+      tkPose.stage = st;
+      jk.nextVariant = 0;
+    }
+    // change expression every 1–2 s; catch her breath when you stop
+    const restVariant = st >= 1 ? 'pant' : 'hold';
+    if (!rubbing && now - jk.lastRub > 700) {
+      if (tkPose.variant !== restVariant) {
+        tkPose.variant = restVariant;
+        if (st >= 1 && Math.random() < 0.5) jkSay(pickJ('pant'), 1.5);
+      }
+    } else if (now > jk.nextVariant) {
+      const list = STAGE_VARIANTS[st];
+      tkPose.variant = list[Math.floor(Math.random() * list.length)];
+      jk.nextVariant = now + 1000 + Math.random() * 1200;
+    }
     renderTickle();
     if (jk.timer <= 0) tickleEnd(false);
   } else if (jk.phase === 'endure') {
@@ -2955,6 +3040,8 @@ window.viewer = {
   _battle: () => battle,
   _cpuAttack: (k) => attack(1, k),
   _jk: () => jk,
+  _tk: tkPose,
+  _forceJ: (id) => forceMotion(JANKEN_MOTIONS[id]),
   _select2: (id) => selectMotion([...MOTIONS, ...ACTION_MOTIONS].find((m) => m.id === id)),
   _tap: (part) => (reaction = { fn: REACTIONS[part], t: 0, dur: 1.4 }),
 };
