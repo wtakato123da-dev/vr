@@ -942,10 +942,10 @@ export const JANKEN_MOTIONS = {
       const st = tk.stage;
       const v = tk.variant;
       const amp = [0.22, 0.45, 0.75, 1.0][st] * k;
-      const fq = [9, 10, 12, 14][st];
+      const fq = [2.8, 3.2, 4.2, 5.2][st];
       const w = Math.sin(t * fq);
       const w2 = Math.sin(t * fq * 0.63 + 1);
-      const shiver = Math.sin(t * 38) * 0.012 * (st + 1);
+      const shiver = Math.sin(t * 14) * 0.01 * (st + 1);
 
       // ---- arms ----
       if (tk.exposed) {
@@ -980,18 +980,18 @@ export const JANKEN_MOTIONS = {
       P.move(0, -knee * 0.13 * P.h + Math.abs(w2) * 0.02 * amp * P.h, 0);
 
       // ---- head & face per expression variant ----
-      const osc = Math.abs(Math.sin(t * (st >= 2 ? 18 : 12)));
+      const osc = Math.abs(Math.sin(t * (st >= 2 ? 6 : 4)));
       switch (v) {
         case 'hold': // ガマン: lips pressed, eyes squeezed, trembling
           P.set('neck', 0.1, 0, shiver * 4);
-          P.set('head', 0.12, Math.sin(t * 3) * 0.05, shiver * 5);
+          P.set('head', 0.12, Math.sin(t * 1.5) * 0.05, shiver * 5);
           P.face('blink', 0.6);
           P.face('sad', 0.35);
           P.face('ih', 0.35);
           break;
         case 'giggle': // クスクス: closed-eye smile, head down, shoulders shaking
           P.set('neck', 0.15, 0, 0);
-          P.set('head', 0.18 + osc * 0.04, 0, Math.sin(t * 4) * 0.08);
+          P.set('head', 0.18 + osc * 0.04, 0, Math.sin(t * 1.8) * 0.08);
           P.add('spine', osc * 0.04, 0, 0);
           P.face('happy', 0.8);
           P.face('blink', 0.95);
@@ -1014,7 +1014,7 @@ export const JANKEN_MOTIONS = {
           P.face('aa', 0.3 + osc * 0.35);
           break;
         case 'protest': // も、もう～！
-          P.set('head', 0.05, Math.sin(t * 9) * 0.25, 0);
+          P.set('head', 0.05, Math.sin(t * 3.2) * 0.25, 0);
           P.face('angry', 0.45);
           P.face('happy', 0.35);
           P.face('ou', 0.6);
@@ -1027,15 +1027,15 @@ export const JANKEN_MOTIONS = {
           P.face('ee', 0.4 + osc * 0.3);
           break;
         case 'hysteric': // 限界: head swinging up and down
-          P.set('neck', Math.sin(t * 5) * 0.25, 0, 0);
-          P.set('head', Math.sin(t * 5) * 0.35, w * 0.15, w2 * 0.15);
+          P.set('neck', Math.sin(t * 2.4) * 0.25, 0, 0);
+          P.set('head', Math.sin(t * 2.4) * 0.35, w * 0.15, w2 * 0.15);
           P.face('happy', 1);
           P.face('blink', 1);
           P.face('sad', 0.3);
           P.face('aa', 0.7 + osc * 0.3);
           break;
         case 'pant': { // ハァハァ: catching her breath
-          const br = Math.sin(t * 5);
+          const br = Math.sin(t * 2.4);
           P.set('spine', 0.3 + br * 0.04, 0, 0);
           P.set('chest', br * 0.05, 0, 0);
           P.set('neck', 0.15, 0, 0);
@@ -1073,22 +1073,65 @@ export const JANKEN_MOTIONS = {
       P.face('sad', 0.3);
     },
   },
-  // the model tickling you (towards the camera)
+  // the model tickling you (towards the camera). P.tkr = { variant, level } from the viewer;
+  // the more you keep losing, the more playful / mischievous it gets.
   tickler: {
     id: 'jk_tickler',
     label: 'こちょこちょ',
     fn(P, t) {
       stand(P, t);
-      const w = Math.sin(t * 16);
-      P.set('leftUpperArm', -0.25 + w * 0.08, -1.2, -0.3);
-      P.set('rightUpperArm', -0.25 - w * 0.08, 1.2, 0.3);
+      const r = P.tkr || { variant: 'grin', level: 0.5 };
+      const lv = r.level;
+      const w = Math.sin(t * 5);
+      const reach = 1.1 + 0.15 * lv;
+      P.set('leftUpperArm', -0.25 + w * 0.08, -reach, -0.3);
+      P.set('rightUpperArm', -0.25 - w * 0.08, reach, 0.3);
       P.set('leftLowerArm', 0, -0.6 - w * 0.2, 0);
       P.set('rightLowerArm', 0, 0.6 + w * 0.2, 0);
-      P.set('spine', 0.25, Math.sin(t * 3) * 0.1, 0);
-      P.set('head', -0.15, 0, Math.sin(t * 4) * 0.1);
-      P.hand('both', Math.floor(t * 12) % 2 ? 'open' : 'relax');
-      P.face('happy', 1);
-      P.face('aa', 0.5 + 0.3 * Math.abs(Math.sin(t * 10)));
+      P.set('leftHand', 0, 0, Math.sin(t * 7) * 0.25);
+      P.set('rightHand', 0, 0, -Math.sin(t * 7 + 1) * 0.25);
+      P.set('spine', 0.18 + 0.12 * lv, Math.sin(t * 1.3) * 0.12, 0);
+      P.hand('both', Math.floor(t * 5) % 2 ? 'open' : 'relax');
+      const o = Math.abs(Math.sin(t * 3));
+      switch (r.variant) {
+        case 'tease': // smirk + wink
+          P.set('head', -0.05, 0.1, 0.18);
+          P.face('happy', 0.55);
+          P.face('blinkLeft', 1);
+          P.face('ih', 0.3);
+          break;
+        case 'mischief': // half-closed eyes, sly smile
+          P.set('head', 0.05, -0.12, -0.15 + Math.sin(t * 1.2) * 0.05);
+          P.face('relaxed', 0.85);
+          P.face('blink', 0.35);
+          P.face('ou', 0.25);
+          break;
+        case 'laugh': // laughing along
+          P.set('head', -0.2 - o * 0.05, 0, Math.sin(t * 1.5) * 0.1);
+          P.face('happy', 1);
+          P.face('blink', 1);
+          P.face('aa', 0.4 + o * 0.4);
+          break;
+        case 'sneak': { // looks away... then pounces
+          const away = (t % 3) < 1.2;
+          P.set('head', 0, away ? 0.45 : 0, 0);
+          P.face(away ? 'relaxed' : 'happy', away ? 0.6 : 1);
+          P.face(away ? 'ou' : 'aa', away ? 0.4 : 0.7);
+          if (!away) P.add('spine', 0.1, 0, 0);
+          break;
+        }
+        case 'proud': // 得意げ
+          P.set('head', -0.15, 0, 0.1);
+          P.set('spine', 0.1, 0, 0);
+          P.face('happy', 0.8);
+          P.face('relaxed', 0.4);
+          P.face('ee', 0.3);
+          break;
+        default: // grin
+          P.set('head', -0.15, 0, Math.sin(t * 1.6) * 0.1);
+          P.face('happy', 1);
+          P.face('aa', 0.4 + 0.3 * o);
+      }
     },
   },
   // collapsed after giving up

@@ -478,6 +478,7 @@ function buildPose(m, t) {
   P.h = hipsRest ? hipsRest.y : 0.9;
   P.tickle = tickleLevel;
   P.tk = tkPose;
+  P.tkr = tkrPose;
   P.jkHand = jkHandShape;
   m.fn(P, t);
   if (handOverride !== 'auto') P.hand('both', handOverride);
@@ -2365,6 +2366,7 @@ $('btn-duo-change').addEventListener('click', () => {
 // ---------- 🎮 じゃんけん → くすぐりの刑 ----------
 let tickleLevel = 0; // 0..1, drives the squirming
 const tkPose = { level: 0, stage: 0, variant: 'hold', exposed: false };
+const tkrPose = { variant: 'grin', level: 0.5 };
 let jkHandShape = 'fist';
 let jk = null; // game state
 const JM = JANKEN_MOTIONS;
@@ -2400,6 +2402,9 @@ const JK_LINES = {
   survived: ['ふぅ…た、耐えきった…！', 'へへん、時間切れ～！'],
   modelWin: ['やったー！くすぐりの刑だよ～！', 'わたしの勝ち！覚悟してね～♪'],
   tickleYou: ['こちょこちょこちょ～！', 'ほらほら～！', 'がまんできるかな～？'],
+  tickleYou2: ['ふふ～ん♪ また勝っちゃった～', 'ここかな～？ここかな～？', 'にがさないよ～♪', 'こちょこちょ～の刑～♪'],
+  tickleYou3: ['もう何連敗かな～？ふふっ', 'えへへ、いたずらしちゃお～', 'よわいところ、知ってるんだから～', 'ほ～ら、笑っちゃえ～♪', 'くすくす…覚悟してね？'],
+  hint: ['💡 ひらめいた！ 相手は {h} を出しそう…！', '💡 なんとなく… {h} な気がする！', '💡 相手の目線が {h} っぽい…！'],
   youEndured: ['えー！がまんできちゃった！？', 'むぅ…強いなぁ'],
   youLost: ['ふふっ、笑ったでしょ～！', 'わたしの勝ち～♪'],
 };
@@ -2439,7 +2444,7 @@ function startJanken() {
   if (battle) endBattle();
   if (partner.vrm) removePartner();
   unlockAudio();
-  jk = { phase: 'pick', score: [0, 0], rounds: 0, timer: 0, meter: 0, endure: 0, streak: 0, power: 0, exposed: false };
+  jk = { phase: 'pick', score: [0, 0], rounds: 0, timer: 0, meter: 0, endure: 0, streak: 0, loseStreak: 0, power: 0, exposed: false, nextChoice: null };
   panels.forEach((p) => (p.hidden = true));
   document.body.classList.add('in-game');
   $('jk-hud').hidden = false;
@@ -2447,6 +2452,7 @@ function startJanken() {
   forceMotion(MOTIONS[0]);
   renderJK();
   jkSay(pickJ('start'), 3);
+  enterPick();
   showJKHands(true);
 }
 
@@ -2457,7 +2463,7 @@ function endJanken() {
   tickleLevel = 0;
   controls.enabled = true;
   document.body.classList.remove('in-game');
-  for (const id of ['jk-hud', 'jk-hands', 'jk-reveal', 'tk-hud', 'endure-hud']) $(id).hidden = true;
+  for (const id of ['jk-hud', 'jk-hands', 'jk-reveal', 'tk-hud', 'endure-hud', 'jk-hint']) $(id).hidden = true;
   $('feather').hidden = true;
   selectMotion(MOTIONS[0]);
   resetCamera();
@@ -2476,13 +2482,32 @@ function showJKHands(on) {
   $('jk-hands').querySelectorAll('button').forEach((b) => (b.disabled = !on));
 }
 
+// decide the model's next hand now, and sometimes get a 💡 hint about it
+function enterPick() {
+  jk.nextChoice = HANDS[Math.floor(Math.random() * 3)];
+  const hintEl = $('jk-hint');
+  hintEl.hidden = true;
+  const chance = 0.18 + 0.12 * Math.min(3, jk.loseStreak);
+  if (Math.random() < chance) {
+    // usually right… but she might change her mind
+    const shown = Math.random() < 0.85 ? jk.nextChoice : HANDS[Math.floor(Math.random() * 3)];
+    hintEl.textContent = pickJ('hint').replace('{h}', `${shown.icon}${shown.label}`);
+    hintEl.hidden = false;
+    hintEl.classList.remove('show');
+    void hintEl.offsetWidth;
+    hintEl.classList.add('show');
+    sfx.pop();
+  }
+}
+
 function pickHand(id) {
   if (!jk || jk.phase !== 'pick') return;
   jk.phase = 'chant';
   showJKHands(false);
   $('jk-reveal').hidden = true;
   const mine = HANDS.find((h) => h.id === id);
-  const theirs = HANDS[Math.floor(Math.random() * 3)];
+  const theirs = jk.nextChoice || HANDS[Math.floor(Math.random() * 3)];
+  $('jk-hint').hidden = true;
   selectMotion(JM.chant);
   const draw = jk.lastDraw;
   jkSay(draw ? 'あいこで…' : 'じゃん…けん…', 1);
@@ -2510,6 +2535,7 @@ function jankenResult(result) {
     $('jk-reveal').hidden = true;
     selectMotion(JM.chant);
     jkSay(pickJ('draw'), 1.5);
+    enterPick();
     showJKHands(true);
     return;
   }
@@ -2519,6 +2545,7 @@ function jankenResult(result) {
   if (result === 'win') {
     jk.score[0]++;
     jk.streak++;
+    jk.loseStreak = 0;
     const full = jk.power >= 100;
     jk.power = full ? 0 : Math.min(100, jk.power + 30 + 15 * (jk.streak - 1));
     jk.exposed = full;
@@ -2542,6 +2569,7 @@ function jankenResult(result) {
     jk.to = setTimeout(startTickle, full ? 2400 : 1600);
   } else {
     jk.streak = 0;
+    jk.loseStreak++;
     jk.power = Math.min(100, jk.power + 10);
     jk.score[1]++;
     sfx.lose();
@@ -2569,7 +2597,7 @@ function startTickle() {
   if (!jk) return;
   jk.phase = 'tickle';
   jk.meter = 0;
-  jk.timer = jk.exposed ? 25 : 20;
+  jk.timer = jk.exposed ? 50 : 40;
   jk.lastLine = 0;
   jk.lastRub = 0;
   jk.stage = 0;
@@ -2647,7 +2675,7 @@ function tickleMove(x, y, dist) {
     return;
   }
   const z = ZONES[zone];
-  jk.meter = Math.min(100, jk.meter + dist * 0.022 * z.mul * (jk.exposed ? 1.4 : 1));
+  jk.meter = Math.min(100, jk.meter + dist * 0.009 * z.mul * (jk.exposed ? 1.35 : 1));
   jk.lastRub = now;
   if (Math.random() < 0.25) floatText(x + (Math.random() - 0.5) * 40, y - 20, 'こちょ', 'kocho');
   const st = stageOf(jk.meter);
@@ -2700,8 +2728,11 @@ function startEndure() {
   if (!jk) return;
   jk.phase = 'endure';
   jk.endure = 0;
-  jk.timer = 6;
+  jk.timer = 8;
   jk.lastLine = 0;
+  jk.nextTkr = 0;
+  tkrPose.level = Math.min(1, 0.3 + 0.2 * jk.loseStreak);
+  tkrPose.variant = 'grin';
   jankenCamera(true);
   forceMotion(JM.tickler);
   $('endure-hud').hidden = false;
@@ -2717,7 +2748,7 @@ function renderEndure() {
 
 function endureTap() {
   if (!jk || jk.phase !== 'endure') return;
-  jk.endure = Math.min(100, jk.endure + 4.5);
+  jk.endure = Math.min(100, jk.endure + Math.max(2.6, 4.5 - 0.5 * (jk.loseStreak - 1)));
   renderEndure();
   if (jk.endure >= 100) endureEnd(true);
 }
@@ -2749,7 +2780,8 @@ function nextJanken() {
   tickleLevel = 0;
   jankenCamera();
   selectMotion(JM.chant);
-  jkSay('もう一回！じゃんけん…', 1.8);
+  jkSay(jk.loseStreak >= 2 ? 'ふふっ、次もわたしが勝っちゃうよ～？' : 'もう一回！じゃんけん…', 1.8);
+  enterPick();
   showJKHands(true);
 }
 
@@ -2759,11 +2791,11 @@ function updateJanken(dt) {
   if (jk.phase === 'tickle') {
     jk.timer -= dt;
     const rubbing = now - jk.lastRub < 250;
-    if (!rubbing) jk.meter = Math.max(0, jk.meter - dt * 1.5);
+    if (!rubbing) jk.meter = Math.max(0, jk.meter - dt * 0.8);
     const st = stageOf(jk.meter);
     // the body reacts gradually: eases towards a level set by the laugh gauge
     const target = rubbing ? 0.3 + 0.7 * (jk.meter / 100) : 0.12 + 0.2 * (jk.meter / 100);
-    tkPose.level += (target - tkPose.level) * Math.min(1, dt * (rubbing ? 2.5 : 1.5));
+    tkPose.level += (target - tkPose.level) * Math.min(1, dt * (rubbing ? 1.0 : 0.8));
     tickleLevel = tkPose.level;
     if (st !== tkPose.stage) {
       if (st > tkPose.stage) {
@@ -2777,7 +2809,7 @@ function updateJanken(dt) {
     }
     // change expression every 1–2 s; catch her breath when you stop
     const restVariant = st >= 1 ? 'pant' : 'hold';
-    if (!rubbing && now - jk.lastRub > 700) {
+    if (!rubbing && now - jk.lastRub > 1200) {
       if (tkPose.variant !== restVariant) {
         tkPose.variant = restVariant;
         if (st >= 1 && Math.random() < 0.5) jkSay(pickJ('pant'), 1.5);
@@ -2785,16 +2817,23 @@ function updateJanken(dt) {
     } else if (now > jk.nextVariant) {
       const list = STAGE_VARIANTS[st];
       tkPose.variant = list[Math.floor(Math.random() * list.length)];
-      jk.nextVariant = now + 1000 + Math.random() * 1200;
+      jk.nextVariant = now + 2000 + Math.random() * 1800;
     }
     renderTickle();
     if (jk.timer <= 0) tickleEnd(false);
   } else if (jk.phase === 'endure') {
     jk.timer -= dt;
     jk.endure = Math.max(0, jk.endure - dt * 6);
-    if (now - jk.lastLine > 1500) {
+    if (now > jk.nextTkr) {
+      const ls = jk.loseStreak;
+      const list = ls >= 3 ? ['tease', 'mischief', 'sneak', 'proud', 'laugh', 'tease'] : ls === 2 ? ['grin', 'tease', 'laugh', 'mischief'] : ['grin', 'laugh'];
+      tkrPose.variant = list[Math.floor(Math.random() * list.length)];
+      jk.nextTkr = now + 1800 + Math.random() * 1200;
+    }
+    if (now - jk.lastLine > 2000) {
       jk.lastLine = now;
-      jkSay(pickJ('tickleYou'), 1.4);
+      const ls = jk.loseStreak;
+      jkSay(pickJ(ls >= 3 ? 'tickleYou3' : ls === 2 ? 'tickleYou2' : 'tickleYou'), 1.8);
       sfx.laugh();
     }
     renderEndure();
@@ -3042,6 +3081,7 @@ window.viewer = {
   _jk: () => jk,
   _tk: tkPose,
   _forceJ: (id) => forceMotion(JANKEN_MOTIONS[id]),
+  _tkr: tkrPose,
   _select2: (id) => selectMotion([...MOTIONS, ...ACTION_MOTIONS].find((m) => m.id === id)),
   _tap: (part) => (reaction = { fn: REACTIONS[part], t: 0, dur: 1.4 }),
 };
