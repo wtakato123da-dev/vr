@@ -2406,7 +2406,7 @@ const JK_LINES = {
   recover: ['ふぅ…ちょっと回復…', 'まだまだ平気だもん！'],
   breath: ['ふぅっ…', 'はぁ…はぁ…', 'すぅ…はぁ…', 'ふぅ～…あぶなかった…', 'はぁはぁ…い、今のうちに…'],
   notTickled: ['ふふん、どうしたの？', 'もうおしまい？'],
-  xStart: ['え、えっ…X字…！？う、動けない～！', 'こ、このポーズはずるいよ～！'],
+  xStart: ['え、えっ…う、動けない～！', 'こ、このポーズはずるいよ～！', 'の、伸ばされたまま…！？'],
   endlessUp: ['はぁ…はぁ…ま、まだやるの…！？', 'ちょっと休ませて…あはは…'],
   exposedStart: ['えっ…バンザイして…？む、無防備…！', 'て、手を下ろしちゃダメなの！？'],
   feet: ['足の裏はダメぇ～！', 'ひゃっ！足はほんとに弱いの～！'],
@@ -2487,16 +2487,16 @@ function setEndlessStyle(style) {
   if (!jk || !jk.endless) return;
   jk.exposed = style !== 'normal';
   jk.backExposed = style === 'back';
-  jk.xpose = style === 'x';
+  jk.xpose = style === 'x' || style === 'i' ? style : false;
   tkPose.exposed = jk.exposed;
   tkPose.xpose = jk.xpose;
   jk.guard = 'none';
   tkPose.guard = 'none';
   jk.turnTarget = 0;
-  setTkStatus(style === 'normal' ? '' : style === 'back' ? '🙌 うしろ向きで無防備！ 背中・わき腹・わきの下を狙え！' : style === 'x' ? '✖️ 動けない！ どこでもくすぐり放題！' : '🙌 無防備！ わきの下も狙える！');
+  setTkStatus(style === 'normal' ? '' : style === 'back' ? '🙌 うしろ向きで無防備！ 背中・わき腹・わきの下を狙え！' : style === 'x' || style === 'i' ? '動けない！ どこでもくすぐり放題！' : '🙌 無防備！ わきの下も狙える！');
   document.querySelectorAll('#tk-endless .chip').forEach((c) => c.classList.toggle('active', c.dataset.style === style));
-  $('tk-title-text').textContent = style === 'normal' ? '♾️ くすぐりエンドレス' : style === 'back' ? '♾️ 背中バンザイ' : style === 'x' ? '♾️ 上下磔' : '♾️ バンザイ';
-  if (style !== 'normal') jkSay(pickJ(style === 'back' ? 'backExposed' : style === 'x' ? 'xStart' : 'exposedStart'), 2);
+  $('tk-title-text').textContent = style === 'normal' ? '♾️ くすぐりエンドレス' : style === 'back' ? '♾️ 背中バンザイ' : style === 'x' ? '♾️ 上下磔（X字）' : style === 'i' ? '♾️ 上下磔（まっすぐ）' : '♾️ バンザイ';
+  if (style !== 'normal') jkSay(pickJ(style === 'back' ? 'backExposed' : style === 'x' || style === 'i' ? 'xStart' : 'exposedStart'), 2);
 }
 
 function endJanken() {
@@ -2604,7 +2604,7 @@ function jankenResult(result) {
       // バンザイの刑: hands up, defenceless
       const r3 = Math.random();
       jk.backExposed = r3 < 0.33;
-      jk.xpose = r3 >= 0.66;
+      jk.xpose = r3 >= 0.66 ? (Math.random() < 0.5 ? 'x' : 'i') : false;
       tkPose.xpose = jk.xpose;
       tkPose.exposed = true;
       tkPose.guard = 'none';
@@ -2615,7 +2615,7 @@ function jankenResult(result) {
       jk.turnTarget = jk.backExposed ? 1 : 0;
       forceMotion(JM.tickled);
       jkSay(pickJ(jk.xpose ? 'xStart' : jk.backExposed ? 'backExposed' : 'exposedStart'), 2.4);
-      showBannerJK(jk.xpose ? '上下磔の刑！ 動けない！' : jk.backExposed ? '背中バンザイの刑！ 無防備！' : 'バンザイの刑！ 無防備！');
+      showBannerJK(jk.xpose ? `上下磔の刑（${jk.xpose === 'i' ? 'まっすぐ' : 'X字'}）！ 動けない！` : jk.backExposed ? '背中バンザイの刑！ 無防備！' : 'バンザイの刑！ 無防備！');
     } else {
       selectMotion(JM.nervous);
       jkSay(jk.streak >= 2 ? `${jk.streak}連勝…！？うそでしょ～！` : pickJ('modelLose'), 2);
@@ -2675,11 +2675,11 @@ function startTickle(opts = {}) {
   tkPose.exposed = jk.exposed;
   tkPose.guard = 'none';
   tickleLevel = 0;
-  tkPose.xpose = !!jk.xpose;
+  tkPose.xpose = jk.xpose || false;
   $('tk-title-text').textContent = jk.endless
     ? '♾️ くすぐりエンドレス'
     : jk.exposed
-      ? jk.xpose ? '✖️ 上下磔の刑！' : jk.backExposed ? '🙌 背中バンザイの刑！' : '🙌 バンザイの刑（無防備）！'
+      ? jk.xpose ? (jk.xpose === 'i' ? '｜ 上下磔の刑（まっすぐ）！' : '✖️ 上下磔の刑（X字）！') : jk.backExposed ? '🙌 背中バンザイの刑！' : '🙌 バンザイの刑（無防備）！'
       : '🪶 くすぐりの刑！';
   $('tk-endless').hidden = !jk.endless;
   resetCamera();

@@ -949,12 +949,15 @@ export const JANKEN_MOTIONS = {
 
       // ---- arms ----
       if (tk.exposed && tk.xpose) {
-        // 上下磔: arms up in a V and feet apart (an X), can't move — just wriggles
+        // 上下磔: 'x' = arms and legs spread in an X, 'i' = stretched straight up, legs together.
+        // Can't move — just wriggles.
+        const straight = tk.xpose === 'i';
         const sag = st >= 3 ? 0.1 + Math.abs(w2) * 0.12 : 0;
-        P.set('leftUpperArm', shiver * 2, 0, 1.45 - sag);
-        P.set('rightUpperArm', -shiver * 2, 0, -1.45 + sag);
-        P.set('leftLowerArm', 0, -0.1, w2 * 0.05 * amp);
-        P.set('rightLowerArm', 0, 0.1, -w2 * 0.05 * amp);
+        const up = straight ? 1.6 : 1.05;
+        P.set('leftUpperArm', shiver * 2, 0, up - sag);
+        P.set('rightUpperArm', -shiver * 2, 0, -up + sag);
+        P.set('leftLowerArm', 0, straight ? 0 : -0.1, w2 * 0.05 * amp);
+        P.set('rightLowerArm', 0, straight ? 0 : 0.1, -w2 * 0.05 * amp);
         P.hand('both', st >= 2 ? 'fist' : 'open');
       } else if (tk.exposed) {
         // hands up and defenceless — same base pose as 「手を上げて待機」 (the idle pose mirrored):
@@ -999,13 +1002,14 @@ export const JANKEN_MOTIONS = {
       P.set('chest', 0.06 * k, w * 0.12 * amp, 0);
       P.set('hips', 0, -w * 0.14 * amp, w2 * 0.07 * amp);
       if (tk.exposed && tk.xpose) {
-        // feet planted apart: only small wriggles of the hips and knees
-        P.set('leftUpperLeg', 0, 0, 0.28 + w * 0.03 * amp);
-        P.set('rightUpperLeg', 0, 0, -0.28 + w * 0.03 * amp);
+        // feet planted (apart for X, together for straight): only small wriggles of hips and knees
+        const spread = tk.xpose === 'i' ? 0.02 : 0.32;
+        P.set('leftUpperLeg', 0, 0, spread + w * 0.03 * amp);
+        P.set('rightUpperLeg', 0, 0, -spread + w * 0.03 * amp);
         P.set('leftLowerLeg', Math.max(0, w) * 0.12 * amp, 0, 0);
         P.set('rightLowerLeg', Math.max(0, -w) * 0.12 * amp, 0, 0);
-        P.set('leftFoot', 0, 0, -0.28);
-        P.set('rightFoot', 0, 0, 0.28);
+        P.set('leftFoot', 0, 0, -spread);
+        P.set('rightFoot', 0, 0, spread);
         P.set('hips', 0, -w * 0.1 * amp, w2 * 0.08 * amp);
         P.move(0, -0.04 * P.h, 0);
       } else {
