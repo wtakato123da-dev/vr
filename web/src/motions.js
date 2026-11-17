@@ -1034,6 +1034,36 @@ export const JANKEN_MOTIONS = {
           P.face('sad', 0.3);
           P.face('aa', 0.7 + osc * 0.3);
           break;
+        case 'doubleOver': { // 前かがみ: bent forward, head tilted, shaking, 「え」の口
+          const sh = Math.sin(t * 2.6);
+          P.set('chest', 0.9, sh * 0.15, 0);
+          P.add('spine', 0.15, 0, 0);
+          P.set('neck', -0.25, sh * 0.2, 0.1);
+          P.set('head', -0.2, sh * 0.35, 0.2 + sh * 0.08);
+          P.face('happy', 0.35);
+          P.face('ee', 0.55 + osc * 0.2);
+          P.face('blink', 0.25);
+          break;
+        }
+        case 'lookAway': { // 顔をそむけて首を振る
+          const sh = Math.sin(t * 1.9);
+          P.set('neck', 0, sh * 0.35, 0);
+          P.set('head', 0.02, sh * 0.6, -sh * 0.08);
+          P.face('surprised', 0.15);
+          P.face('happy', 0.25);
+          P.face('aa', 0.25 + osc * 0.15);
+          P.face('blink', 0.15);
+          break;
+        }
+        case 'eyesShutEe': { // 目をぎゅっと閉じて「え」の口で首を振る
+          const sh = Math.sin(t * 2.8);
+          P.set('neck', 0.08, sh * 0.25, 0);
+          P.set('head', 0.1, sh * 0.4, 0.12 + sh * 0.06);
+          P.face('blink', 1);
+          P.face('ee', 0.85);
+          P.face('sad', 0.2);
+          break;
+        }
         case 'pant': { // ハァハァ: catching her breath
           const br = Math.sin(t * 2.4);
           P.set('spine', 0.3 + br * 0.04, 0, 0);

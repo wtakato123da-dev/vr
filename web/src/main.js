@@ -2411,12 +2411,12 @@ const JK_LINES = {
 const pickJ = (k) => JK_LINES[k][Math.floor(Math.random() * JK_LINES[k].length)];
 const STAGE_NAMES = ['ガマン中…', 'クスクス…', '大笑い！', '限界寸前！！'];
 const STAGE_VARIANTS = [
-  ['hold', 'hold', 'protest'],
-  ['giggle', 'wince', 'giggle', 'troubled'],
-  ['laughUp', 'troubled', 'giggle', 'wince', 'protest', 'laughUp'],
-  ['hysteric', 'laughUp', 'troubled', 'hysteric'],
+  ['hold', 'protest', 'lookAway', 'eyesShutEe', 'troubled', 'wince'],
+  ['giggle', 'wince', 'giggle', 'troubled', 'eyesShutEe', 'lookAway'],
+  ['laughUp', 'troubled', 'giggle', 'wince', 'protest', 'laughUp', 'doubleOver', 'eyesShutEe', 'lookAway'],
+  ['hysteric', 'laughUp', 'troubled', 'hysteric', 'doubleOver', 'eyesShutEe'],
 ];
-const stageOf = (m) => (m < 25 ? 0 : m < 50 ? 1 : m < 78 ? 2 : 3);
+const stageOf = (m) => (m < 12 ? 0 : m < 45 ? 1 : m < 78 ? 2 : 3);
 
 function jkSay(text, sec = 2.2) {
   // reuse the main speech bubble even when the affection feature is off
@@ -2808,7 +2808,7 @@ function updateJanken(dt) {
       jk.nextVariant = 0;
     }
     // change expression every 1–2 s; catch her breath when you stop
-    const restVariant = st >= 1 ? 'pant' : 'hold';
+    const restVariant = st >= 1 ? 'pant' : 'lookAway';
     if (!rubbing && now - jk.lastRub > 1200) {
       if (tkPose.variant !== restVariant) {
         tkPose.variant = restVariant;
