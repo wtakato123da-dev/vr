@@ -354,3 +354,29 @@ body.being-tickled #canvas { animation: wobble 0.18s ease-in-out infinite altern
 #tk-endless { position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 12px); margin: 0; gap: 6px; }
 #tk-endless .chip { background: rgba(20, 22, 28, 0.75); }
 #tk-endless .chip.active { background: var(--accent); }
+
+/* being tickled: block the hands */
+#endure-hud { top: calc(env(safe-area-inset-top) + 44px); bottom: auto !important; padding: 6px 10px !important;
+  background: rgba(20, 22, 28, 0.6); }
+#endure-hud .tk-title { font-size: 13px; }
+.tk-bar.en #en-fill { background: linear-gradient(90deg, #ffd34d, #ff5b8c) !important; }
+#en-streak { color: #3ddc84; font-size: 12px; margin-left: 4px; }
+#tg-layer { position: fixed; inset: 0; pointer-events: none; z-index: 7; }
+#tg-layer[hidden] { display: none; }
+.tg { position: absolute; width: 84px; height: 84px; transform: translate(-50%, -50%); border: none; background: transparent;
+  pointer-events: auto; padding: 0; touch-action: none; animation: tg-in 0.15s ease-out; }
+.tg span { position: absolute; inset: 14px; border-radius: 50%; background: rgba(255, 143, 177, 0.85); display: flex;
+  align-items: center; justify-content: center; font-size: 26px; box-shadow: 0 0 12px rgba(255, 91, 140, 0.8); }
+.tg b { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); font-size: 12px; white-space: nowrap; color: #fff;
+  text-shadow: 0 1px 3px #000; }
+.tg i { position: absolute; inset: 0; border-radius: 50%; border: 4px solid #ff5b8c; animation: tg-ring var(--life) linear forwards; }
+.tg.feint span { background: rgba(160, 100, 255, 0.75); box-shadow: 0 0 12px rgba(160, 100, 255, 0.8); }
+.tg.feint i { border: 3px dashed #b48cff; }
+.tg.blocked { animation: tg-out 0.3s ease-out forwards; }
+.tg.blocked span { background: #3ddc84; }
+.tg.missed, .tg.fooled { animation: tg-hit 0.35s ease-out forwards; }
+.tg.gone { animation: tg-out 0.3s ease-out forwards; }
+@keyframes tg-in { from { transform: translate(-50%, -50%) scale(0.3); } }
+@keyframes tg-ring { from { transform: scale(1.9); opacity: 0.4; } to { transform: scale(0.75); opacity: 1; } }
+@keyframes tg-out { to { transform: translate(-50%, -50%) scale(1.5); opacity: 0; } }
+@keyframes tg-hit { 0% { transform: translate(-50%, -50%) scale(1.2); } 100% { transform: translate(-50%, -50%) scale(0.4); opacity: 0; } }

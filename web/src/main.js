@@ -2514,7 +2514,8 @@ function endJanken() {
   if (vrm) vrm.scene.rotation.y = mainBaseRotY;
   controls.enabled = true;
   document.body.classList.remove('in-game');
-  for (const id of ['jk-hud', 'jk-hands', 'jk-reveal', 'tk-hud', 'endure-hud', 'jk-hint']) $(id).hidden = true;
+  for (const id of ['jk-hud', 'jk-hands', 'jk-reveal', 'tk-hud', 'endure-hud', 'jk-hint', 'tg-layer']) $(id).hidden = true;
+  $('tg-layer').innerHTML = '';
   $('feather').hidden = true;
   selectMotion(MOTIONS[0]);
   resetCamera();
@@ -2920,46 +2921,134 @@ function tickleEnd(giveUp) {
   jk.to = setTimeout(nextJanken, 3000);
 }
 
-// ---- the model won: it tickles you, mash ガマン to endure ----
+// ---- the model won: it tickles you — block her hands! ----
+// Hands pop up around the screen with a shrinking ring: tap them before the ring closes to
+// block. Miss one and your laugh gauge rises. ❓ feints must be left alone. 5 blocks in a
+// row = 反撃 (tickle her back for a moment). Survive until time's up without the gauge filling.
+const TG_PARTS = ['わき！', 'おなか！', '足の裏！', 'わき腹！', '首すじ！'];
 function startEndure() {
   if (!jk) return;
   jk.phase = 'endure';
-  jk.endure = 0;
-  jk.timer = 8;
+  jk.laugh = 0;
+  const ls = Math.max(1, jk.loseStreak);
+  jk.timer = 10 + Math.min(4, ls - 1);
   jk.lastLine = 0;
   jk.nextTkr = 0;
+  jk.nextTarget = performance.now() + 900;
+  jk.blockStreak = 0;
+  jk.blocks = 0;
+  jk.hits = 0;
+  jk.targets = [];
   tkrPose.level = Math.min(1, 0.3 + 0.2 * jk.loseStreak);
   tkrPose.variant = 'grin';
   jankenCamera(true);
   forceMotion(JM.tickler);
   $('endure-hud').hidden = false;
-  document.body.classList.add('being-tickled');
+  $('tg-layer').hidden = false;
   renderEndure();
 }
 
 function renderEndure() {
   if (!jk) return;
-  $('en-fill').style.width = `${Math.min(100, jk.endure)}%`;
+  $('en-fill').style.width = `${Math.min(100, jk.laugh)}%`;
   $('en-time').textContent = Math.ceil(jk.timer);
+  $('en-streak').textContent = jk.blockStreak >= 2 ? `🛡×${jk.blockStreak}${jk.blockStreak >= 4 ? '（あと1で反撃！）' : ''}` : '';
 }
 
-function endureTap() {
-  if (!jk || jk.phase !== 'endure') return;
-  jk.endure = Math.min(100, jk.endure + Math.max(2.6, 4.5 - 0.5 * (jk.loseStreak - 1)));
-  renderEndure();
-  if (jk.endure >= 100) endureEnd(true);
+function spawnTarget() {
+  const ls = Math.max(1, jk.loseStreak);
+  const feint = Math.random() < Math.min(0.35, 0.12 + 0.06 * ls);
+  const life = Math.max(0.75, 1.35 - 0.12 * (ls - 1)) * (0.9 + Math.random() * 0.2);
+  const el = document.createElement('button');
+  el.className = 'tg' + (feint ? ' feint' : '');
+  el.innerHTML = `<i></i><span>${feint ? '❓' : '🤚'}</span><b>${feint ? 'フェイント' : TG_PARTS[Math.floor(Math.random() * TG_PARTS.length)]}</b>`;
+  const x = 60 + Math.random() * (innerWidth - 120);
+  const y = innerHeight * 0.28 + Math.random() * innerHeight * 0.5;
+  el.style.left = `${x}px`;
+  el.style.top = `${y}px`;
+  el.style.setProperty('--life', `${life}s`);
+  const t = { el, feint, born: performance.now(), life: life * 1000, done: false };
+  el.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    tapTarget(t);
+  });
+  $('tg-layer').append(el);
+  jk.targets.push(t);
 }
+
+function removeTarget(t, cls) {
+  t.done = true;
+  t.el.classList.add(cls);
+  setTimeout(() => t.el.remove(), 350);
+}
+
+function tapTarget(t) {
+  if (!jk || jk.phase !== 'endure' || t.done) return;
+  const r = t.el.getBoundingClientRect();
+  const cx = r.left + r.width / 2;
+  const cy = r.top + r.height / 2;
+  if (t.feint) {
+    // fell for it
+    removeTarget(t, 'fooled');
+    jk.laugh = Math.min(100, jk.laugh + 10);
+    jk.blockStreak = 0;
+    floatText(cx, cy - 30, 'ひっかかった！', 'counter');
+    jkSay('ひっかかった～♪ こちょこちょ～！', 1.4);
+    tickledFx();
+  } else {
+    removeTarget(t, 'blocked');
+    jk.blocks++;
+    jk.blockStreak++;
+    floatText(cx, cy - 30, 'ガード！', 'guard');
+    sfx.guard();
+    if (jk.blockStreak >= 5) counterTickle();
+    else if (Math.random() < 0.3) jkSay(['むぅ～！', 'あっ、ガードされた！', 'やるね～'][Math.floor(Math.random() * 3)], 1.1);
+  }
+  renderEndure();
+  if (jk.laugh >= 100) endureEnd(false);
+}
+
+function tickledFx() {
+  document.body.classList.remove('being-tickled');
+  void document.body.offsetWidth;
+  document.body.classList.add('being-tickled');
+  clearTimeout(tickledFx._t);
+  tickledFx._t = setTimeout(() => document.body.classList.remove('being-tickled'), 600);
+  sfx.laugh();
+}
+
+// 5 blocks in a row: tickle her back for a moment
+function counterTickle() {
+  jk.blockStreak = 0;
+  jk.laugh = Math.max(0, jk.laugh - 15);
+  showBannerJK('反撃！こちょこちょ返し！');
+  sfx.win();
+  jkSay(['きゃっ！？は、反撃～！？あはは！', 'ひゃっ、ずるい～！あははっ'][Math.floor(Math.random() * 2)], 1.6);
+  tkPose.variant = 'laughUp';
+  tkPose.stage = 2;
+  tkPose.level = 0.8;
+  tkPose.exposed = false;
+  tkPose.guard = 'none';
+  forceMotion(JM.tickled);
+  jk.counterUntil = performance.now() + 1600;
+}
+
+function endureTap() {}
 
 function endureEnd(ok) {
   if (!jk || jk.phase !== 'endure') return;
   jk.phase = 'after';
   $('endure-hud').hidden = true;
+  for (const t of jk.targets) t.el.remove();
+  jk.targets = [];
+  $('tg-layer').hidden = true;
   document.body.classList.remove('being-tickled');
   resetCamera();
   if (ok) {
     selectMotion(MOTIONS.find((m) => m.id === 'shrug'));
     jkSay(pickJ('youEndured'), 2.5);
-    showBannerJK('がまん成功！');
+    showBannerJK(`耐えきった！ ガード${jk.blocks}回`);
     sfx.win();
   } else {
     selectMotion(MOTIONS.find((m) => m.id === 'peace'));
@@ -3048,21 +3137,47 @@ function updateJanken(dt) {
     if (jk.timer <= 0) tickleEnd(false);
   } else if (jk.phase === 'endure') {
     jk.timer -= dt;
-    jk.endure = Math.max(0, jk.endure - dt * 6);
-    if (now > jk.nextTkr) {
+    // counter-tickle finished: back to tickling you
+    if (jk.counterUntil && now > jk.counterUntil) {
+      jk.counterUntil = 0;
+      forceMotion(JM.tickler);
+    }
+    // spawn hands
+    if (now > jk.nextTarget && !jk.counterUntil) {
+      spawnTarget();
+      const ls = Math.max(1, jk.loseStreak);
+      jk.nextTarget = now + Math.max(420, 950 - 90 * (ls - 1)) * (0.75 + Math.random() * 0.5);
+    }
+    // rings that closed on you
+    for (const t of jk.targets) {
+      if (t.done || now - t.born < t.life) continue;
+      if (t.feint) removeTarget(t, 'gone');
+      else {
+        removeTarget(t, 'missed');
+        jk.laugh = Math.min(100, jk.laugh + 16);
+        jk.hits++;
+        jk.blockStreak = 0;
+        const r = t.el.getBoundingClientRect();
+        floatText(r.left + r.width / 2, r.top, 'こちょこちょ！', 'kocho');
+        tickledFx();
+      }
+    }
+    jk.targets = jk.targets.filter((t) => !t.done || t.el.isConnected);
+    jk.laugh = Math.max(0, jk.laugh - dt * 2);
+    if (now > jk.nextTkr && !jk.counterUntil) {
       const ls = jk.loseStreak;
       const list = ls >= 3 ? ['tease', 'mischief', 'sneak', 'proud', 'laugh', 'tease'] : ls === 2 ? ['grin', 'tease', 'laugh', 'mischief'] : ['grin', 'laugh'];
       tkrPose.variant = list[Math.floor(Math.random() * list.length)];
       jk.nextTkr = now + 1800 + Math.random() * 1200;
     }
-    if (now - jk.lastLine > 2000) {
+    if (now - jk.lastLine > 2600 && !jk.counterUntil) {
       jk.lastLine = now;
       const ls = jk.loseStreak;
       jkSay(pickJ(ls >= 3 ? 'tickleYou3' : ls === 2 ? 'tickleYou2' : 'tickleYou'), 1.8);
-      sfx.laugh();
     }
     renderEndure();
-    if (jk.timer <= 0) endureEnd(false);
+    if (jk.laugh >= 100) endureEnd(false);
+    else if (jk.timer <= 0) endureEnd(true);
   }
 }
 
@@ -3073,10 +3188,6 @@ HANDS.forEach((h) => {
   $('jk-hands').append(b);
 });
 $('btn-jk-quit').addEventListener('click', endJanken);
-$('btn-endure').addEventListener('pointerdown', (e) => {
-  e.preventDefault();
-  endureTap();
-});
 $('btn-play-janken').addEventListener('click', startJanken);
 $('btn-play-endless').addEventListener('click', startEndless);
 document.querySelectorAll('#tk-endless .chip').forEach((c) => c.addEventListener('click', () => setEndlessStyle(c.dataset.style)));
