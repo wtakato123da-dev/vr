@@ -1416,3 +1416,66 @@ MOTIONS.push(
     },
   }
 );
+
+MOTIONS.push(
+  {
+    id: 'aerobics',
+    label: 'エアロビ',
+    icon: '🤸',
+    fn(P, t) {
+      stand(P, t);
+      const beat = t * 2.2; // steps per second
+      const ph = beat % 2; // 0..2: left leg cycle then right
+      const left = ph < 1;
+      const k = Math.sin((ph % 1) * Math.PI); // 0 → 1 → 0 lift
+      const s = left ? 1 : -1;
+      // side leg lift
+      P.set(left ? 'leftUpperLeg' : 'rightUpperLeg', -0.1 * k, 0, s * 0.95 * k);
+      P.set(left ? 'leftLowerLeg' : 'rightLowerLeg', 0.1 * k, 0, 0);
+      P.set(left ? 'rightUpperLeg' : 'leftUpperLeg', -0.15 * k, 0, 0);
+      P.set(left ? 'rightLowerLeg' : 'leftLowerLeg', 0.3 * k, 0, 0);
+      P.set('hips', 0, 0, -s * 0.12 * k);
+      P.set('spine', 0, 0, s * 0.1 * k);
+      P.move(0, -0.03 * P.h * k, 0);
+      // arms swing up and out with the lift
+      P.set('leftUpperArm', 0, 0, -1.25 + 1.6 * k);
+      P.set('rightUpperArm', 0, 0, 1.25 - 1.6 * k);
+      P.set('leftLowerArm', 0, -0.3 * (1 - k), 0);
+      P.set('rightLowerArm', 0, 0.3 * (1 - k), 0);
+      P.hand('both', 'open');
+      P.set('head', -0.05, 0, s * 0.08 * k);
+      P.face('happy', 0.8);
+      P.face('aa', 0.25 * k);
+    },
+  },
+  {
+    id: 'sidelie',
+    label: '横寝',
+    icon: '🛋️',
+    fn(P, t) {
+      stand(P, 0, 0);
+      const br = Math.sin(t * 1.2);
+      // lying on her right side facing the viewer, propped up on the right elbow
+      P.set('hips', 0, 0, 1.5);
+      P.move(-0.12 * P.h, -(P.h - 0.2) + br * 0.004, 0);
+      P.set('spine', 0, 0, -0.25);
+      P.set('chest', br * 0.02, 0, -0.2);
+      P.set('rightUpperArm', -0.15, 0.1, -0.15);
+      P.set('rightLowerArm', 0, 0, -1.9);
+      P.set('rightHand', 0, 0, -0.4);
+      P.set('leftUpperArm', -0.3, 0, -1.2);
+      P.set('leftLowerArm', 0, -0.4, 0);
+      // knees a little bent, top leg forward
+      P.set('leftUpperLeg', -0.45, 0, 0.05);
+      P.set('leftLowerLeg', 0.7, 0, 0);
+      P.set('rightUpperLeg', -0.2, 0, 0);
+      P.set('rightLowerLeg', 0.45, 0, 0);
+      P.set('leftFoot', Math.max(0, Math.sin(t * 0.9)) * 0.3, 0, 0);
+      P.set('neck', 0, 0, -0.35);
+      P.set('head', 0, Math.sin(t * 0.4) * 0.08, -0.35);
+      P.hand('both', 'relax');
+      P.face('relaxed', 0.7);
+      P.face('blink', 0.2);
+    },
+  }
+);
