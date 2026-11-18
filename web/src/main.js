@@ -2413,6 +2413,13 @@ const JK_LINES = {
   recover: ['ふぅ…ちょっと回復…', 'まだまだ平気だもん！'],
   breath: ['ふぅっ…', 'はぁ…はぁ…', 'すぅ…はぁ…', 'ふぅ～…あぶなかった…', 'はぁはぁ…い、今のうちに…'],
   notTickled: ['ふふん、どうしたの？', 'もうおしまい？'],
+  tool_feather: ['ふ、ふわふわ…くすぐったい～！', '羽根はずるいよ～！'],
+  tool_finger: ['ゆ、指はダメぇ～！こちょこちょしないで～！', 'ひゃっ、指ははやいって～！'],
+  tool_brush: ['ブ、ブラシはずるい～！', 'ごしごしはダメぇ～！あははっ'],
+  faceGuard: ['み、見ないで～…ガマン…！', 'か、顔かくしちゃえ…！'],
+  swatGuard: ['さわらせないもん！', 'えいっ、えいっ！'],
+  swatted: ['パシッ！ ふふん♪', 'はい、だめ～！'],
+  spin: ['くるっ！ よけちゃった～', 'くるりん！ 残念でした～'],
   sameSpot: ['もう～！そこばっかり～！', 'お、同じところはずるい～！', 'ちょっと！しつこい～！あはは', 'む～っ！そこはもう禁止～！'],
   xStart: ['え、えっ…う、動けない～！', 'こ、このポーズはずるいよ～！', 'の、伸ばされたまま…！？'],
   endlessUp: ['はぁ…はぁ…ま、まだやるの…！？', 'ちょっと休ませて…あはは…'],
@@ -2431,6 +2438,12 @@ const JK_LINES = {
 };
 const pickJ = (k) => JK_LINES[k][Math.floor(Math.random() * JK_LINES[k].length)];
 const STAGE_NAMES = ['ガマン中…', 'クスクス…', '大笑い！', '限界寸前！！'];
+// くすぐる道具: per-zone effectiveness, how fast it drains / breaks guards
+const TOOLS = {
+  feather: { icon: '🪶', label: '羽根', zone: { feet: 1.4, armpits: 1.2 }, drain: 0.9, brk: 0.8 },
+  finger: { icon: '👆', label: '指', zone: { sides: 1.3, tummy: 1.3, armpits: 1.3 }, drain: 1.0, brk: 1.3 },
+  brush: { icon: '🪥', label: 'ブラシ', zone: { feet: 1.6, sides: 0.8, tummy: 0.8, arms: 0.7, armpits: 0.8, back: 0.8 }, drain: 1.1, brk: 1.0 },
+};
 const STAGE_VARIANTS = [
   ['hold', 'protest', 'lookAway', 'eyesShutEe', 'troubled', 'wince'],
   ['giggle', 'wince', 'giggle', 'troubled', 'eyesShutEe', 'lookAway'],
@@ -2779,6 +2792,7 @@ function startTickle(opts = {}) {
   $('tk-endless').hidden = !jk.endless;
   if (jk.endless) updateEndlessTitle();
   tickleCamera(jk.cam || 'full');
+  setTool(jk.tool || 'feather');
   controls.enabled = false;
   tkPose.variant = '';
   setTickleVariant('hold');
@@ -2836,7 +2850,15 @@ function tickleCamera(mode) {
     controls.target.y += 0.12;
     controls.update();
   }
-  document.querySelectorAll('#tk-cam [data-cam]').forEach((c) => c.classList.toggle('active', c.dataset.cam === mode));
+  document.querySelectorAll('#tk-tools [data-tool]').forEach((c) => c.addEventListener('click', () => setTool(c.dataset.tool)));
+document.querySelectorAll('#tk-cam [data-cam]').forEach((c) => c.classList.toggle('active', c.dataset.cam === mode));
+}
+
+function setTool(id) {
+  if (!jk) return;
+  jk.tool = id;
+  $('feather').textContent = TOOLS[id].icon;
+  document.querySelectorAll('#tk-tools [data-tool]').forEach((c) => c.classList.toggle('active', c.dataset.tool === id));
 }
 
 function setTkStatus(text) {
@@ -2845,6 +2867,8 @@ function setTkStatus(text) {
 
 function blockedBy(zone) {
   if (jk.exposed) return false;
+  if (performance.now() < (jk.spinUntil || 0)) return true;
+  if (performance.now() < (jk.swatBlockUntil || 0)) return true;
   if (performance.now() < jk.turnUntil) return false; // escaping after a guard break: no guard
   if (jk.guard === 'crouch') return zone === 'feet' || zone === 'tummy';
   if (jk.guard === 'sides') return zone === 'sides' || zone === 'armpits';
@@ -2861,10 +2885,24 @@ function startGuard(now, kind) {
   setTkStatus(
     kind === 'sides' ? '🛡 わき腹をガード中！ ほかの所を狙え！'
       : kind === 'crouch' ? '🛡 しゃがんで足ガード！ わき腹・背中がガラあき！'
-        : '🛡 抱え込みガード中！ 足の裏がガラあき…？'
+        : kind === 'face' ? '😣 顔を隠してガマン中！ 効き目半分…わき腹がガラあき！'
+          : kind === 'swat' ? '✋ 払いのけ中！ 素早く場所を変えて狙え！'
+            : '🛡 抱え込みガード中！ 足の裏がガラあき…？'
   );
   if (kind === 'crouch') jkSay(pickJ('crouchGuard'), 1.4);
+  if (kind === 'face') jkSay(pickJ('faceGuard'), 1.4);
+  if (kind === 'swat') jkSay(pickJ('swatGuard'), 1.4);
   floatText(innerWidth / 2, innerHeight * 0.45, 'GUARD', 'guard');
+}
+
+// くるっと回避: a quick full turn; tickles miss while spinning
+function spinDodge(now) {
+  jk.spinUntil = now + 900;
+  jk.spinStart = now;
+  jkSay(pickJ('spin'), 1.4);
+  sfx.dash();
+  floatText(innerWidth / 2, innerHeight * 0.45, 'くるっ！', 'guard');
+  jk.nextSpin = now + 7000 + Math.random() * 5000;
 }
 
 function endGuard(now) {
@@ -2942,6 +2980,27 @@ function tickleMove(x, y, dist) {
     return;
   }
   const z = ZONES[zone];
+  const tool = TOOLS[jk.tool || 'feather'];
+  // 払いのけ: she may swat your hand away
+  if (jk.guard === 'swat' && !jk.exposed && now > (jk.swatBlockUntil || 0) && now > (jk.swatReady || 0) && Math.random() < 0.06) {
+    jk.swatBlockUntil = now + 700;
+    jk.swatReady = now + 1100;
+    tkPose.swatK = 1;
+    floatText(x, y - 20, 'パシッ！', 'counter');
+    sfx.guard();
+    if (now - jk.lastLine > 1500) {
+      jk.lastLine = now;
+      jkSay(pickJ('swatted'), 1.2);
+    }
+    return;
+  }
+  if (now < (jk.spinUntil || 0)) {
+    if (now - jk.lastBlockMsg > 500) {
+      jk.lastBlockMsg = now;
+      floatText(x, y - 20, 'スカッ', 'miss');
+    }
+    return;
+  }
   if (blockedBy(zone)) {
     $('tk-zone').textContent = `${z.label}（ガード中）`;
     if (now - jk.lastBlockMsg > 900) {
@@ -2955,20 +3014,22 @@ function tickleMove(x, y, dist) {
     return;
   }
   const behind = performance.now() < jk.turnUntil;
-  let mul = z.mul * (jk.exposed ? 1.35 : 1) * (behind && !jk.exposed ? 1.4 : 1);
-  jk.stamina = Math.max(0, jk.stamina - dist * 0.009 * mul);
+  let mul = z.mul * (jk.exposed ? 1.35 : 1) * (behind && !jk.exposed ? 1.4 : 1) * (tool.zone[zone] || 1);
+  if (jk.guard === 'face' && !jk.exposed) mul *= 0.5; // hiding her face and enduring
+  jk.stamina = Math.max(0, jk.stamina - dist * 0.009 * mul * tool.drain);
   jk.lastRub = now;
   // tickling an open spot while she guards breaks the guard
   if (jk.guard !== 'none') {
-    jk.breakMeter += dist * 0.06 * z.mul;
+    jk.breakMeter += dist * 0.06 * z.mul * tool.brk * (jk.guard === 'face' && (zone === 'sides' || zone === 'armpits') ? 1.5 : 1);
     if (jk.breakMeter >= 100) guardBreak(now);
   }
-  if (Math.random() < 0.25) floatText(x + (Math.random() - 0.5) * 40, y - 20, 'こちょ', 'kocho');
+  if (Math.random() < 0.25) floatText(x + (Math.random() - 0.5) * 40, y - 20, jk.tool === 'brush' ? 'ごしごし' : jk.tool === 'finger' ? 'こちょこちょ' : 'こちょ', 'kocho');
   const st = stageFromStamina();
   if (now - jk.lastLine > (st === 0 ? 2200 : 1500)) {
     jk.lastLine = now;
     const special =
-      zone === 'feet' && st >= 1 && Math.random() < 0.5 ? 'feet'
+      Math.random() < 0.18 ? `tool_${jk.tool || 'feather'}`
+        : zone === 'feet' && st >= 1 && Math.random() < 0.5 ? 'feet'
         : zone === 'armpits' && st >= 1 && Math.random() < 0.6 ? 'armpits'
           : zone === 'back' && Math.random() < 0.6 ? 'back'
             : `stage${st}`;
@@ -3220,7 +3281,8 @@ function updateJanken(dt) {
       if (jk.guard === 'none' && now > jk.turnUntil && now > jk.nextGuard) {
         const pGuard = 0.5 + tkPose.stage * 0.12;
         const r = Math.random();
-        if (Math.random() < pGuard) startGuard(now, r < 0.4 ? 'sides' : r < 0.7 ? 'hug' : 'crouch');
+        if (jk.stamina < 70 && now > (jk.nextSpin || 0) && Math.random() < 0.25) spinDodge(now);
+        else if (Math.random() < pGuard) startGuard(now, r < 0.25 ? 'sides' : r < 0.45 ? 'hug' : r < 0.6 ? 'crouch' : r < 0.8 ? 'face' : 'swat');
         else jk.nextGuard = now + 2500 + Math.random() * 2500;
       } else if (jk.guard !== 'none' && now > jk.guardUntil) endGuard(now);
       if (jk.turnUntil && now > jk.turnUntil) {
@@ -3234,7 +3296,9 @@ function updateJanken(dt) {
     // turning around
     const tgt = now < jk.turnUntil ? jk.turnTarget : jk.facing || 0;
     jk.turnAmt += (tgt - jk.turnAmt) * Math.min(1, dt * 2.5);
-    vrm.scene.rotation.y = mainBaseRotY + Math.PI * jk.turnAmt;
+    const spinP = now < (jk.spinUntil || 0) ? (now - jk.spinStart) / 900 : 0;
+    vrm.scene.rotation.y = mainBaseRotY + Math.PI * jk.turnAmt + Math.PI * 2 * smoothstep(spinP);
+    if (tkPose.swatK) tkPose.swatK = Math.max(0, tkPose.swatK - dt * 3);
     tkPose.facing = jk.turnAmt > 0.62 ? 'back' : jk.turnAmt > 0.25 ? 'side' : 'front';
     // stamina: recovers while guarding or resting
     if (!rubbing) {

@@ -985,6 +985,25 @@ export const JANKEN_MOTIONS = {
         P.set('leftLowerArm', 0, -0.2, w2 * 0.06 * amp);
         P.set('rightLowerArm', 0, 0.2, -w2 * 0.06 * amp);
         P.hand('both', st >= 3 ? 'fist' : 'relax');
+      } else if (tk.guard === 'face') {
+        // 顔を隠してガマン: both forearms up in front of the face
+        P.set('rightUpperArm', -1.3, 1.1, 0.3 + shiver);
+        P.set('leftUpperArm', -1.3, -1.1, -0.3 - shiver);
+        P.set('rightLowerArm', 0, 2.1, 0);
+        P.set('leftLowerArm', 0, -2.1, 0);
+        P.set('rightHand', 0, 0, -0.4);
+        P.set('leftHand', 0, 0, 0.4);
+        P.hand('both', 'open');
+      } else if (tk.guard === 'swat') {
+        // 払いのけ: right hand ready in front of the chest, swings out on a swat (tk.swatK 0..1)
+        const sw = tk.swatK || 0;
+        P.set('rightUpperArm', -0.6 + sw * 0.3, 0.9 - sw * 1.2, 0.9 - sw * 0.6);
+        P.set('rightLowerArm', 0, 1.5 - sw * 1.3, 0);
+        P.set('rightHand', 0, 0, sw * 0.6);
+        P.set('leftUpperArm', -0.3, -0.5, -1.2 + shiver);
+        P.set('leftLowerArm', 0, -1.6, 0);
+        P.hand('right', 'open');
+        P.hand('left', 'fist');
       } else if (tk.guard === 'crouch') {
         // しゃがみガード: squatting, arms wrapped round the shins covering the feet
         P.set('leftUpperArm', -1.0, -0.2, -1.2 + shiver);
