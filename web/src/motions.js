@@ -1010,6 +1010,15 @@ export const JANKEN_MOTIONS = {
         P.set('leftShoulder', 0, 0, 0.12);
         P.set('rightShoulder', 0, 0, -0.12);
         P.hand('both', 'fist');
+      } else if (tk.yankee) {
+        // ヤンキー座り: elbows resting on the knees, squirming
+        P.set('leftUpperArm', -0.45 + w2 * 0.06 * amp, -0.25, -1.25 + w * 0.08 * amp);
+        P.set('rightUpperArm', -0.45 - w2 * 0.06 * amp, 0.25, 1.25 + w * 0.08 * amp);
+        P.set('leftLowerArm', 0, -0.35 - Math.abs(w) * 0.3 * amp, 0.25);
+        P.set('rightLowerArm', 0, 0.35 + Math.abs(w) * 0.3 * amp, -0.25);
+        P.set('leftHand', 0.3, 0, -0.3);
+        P.set('rightHand', 0.3, 0, 0.3);
+        P.hand('both', st >= 2 ? 'fist' : 'relax');
       } else {
         // open: arms flapping loosely — the sides are reachable
         const fl = 0.15 + 0.2 * amp;
@@ -1048,21 +1057,30 @@ export const JANKEN_MOTIONS = {
       const ck = tk.crouchK || 0;
       if (ck > 0.001) {
         const b = Math.abs(w2) * 0.05 * amp;
-        const squat = {
-          leftUpperLeg: [-1.55, 0, -0.12 + w * 0.04 * amp],
-          rightUpperLeg: [-1.55, 0, 0.12 + w * 0.04 * amp],
-          leftLowerLeg: [2.3 - b, 0, 0],
-          rightLowerLeg: [2.3 - b, 0, 0],
-          leftFoot: [-0.75, 0, 0],
-          rightFoot: [-0.75, 0, 0],
-        };
+        const squat = tk.yankee
+          ? {
+              leftUpperLeg: [-1.75, 0, 0.5 + w * 0.04 * amp],
+              rightUpperLeg: [-1.75, 0, -0.5 + w * 0.04 * amp],
+              leftLowerLeg: [2.45 - b, 0, 0],
+              rightLowerLeg: [2.45 - b, 0, 0],
+              leftFoot: [-0.7, 0, -0.35],
+              rightFoot: [-0.7, 0, 0.35],
+            }
+          : {
+              leftUpperLeg: [-1.55, 0, -0.12 + w * 0.04 * amp],
+              rightUpperLeg: [-1.55, 0, 0.12 + w * 0.04 * amp],
+              leftLowerLeg: [2.3 - b, 0, 0],
+              rightLowerLeg: [2.3 - b, 0, 0],
+              leftFoot: [-0.75, 0, 0],
+              rightFoot: [-0.75, 0, 0],
+            };
         for (const [bone, sv] of Object.entries(squat)) {
           const e = P.rot.get(bone);
           const cur = e && !e.isQuaternion ? e : [0, 0, 0];
           P.set(bone, ...cur.map((v, i) => v + (sv[i] - v) * ck));
         }
         P.add('spine', (tk.guard === 'crouch' ? 0.35 : 0.1) * ck, 0, 0);
-        P.move(0, (-0.38 * P.h + b * P.h * 0.3) * ck - P.hips[1] * ck * 0.7, 0);
+        P.move(0, ((tk.yankee ? -0.44 : -0.38) * P.h + b * P.h * 0.3) * ck - P.hips[1] * ck * 0.7, 0);
       }
 
       // ---- head & face per expression variant ----

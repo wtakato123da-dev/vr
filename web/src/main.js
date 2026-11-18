@@ -2499,7 +2499,8 @@ function startEndless() {
 // pose: 'normal' | 'up' (バンザイ) | 'crouchUp' (しゃがみバンザイ) | 'x' | 'i' (上下磔)
 function applyTicklePose(pose) {
   jk.pose = pose;
-  jk.exposed = pose !== 'normal' && pose !== 'crouch';
+  jk.exposed = pose !== 'normal' && pose !== 'crouch' && pose !== 'yankee';
+  tkPose.yankee = pose === 'yankee';
   jk.xpose = pose === 'x' || pose === 'i' ? pose : false;
   tkPose.exposed = jk.exposed;
   tkPose.xpose = jk.xpose;
@@ -2509,13 +2510,13 @@ function applyTicklePose(pose) {
     pose = 'up';
     jk.pose = 'up';
   }
-  tkPose.crouch = !!jk.crouchOn || pose === 'crouch';
+  tkPose.crouch = !!jk.crouchOn || pose === 'crouch' || pose === 'yankee';
   tkPose.upStyle = pose === 'upOver' ? 'over' : pose === 'upBehind' ? 'behind' : 'v';
   jk.guard = 'none';
   tkPose.guard = 'none';
   jk.turnUntil = 0;
 }
-const POSE_TITLES = { normal: 'ふつう', crouch: 'しゃがみ', up: 'バンザイ', crouchUp: 'しゃがみバンザイ', upOver: 'ひじ曲げバンザイ', upBehind: '頭の後ろで手を組む', x: '上下磔（X字）', i: '上下磔（まっすぐ）' };
+const POSE_TITLES = { normal: 'ふつう', crouch: 'しゃがみ', yankee: 'ヤンキー座り', up: 'バンザイ', crouchUp: 'しゃがみバンザイ', upOver: 'ひじ曲げバンザイ', upBehind: '頭の後ろで手を組む', x: '上下磔（X字）', i: '上下磔（まっすぐ）' };
 const SIDE_TURN = 0.45;
 const BACK_TURN = 0.78; // not a full 180° so she can still twist round to show her face
 const FACING_NAMES = { 0: '正面', [SIDE_TURN]: '横向き', [BACK_TURN]: '背中' };
@@ -2524,8 +2525,9 @@ function setEndlessPose(pose) {
   applyTicklePose(pose);
   document.querySelectorAll('#tk-endless [data-pose]').forEach((c) => c.classList.toggle('active', c.dataset.pose === pose));
   updateEndlessTitle();
-  setTkStatus(pose === 'normal' || pose === 'crouch' ? '' : pose === 'x' || pose === 'i' ? '動けない！ どこでもくすぐり放題！' : '🙌 無防備！ わきの下も狙える！');
+  setTkStatus(pose === 'normal' || pose === 'crouch' || pose === 'yankee' ? '' : pose === 'x' || pose === 'i' ? '動けない！ どこでもくすぐり放題！' : '🙌 無防備！ わきの下も狙える！');
   if (pose === 'crouch') jkSay('しゃ、しゃがんで守っちゃえ…！', 1.8);
+  else if (pose === 'yankee') jkSay('なんだよ～…くすぐるならかかってきな！', 1.8);
   else if (pose !== 'normal') jkSay(pickJ(pose === 'crouchUp' ? 'crouchUp' : pose === 'x' || pose === 'i' ? 'xStart' : jk.facing === BACK_TURN ? 'backExposed' : 'exposedStart'), 2);
 }
 function setEndlessFacing(f) {
@@ -2541,7 +2543,7 @@ function updateEndlessTitle() {
 function toggleCrouch() {
   if (!jk || !jk.endless) return;
   jk.crouchOn = !jk.crouchOn;
-  tkPose.crouch = jk.crouchOn;
+  tkPose.crouch = jk.crouchOn || jk.pose === 'yankee';
   $('btn-crouch').classList.toggle('active', jk.crouchOn);
   if (jk.crouchOn) jkSay(jk.exposed ? 'しゃ、しゃがんだまま…！？' : 'しゃがんで守っちゃえ…！', 1.8);
   updateEndlessTitle();
@@ -2568,6 +2570,7 @@ function endJanken() {
   tkPose.crouch = false;
   tkPose.crouchK = 0;
   tkPose.breath = 0;
+  tkPose.yankee = false;
   tkPose.exposed = false;
   tkPose.xpose = false;
   if (vrm) vrm.scene.rotation.y = mainBaseRotY;
