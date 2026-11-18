@@ -2487,8 +2487,10 @@ function startEndless() {
   jk.facing = 0;
   jk.keepLimit = false;
   jk.crouchOn = false;
+  jk.yankeeOn = false;
   $('btn-keep-limit').classList.remove('active');
   $('btn-crouch').classList.remove('active');
+  $('btn-yankee').classList.remove('active');
   applyTicklePose('normal');
   document.querySelectorAll('#tk-endless .chip').forEach((c) => c.classList.toggle('active', c.dataset.pose === 'normal' || c.dataset.facing === 'front'));
   jkSay('え、ずっとくすぐるの！？', 2);
@@ -2499,8 +2501,15 @@ function startEndless() {
 // pose: 'normal' | 'up' (バンザイ) | 'crouchUp' (しゃがみバンザイ) | 'x' | 'i' (上下磔)
 function applyTicklePose(pose) {
   jk.pose = pose;
-  jk.exposed = pose !== 'normal' && pose !== 'crouch' && pose !== 'yankee';
-  tkPose.yankee = pose === 'yankee';
+  if (pose === 'yankee') {
+    // legacy: yankee squat is a sitting style now
+    jk.yankeeOn = true;
+    jk.crouchOn = false;
+    pose = 'normal';
+    jk.pose = 'normal';
+  }
+  jk.exposed = pose !== 'normal' && pose !== 'crouch';
+  tkPose.yankee = !!jk.yankeeOn;
   jk.xpose = pose === 'x' || pose === 'i' ? pose : false;
   tkPose.exposed = jk.exposed;
   tkPose.xpose = jk.xpose;
@@ -2510,7 +2519,7 @@ function applyTicklePose(pose) {
     pose = 'up';
     jk.pose = 'up';
   }
-  tkPose.crouch = !!jk.crouchOn || pose === 'crouch' || pose === 'yankee';
+  tkPose.crouch = !!jk.crouchOn || !!jk.yankeeOn || pose === 'crouch';
   tkPose.upStyle = pose === 'upOver' ? 'over' : pose === 'upBehind' ? 'behind' : 'v';
   jk.guard = 'none';
   tkPose.guard = 'none';
@@ -2538,13 +2547,27 @@ function setEndlessFacing(f) {
   updateEndlessTitle();
 }
 function updateEndlessTitle() {
-  $('tk-title-text').textContent = `♾️ ${jk.crouchOn ? 'しゃがみ' : ''}${POSE_TITLES[jk.pose || 'normal']}・${FACING_NAMES[jk.facing || 0]}${jk.keepLimit ? '・限界キープ' : ''}`;
+  $('tk-title-text').textContent = `♾️ ${jk.yankeeOn ? 'ヤンキー座り・' : jk.crouchOn ? 'しゃがみ' : ''}${POSE_TITLES[jk.pose || 'normal']}・${FACING_NAMES[jk.facing || 0]}${jk.keepLimit ? '・限界キープ' : ''}`;
+}
+function syncSitButtons() {
+  tkPose.crouch = !!jk.crouchOn || !!jk.yankeeOn;
+  tkPose.yankee = !!jk.yankeeOn;
+  $('btn-crouch').classList.toggle('active', !!jk.crouchOn);
+  $('btn-yankee').classList.toggle('active', !!jk.yankeeOn);
+  updateEndlessTitle();
+}
+function toggleYankee() {
+  if (!jk || !jk.endless) return;
+  jk.yankeeOn = !jk.yankeeOn;
+  if (jk.yankeeOn) jk.crouchOn = false;
+  syncSitButtons();
+  if (jk.yankeeOn) jkSay(jk.exposed ? 'こ、この座り方で手を上げるの…！？' : 'なんだよ～…くすぐるならかかってきな！', 1.8);
 }
 function toggleCrouch() {
   if (!jk || !jk.endless) return;
   jk.crouchOn = !jk.crouchOn;
-  tkPose.crouch = jk.crouchOn || jk.pose === 'yankee';
-  $('btn-crouch').classList.toggle('active', jk.crouchOn);
+  if (jk.crouchOn) jk.yankeeOn = false;
+  syncSitButtons();
   if (jk.crouchOn) jkSay(jk.exposed ? 'しゃ、しゃがんだまま…！？' : 'しゃがんで守っちゃえ…！', 1.8);
   updateEndlessTitle();
 }
@@ -3010,6 +3033,7 @@ function tickleEnd(giveUp) {
   controls.enabled = true;
   $('tk-hud').hidden = true;
   jk.crouchOn = false;
+  jk.yankeeOn = false;
   applyTicklePose('normal');
   jk.facing = 0;
   jk.turnTarget = 0;
@@ -3317,6 +3341,7 @@ $('btn-play-endless').addEventListener('click', startEndless);
 document.querySelectorAll('#tk-cam [data-cam]').forEach((c) => c.addEventListener('click', () => tickleCamera(c.dataset.cam)));
 $('btn-keep-limit').addEventListener('click', toggleKeepLimit);
 $('btn-crouch').addEventListener('click', toggleCrouch);
+$('btn-yankee').addEventListener('click', toggleYankee);
 document.querySelectorAll('#tk-endless [data-pose]').forEach((c) => c.addEventListener('click', () => setEndlessPose(c.dataset.pose)));
 document.querySelectorAll('#tk-endless [data-facing]').forEach((c) => c.addEventListener('click', () => setEndlessFacing({ front: 0, side: SIDE_TURN, back: BACK_TURN }[c.dataset.facing])));
 $('btn-play-battle').addEventListener('click', () => {
