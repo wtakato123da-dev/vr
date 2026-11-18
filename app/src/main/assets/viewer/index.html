@@ -234,6 +234,13 @@
       <button class="chip round" data-facing="back">背中</button>
       <button class="chip round" id="btn-crouch">🧎しゃがむ</button>
       <button class="chip round" id="btn-yankee">🦵ヤンキー</button>
+      <button class="chip round" id="btn-chair">🪑イス</button>
+    </div>
+    <div class="chip-row" id="chair-rules" hidden>
+      <span class="tk-lbl">約束</span>
+      <button class="chip round" id="btn-holdHands">✋手はひざ</button>
+      <button class="chip round" id="btn-holdFeet">🦶足そろえ</button>
+      <button class="chip round" id="btn-holdBody">🧍体そのまま</button>
     </div>
     <div class="chip-row">
       <button class="chip round active" data-pose="normal">ふつう</button>
@@ -265,6 +272,16 @@
     <button id="btn-view-upper" class="small">上半身</button>
     <button id="btn-view-full" class="small">全身</button>
   </div>
+  <div class="sub-head">表情の調整（このモデル用）</div>
+  <label class="slider">口の開き <input type="range" id="opt-mouth-max" min="30" max="100" step="5" value="100"><span id="mouth-max-val">100%</span></label>
+  <div class="row"><span class="muted">目の閉じ方</span>
+    <span id="eye-mode" class="chip-row">
+      <button class="chip round active" data-eye="auto">自動</button>
+      <button class="chip round" data-eye="full">しっかり</button>
+      <button class="chip round" data-eye="strong">さらに強く</button>
+    </span>
+  </div>
+  <div class="hint">笑うと口が顔から飛び出すモデルは「口の開き」を下げる。目が閉じきらないモデルは「しっかり」か「さらに強く」に。</div>
   <label class="check"><input type="checkbox" id="opt-rotate"> 自動でぐるっと回る</label>
   <div class="sub-head">背景ステージ</div>
   <div id="stage-list" class="chip-grid small-chips"></div>

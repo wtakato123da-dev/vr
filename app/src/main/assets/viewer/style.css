@@ -399,3 +399,4 @@ body.being-tickled #canvas { animation: wobble 0.18s ease-in-out infinite altern
 #tk-tools .chip { font-size: 10px; padding: 3px 6px; }
 #tk-cam { margin-top: 0; }
 #tk-cam .chip { padding: 3px 6px; }
+#chair-rules[hidden] { display: none !important; }

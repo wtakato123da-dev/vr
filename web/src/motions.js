@@ -985,6 +985,15 @@ export const JANKEN_MOTIONS = {
         P.set('leftLowerArm', 0, -0.2, w2 * 0.06 * amp);
         P.set('rightLowerArm', 0, 0.2, -w2 * 0.06 * amp);
         P.hand('both', st >= 3 ? 'fist' : 'relax');
+      } else if (tk.chair && tk.holdHands) {
+        // イス: hands stay on the knees (the rule) — only the shoulders shake
+        P.set('leftUpperArm', -0.65, -0.15, -1.2 + w2 * 0.04 * amp);
+        P.set('rightUpperArm', -0.65, 0.15, 1.2 - w2 * 0.04 * amp);
+        P.set('leftLowerArm', 0, -0.55, 0);
+        P.set('rightLowerArm', 0, 0.55, 0);
+        P.set('leftHand', 0.3, 0, 0);
+        P.set('rightHand', 0.3, 0, 0);
+        P.hand('both', st >= 2 ? 'fist' : 'relax');
       } else if (tk.guard === 'face') {
         // 顔を隠してガマン: both forearms up in front of the face
         P.set('rightUpperArm', -1.3, 1.1, 0.3 + shiver);
@@ -1076,7 +1085,17 @@ export const JANKEN_MOTIONS = {
       const ck = tk.crouchK || 0;
       if (ck > 0.001) {
         const b = Math.abs(w2) * 0.05 * amp;
-        const squat = tk.yankee
+        const kick = tk.holdFeet ? 0 : 0.25 * amp;
+        const squat = tk.chair
+          ? {
+              leftUpperLeg: [-1.57, 0, 0.05],
+              rightUpperLeg: [-1.57, 0, -0.05],
+              leftLowerLeg: [1.57 + Math.max(0, w) * kick, 0, 0],
+              rightLowerLeg: [1.57 + Math.max(0, -w) * kick, 0, 0],
+              leftFoot: [0, 0, 0],
+              rightFoot: [0, 0, 0],
+            }
+          : tk.yankee
           ? {
               leftUpperLeg: [-1.75, 0, 0.5 + w * 0.04 * amp],
               rightUpperLeg: [-1.75, 0, -0.5 + w * 0.04 * amp],
@@ -1098,8 +1117,9 @@ export const JANKEN_MOTIONS = {
           const cur = e && !e.isQuaternion ? e : [0, 0, 0];
           P.set(bone, ...cur.map((v, i) => v + (sv[i] - v) * ck));
         }
-        P.add('spine', (tk.guard === 'crouch' ? 0.35 : 0.1) * ck, 0, 0);
-        P.move(0, ((tk.yankee ? -0.44 : -0.38) * P.h + b * P.h * 0.3) * ck - P.hips[1] * ck * 0.7, 0);
+        P.add('spine', (tk.chair ? 0 : tk.guard === 'crouch' ? 0.35 : 0.1) * ck, 0, 0);
+        if (tk.chair) P.move(0, -0.45 * P.h * ck - P.hips[1] * ck, 0);
+        else P.move(0, ((tk.yankee ? -0.44 : -0.38) * P.h + b * P.h * 0.3) * ck - P.hips[1] * ck * 0.7, 0);
       }
 
       // ---- head & face per expression variant ----

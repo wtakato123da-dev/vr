@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { VRMUtils } from '@pixiv/three-vrm';
 import { PoseBuilder, applyHandShape, mirrorLR, REACTIONS } from './motions.js';
 import { makeProp } from './props.js';
-import { limitEyeClosing } from './eyes.js';
+import { limitEyeClosing, applyFaceAdjust } from './eyes.js';
 
 const _e = new THREE.Euler();
 const toQuat = (e, out) => (e.isQuaternion ? out.set(e.x, e.y, e.z, e.w) : out.setFromEuler(_e.set(e[0], e[1], e[2], 'XYZ')));
@@ -180,7 +180,7 @@ export class Partner {
         this.expr[n] = c + ((expr[n] || 0) - c) * k;
         out[n] = Math.min(1, n === 'blink' ? Math.max(this.expr[n], blinkW) : this.expr[n]);
       }
-      limitEyeClosing(out);
+      applyFaceAdjust(out, o.faceAdj || null);
       for (const n in out) em.setValue(n, out[n]);
     }
     if (v.lookAt) v.lookAt.target = o.lookTarget || null;

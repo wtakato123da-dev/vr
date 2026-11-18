@@ -27,7 +27,7 @@ import { Partner } from './partner.js';
 import { STAGES, buildStage, disposeStage } from './stages.js';
 import { Affection } from './affection.js';
 import { makeProp } from './props.js';
-import { limitEyeClosing } from './eyes.js';
+import { limitEyeClosing, applyFaceAdjust } from './eyes.js';
 import { listModels, saveModel, getModelData, updateModel, deleteModel } from './library.js';
 
 // ---------- DOM ----------
@@ -227,6 +227,7 @@ async function loadVRMData(buf, rec) {
 
     if (rec && !rec.thumb && !rec.unsaved) setTimeout(() => captureThumb(rec), 900);
     aff.onModelLoaded(currentModelId);
+    renderFaceAdj();
     if (lastVrmaUrl) await loadVRMA(lastVrmaUrl, true);
   } catch (err) {
     console.error(err);
@@ -689,6 +690,34 @@ function mergeMax(dst, src) {
   return dst;
 }
 
+// ---------- per-model face adjustments ----------
+const FACE_ADJ_KEY = 'vrmviewer.faceAdj';
+let faceAdj = {};
+try {
+  faceAdj = JSON.parse(localStorage.getItem(FACE_ADJ_KEY) || '{}');
+} catch {
+  faceAdj = {};
+}
+function faceAdjFor(id) {
+  return faceAdj[id || 'unsaved'] || null;
+}
+function setFaceAdj(patch) {
+  const id = currentModelId || 'unsaved';
+  faceAdj[id] = { mouthMax: 1, eyeMode: 'auto', ...(faceAdj[id] || {}), ...patch };
+  try {
+    localStorage.setItem(FACE_ADJ_KEY, JSON.stringify(faceAdj));
+  } catch {
+    /* ignore */
+  }
+  renderFaceAdj();
+}
+function renderFaceAdj() {
+  const a = faceAdjFor(currentModelId) || { mouthMax: 1, eyeMode: 'auto' };
+  $('opt-mouth-max').value = String(Math.round(a.mouthMax * 100));
+  $('mouth-max-val').textContent = `${Math.round(a.mouthMax * 100)}%`;
+  document.querySelectorAll('#eye-mode .chip').forEach((c) => c.classList.toggle('active', c.dataset.eye === a.eyeMode));
+}
+
 // ---------- expressions ----------
 function exprNames() {
   const em = vrm && vrm.expressionManager;
@@ -749,7 +778,7 @@ function applyFace(dt, motionExpr) {
     if (n === 'blink') v = Math.max(v, blinkW);
     out[n] = Math.min(1, v);
   }
-  limitEyeClosing(out);
+  applyFaceAdjust(out, faceAdjFor(currentModelId));
   for (const n of names) em.setValue(n, out[n]);
 }
 
@@ -1263,7 +1292,7 @@ function removePartner() {
 function updateDuo(dt, realDt = dt) {
   if (!partner.vrm) return;
   const facing = duo.layout === 'face';
-  const o = { speed, lookTarget: facing ? vrm.humanoid.getNormalizedBoneNode('head') : camera };
+  const o = { speed, lookTarget: facing ? vrm.humanoid.getNormalizedBoneNode('head') : camera, faceAdj: faceAdjFor(partner.rec && partner.rec.id) };
   if (!battle && !vrmaAction && duo.mode !== 'own') {
     o.motion = motion;
     o.time = motionTime;
@@ -2501,6 +2530,8 @@ function startEndless() {
   jk.keepLimit = false;
   jk.crouchOn = false;
   jk.yankeeOn = false;
+  jk.chairOn = jk.holdHands = jk.holdFeet = jk.holdBody = false;
+  syncSitButtons();
   $('btn-keep-limit').classList.remove('active');
   $('btn-crouch').classList.remove('active');
   $('btn-yankee').classList.remove('active');
@@ -2532,7 +2563,8 @@ function applyTicklePose(pose) {
     pose = 'up';
     jk.pose = 'up';
   }
-  tkPose.crouch = !!jk.crouchOn || !!jk.yankeeOn || pose === 'crouch';
+  tkPose.crouch = !!jk.crouchOn || !!jk.yankeeOn || !!jk.chairOn || pose === 'crouch';
+  tkPose.chair = !!jk.chairOn;
   tkPose.upStyle = pose === 'upOver' ? 'over' : pose === 'upBehind' ? 'behind' : 'v';
   jk.guard = 'none';
   tkPose.guard = 'none';
@@ -2560,26 +2592,49 @@ function setEndlessFacing(f) {
   updateEndlessTitle();
 }
 function updateEndlessTitle() {
-  $('tk-title-text').textContent = `♾️ ${jk.yankeeOn ? 'ヤンキー座り・' : jk.crouchOn ? 'しゃがみ' : ''}${POSE_TITLES[jk.pose || 'normal']}・${FACING_NAMES[jk.facing || 0]}${jk.keepLimit ? '・限界キープ' : ''}`;
+  $('tk-title-text').textContent = `♾️ ${jk.chairOn ? 'イス・' : jk.yankeeOn ? 'ヤンキー座り・' : jk.crouchOn ? 'しゃがみ' : ''}${POSE_TITLES[jk.pose || 'normal']}・${FACING_NAMES[jk.facing || 0]}${jk.keepLimit ? '・限界キープ' : ''}`;
 }
 function syncSitButtons() {
-  tkPose.crouch = !!jk.crouchOn || !!jk.yankeeOn;
+  tkPose.crouch = !!jk.crouchOn || !!jk.yankeeOn || !!jk.chairOn;
   tkPose.yankee = !!jk.yankeeOn;
+  tkPose.chair = !!jk.chairOn;
+  tkPose.holdHands = !!(jk.chairOn && jk.holdHands);
+  tkPose.holdFeet = !!(jk.chairOn && jk.holdFeet);
   $('btn-crouch').classList.toggle('active', !!jk.crouchOn);
   $('btn-yankee').classList.toggle('active', !!jk.yankeeOn);
+  $('btn-chair').classList.toggle('active', !!jk.chairOn);
+  $('chair-rules').hidden = !jk.chairOn;
+  for (const k of ['holdHands', 'holdFeet', 'holdBody']) $(`btn-${k}`).classList.toggle('active', !!jk[k]);
+  if (jk.chairOn && (jk.holdHands || jk.holdFeet)) {
+    jk.guard = 'none';
+    tkPose.guard = 'none';
+  }
   updateEndlessTitle();
+}
+function toggleChair() {
+  if (!jk || !jk.endless) return;
+  jk.chairOn = !jk.chairOn;
+  if (jk.chairOn) jk.crouchOn = jk.yankeeOn = false;
+  syncSitButtons();
+  if (jk.chairOn) jkSay('イスに座って…くすぐりの時間…！？', 1.8);
+}
+function toggleRule(k) {
+  if (!jk || !jk.endless || !jk.chairOn) return;
+  jk[k] = !jk[k];
+  syncSitButtons();
+  if (jk[k]) jkSay({ holdHands: '手はひざのまま…が、がんばる…！', holdFeet: '足もそろえたまま…！？', holdBody: 'に、逃げちゃダメなの…！？' }[k], 1.8);
 }
 function toggleYankee() {
   if (!jk || !jk.endless) return;
   jk.yankeeOn = !jk.yankeeOn;
-  if (jk.yankeeOn) jk.crouchOn = false;
+  if (jk.yankeeOn) jk.crouchOn = jk.chairOn = false;
   syncSitButtons();
   if (jk.yankeeOn) jkSay(jk.exposed ? 'こ、この座り方で手を上げるの…！？' : 'なんだよ～…くすぐるならかかってきな！', 1.8);
 }
 function toggleCrouch() {
   if (!jk || !jk.endless) return;
   jk.crouchOn = !jk.crouchOn;
-  if (jk.crouchOn) jk.yankeeOn = false;
+  if (jk.crouchOn) jk.yankeeOn = jk.chairOn = false;
   syncSitButtons();
   if (jk.crouchOn) jkSay(jk.exposed ? 'しゃ、しゃがんだまま…！？' : 'しゃがんで守っちゃえ…！', 1.8);
   updateEndlessTitle();
@@ -2607,6 +2662,9 @@ function endJanken() {
   tkPose.crouchK = 0;
   tkPose.breath = 0;
   tkPose.yankee = false;
+  tkPose.chair = false;
+  tkPose.holdHands = tkPose.holdFeet = false;
+  updateChair();
   tkPose.exposed = false;
   tkPose.xpose = false;
   if (vrm) vrm.scene.rotation.y = mainBaseRotY;
@@ -2861,6 +2919,47 @@ function setTool(id) {
   document.querySelectorAll('#tk-tools [data-tool]').forEach((c) => c.classList.toggle('active', c.dataset.tool === id));
 }
 
+// a simple chair under her while seated (follows her turning)
+let chairObj = null;
+function updateChair() {
+  const want = jk && jk.chairOn && (tkPose.crouchK || 0) > 0.05;
+  if (chairObj && vrm && chairObj.parent !== vrm.scene) chairObj = null; // the model was replaced
+  if (!want) {
+    if (chairObj) {
+      chairObj.parent && chairObj.parent.remove(chairObj);
+      chairObj.traverse((o) => {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) o.material.dispose();
+      });
+      chairObj = null;
+    }
+    return;
+  }
+  if (chairObj) return;
+  const sc = (hipsRest ? hipsRest.y : 0.9) / 0.9;
+  const seatH = (hipsRest ? hipsRest.y : 0.9) * 0.53;
+  const wood = new THREE.MeshStandardMaterial({ color: 0x8a5a33, roughness: 0.7 });
+  const cush = new THREE.MeshStandardMaterial({ color: 0xc04a5a, roughness: 0.9 });
+  const g = new THREE.Group();
+  const box = (w, h, d, x, y, z, m) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+    mesh.position.set(x, y, z);
+    g.add(mesh);
+  };
+  const w = 0.46 * sc;
+  const d = 0.44 * sc;
+  box(w, 0.05 * sc, d, 0, seatH - 0.07 * sc, 0, wood);
+  box(w * 0.92, 0.04 * sc, d * 0.92, 0, seatH - 0.03 * sc, 0, cush);
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(0.04 * sc, seatH - 0.07 * sc, 0.04 * sc, (x * w) / 2.3, (seatH - 0.07 * sc) / 2, (z * d) / 2.3, wood);
+  box(w, 0.5 * sc, 0.04 * sc, 0, seatH + 0.2 * sc, -d / 2, wood);
+  // the chair sits under the hips, its back behind her (VRM 0.x rigs face the other way locally)
+  const back = isVRM0() ? -1 : 1;
+  g.scale.z = back;
+  g.position.set(0, 0, -0.04 * sc * back);
+  vrm.scene.add(g);
+  chairObj = g;
+}
+
 function setTkStatus(text) {
   $('tk-status').textContent = text;
 }
@@ -2897,7 +2996,7 @@ function startGuard(now, kind) {
 
 // くるっと回避: a quick full turn; tickles miss while spinning
 function spinDodge(now) {
-  jk.spinUntil = now + 900;
+  jk.spinUntil = now + 1800;
   jk.spinStart = now;
   jkSay(pickJ('spin'), 1.4);
   sfx.dash();
@@ -2919,6 +3018,11 @@ function guardBreak(now) {
   jk.guard = 'none';
   tkPose.guard = 'hug';
   // she spins round to escape — her back and sides are open from behind
+  if (jk.chairOn && jk.holdBody) {
+    // she promised not to move: the guard drops but she stays put
+    setTkStatus('ガードが崩れた！ チャンス！');
+    return;
+  }
   const side = jk.facing === BACK_TURN || Math.random() < 0.45;
   jk.turnTarget = side ? SIDE_TURN : BACK_TURN;
   jk.turnUntil = now + 4000 + Math.random() * 2000;
@@ -3281,8 +3385,12 @@ function updateJanken(dt) {
       if (jk.guard === 'none' && now > jk.turnUntil && now > jk.nextGuard) {
         const pGuard = 0.5 + tkPose.stage * 0.12;
         const r = Math.random();
-        if (jk.stamina < 70 && now > (jk.nextSpin || 0) && Math.random() < 0.25) spinDodge(now);
-        else if (Math.random() < pGuard) startGuard(now, r < 0.25 ? 'sides' : r < 0.45 ? 'hug' : r < 0.6 ? 'crouch' : r < 0.8 ? 'face' : 'swat');
+        const handsFree = !(jk.chairOn && jk.holdHands);
+        const bodyFree = !(jk.chairOn && jk.holdBody);
+        let kind = r < 0.25 ? 'sides' : r < 0.45 ? 'hug' : r < 0.6 ? 'crouch' : r < 0.8 ? 'face' : 'swat';
+        if (kind === 'crouch' && (jk.chairOn || jk.yankeeOn)) kind = 'hug';
+        if (bodyFree && jk.stamina < 70 && now > (jk.nextSpin || 0) && Math.random() < 0.25) spinDodge(now);
+        else if (handsFree && Math.random() < pGuard) startGuard(now, kind);
         else jk.nextGuard = now + 2500 + Math.random() * 2500;
       } else if (jk.guard !== 'none' && now > jk.guardUntil) endGuard(now);
       if (jk.turnUntil && now > jk.turnUntil) {
@@ -3296,7 +3404,8 @@ function updateJanken(dt) {
     // turning around
     const tgt = now < jk.turnUntil ? jk.turnTarget : jk.facing || 0;
     jk.turnAmt += (tgt - jk.turnAmt) * Math.min(1, dt * 2.5);
-    const spinP = now < (jk.spinUntil || 0) ? (now - jk.spinStart) / 900 : 0;
+    const spinP = now < (jk.spinUntil || 0) ? (now - jk.spinStart) / 1800 : 0;
+    updateChair();
     vrm.scene.rotation.y = mainBaseRotY + Math.PI * jk.turnAmt + Math.PI * 2 * smoothstep(spinP);
     if (tkPose.swatK) tkPose.swatK = Math.max(0, tkPose.swatK - dt * 3);
     tkPose.facing = jk.turnAmt > 0.62 ? 'back' : jk.turnAmt > 0.25 ? 'side' : 'front';
@@ -3406,6 +3515,8 @@ document.querySelectorAll('#tk-cam [data-cam]').forEach((c) => c.addEventListene
 $('btn-keep-limit').addEventListener('click', toggleKeepLimit);
 $('btn-crouch').addEventListener('click', toggleCrouch);
 $('btn-yankee').addEventListener('click', toggleYankee);
+$('btn-chair').addEventListener('click', toggleChair);
+for (const k of ['holdHands', 'holdFeet', 'holdBody']) $(`btn-${k}`).addEventListener('click', () => toggleRule(k));
 document.querySelectorAll('#tk-endless [data-pose]').forEach((c) => c.addEventListener('click', () => setEndlessPose(c.dataset.pose)));
 document.querySelectorAll('#tk-endless [data-facing]').forEach((c) => c.addEventListener('click', () => setEndlessFacing({ front: 0, side: SIDE_TURN, back: BACK_TURN }[c.dataset.facing])));
 $('btn-play-battle').addEventListener('click', () => {
@@ -3589,6 +3700,8 @@ $('opt-aff').addEventListener('change', (e) => aff.setEnabled(e.target.checked))
 $('btn-aff-reset').addEventListener('click', () => {
   if (confirm('このモデルの好感度をリセットしますか？')) aff.reset();
 });
+$('opt-mouth-max').addEventListener('input', (e) => setFaceAdj({ mouthMax: parseInt(e.target.value, 10) / 100 }));
+document.querySelectorAll('#eye-mode .chip').forEach((c) => c.addEventListener('click', () => setFaceAdj({ eyeMode: c.dataset.eye })));
 $('opt-rotate').addEventListener('change', (e) => (controls.autoRotate = e.target.checked));
 $('opt-grid').addEventListener('change', (e) => (grid.visible = e.target.checked));
 $('btn-bg').addEventListener('click', () => {
