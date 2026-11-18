@@ -1331,3 +1331,70 @@ export const JANKEN_MOTIONS = {
     },
   },
 };
+
+// ---------- 座り系の追加モーション ----------
+MOTIONS.push(
+  {
+    id: 'yankee',
+    label: 'ヤンキー座り',
+    icon: '🦵',
+    fn(P, t) {
+      stand(P, t);
+      const br = Math.sin(t * 1.6);
+      P.move(0, -0.44 * P.h, 0.02 * P.h);
+      P.set('hips', 0.15, 0, 0);
+      P.set('leftUpperLeg', -1.75, 0, 0.5);
+      P.set('rightUpperLeg', -1.75, 0, -0.5);
+      P.set('leftLowerLeg', 2.45, 0, 0);
+      P.set('rightLowerLeg', 2.45, 0, 0);
+      P.set('leftFoot', -0.7, 0, -0.35);
+      P.set('rightFoot', -0.7, 0, 0.35);
+      P.set('spine', 0.2 + br * 0.01, 0, 0);
+      P.set('chest', 0.05, 0, 0);
+      // elbows resting on the knees, hands hanging
+      P.set('leftUpperArm', -0.45, -0.25, -1.25);
+      P.set('rightUpperArm', -0.45, 0.25, 1.25);
+      P.set('leftLowerArm', 0, -0.35, 0.25);
+      P.set('rightLowerArm', 0, 0.35, -0.25);
+      P.set('leftHand', 0.3, 0, -0.3);
+      P.set('rightHand', 0.3, 0, 0.3);
+      P.set('neck', -0.15, 0, 0);
+      P.set('head', -0.2, Math.sin(t * 0.5) * 0.12, 0.05);
+      P.hand('both', 'relax');
+      P.face('relaxed', 0.4);
+    },
+  },
+  {
+    id: 'allfours',
+    label: '四つん這い',
+    icon: '🐾',
+    fn(P, t) {
+      stand(P, t);
+      const br = Math.sin(t * 1.4);
+      const sway = Math.sin(t * 0.7);
+      P.move(0, -0.48 * P.h + br * 0.006 * P.h, -0.1 * P.h);
+      P.set('hips', 1.45, sway * 0.03, 0);
+      P.set('spine', -0.2 + br * 0.02, 0, sway * 0.02);
+      P.set('chest', -0.1, 0, 0);
+      // thighs straight down to the knees, shins flat behind
+      P.set('leftUpperLeg', -1.45, 0, 0.06);
+      P.set('rightUpperLeg', -1.45, 0, -0.06);
+      P.set('leftLowerLeg', 1.55, 0, 0);
+      P.set('rightLowerLeg', 1.55, 0, 0);
+      P.set('leftFoot', 0.6, 0, 0);
+      P.set('rightFoot', 0.6, 0, 0);
+      // arms straight down to the floor
+      P.set('leftUpperArm', 0, -1.35, -0.25);
+      P.set('rightUpperArm', 0, 1.35, 0.25);
+      P.set('leftLowerArm', 0, -0.1, 0);
+      P.set('rightLowerArm', 0, 0.1, 0);
+      P.set('leftHand', 0, 0, 1.2);
+      P.set('rightHand', 0, 0, -1.2);
+      // head up, looking ahead
+      P.set('neck', -0.45, 0, 0);
+      P.set('head', -0.45, sway * 0.15, 0);
+      P.hand('both', 'open');
+      P.face('happy', 0.3);
+    },
+  }
+);
