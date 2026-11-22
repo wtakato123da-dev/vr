@@ -406,3 +406,7 @@ body.being-tickled #canvas { animation: wobble 0.18s ease-in-out infinite altern
 #prof-note:empty { display: none; }
 .lib-badge { font-size: 10px; color: var(--muted); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .game-card.locked { opacity: 0.45; }
+
+.export-model { padding: 6px 0; }
+.export-model b { font-size: 15px; }
+#btn-lib-share.accent { background: var(--accent); border-color: var(--accent); }

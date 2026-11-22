@@ -22,12 +22,14 @@ import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.FileProvider
 import androidx.core.content.IntentCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewAssetLoader
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -214,6 +216,47 @@ class MainActivity : ComponentActivity() {
         ).show()
     }
 
+    // ---- exporting a model: JS streams the file in base64 chunks, then we share or save it ----
+    private var exportFile: File? = null
+    private var exportStream: FileOutputStream? = null
+
+    private fun safeName(name: String): String =
+        name.replace(Regex("[\\\\/:*?\"<>|]"), "_").ifBlank { "model.vrm" }
+
+    private fun shareExport(file: File, mime: String) {
+        val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = mime
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivity(Intent.createChooser(send, "モデルを共有"))
+    }
+
+    private fun saveExport(file: File, mime: String) {
+        val ok = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, file.name)
+                    put(MediaStore.Downloads.MIME_TYPE, mime)
+                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/VrmViewer")
+                }
+                val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                    ?: error("insert failed")
+                contentResolver.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out) } }
+                    ?: error("open failed")
+            } else {
+                val dir = File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "VrmViewer").apply { mkdirs() }
+                file.copyTo(File(dir, file.name), overwrite = true)
+            }
+        }.isSuccess
+        Toast.makeText(
+            this,
+            if (ok) "保存しました（ダウンロード/VrmViewer/${file.name}）" else "保存に失敗しました",
+            Toast.LENGTH_LONG
+        ).show()
+    }
+
     /** Methods callable from JavaScript as window.AndroidBridge.* (invoked on a background thread). */
     inner class Bridge {
         @JavascriptInterface
@@ -222,6 +265,31 @@ class MainActivity : ComponentActivity() {
                 pendingKind = if (kind == "vrma") "vrma" else "vrm"
                 // .vrm/.vrma have no registered MIME type on most devices, so allow any file.
                 openDocument.launch(arrayOf("*/*"))
+            }
+        }
+
+        @JavascriptInterface
+        fun exportBegin(name: String) {
+            runCatching { exportStream?.close() }
+            val dir = File(cacheDir, "export").apply { mkdirs() }
+            dir.listFiles()?.forEach { it.delete() }
+            exportFile = File(dir, safeName(name))
+            exportStream = FileOutputStream(exportFile!!)
+        }
+
+        @JavascriptInterface
+        fun exportChunk(base64: String) {
+            exportStream?.write(Base64.decode(base64, Base64.DEFAULT))
+        }
+
+        @JavascriptInterface
+        fun exportEnd(action: String, mime: String) {
+            runCatching { exportStream?.close() }
+            exportStream = null
+            val file = exportFile ?: return
+            runOnUiThread {
+                runCatching { if (action == "share") shareExport(file, mime) else saveExport(file, mime) }
+                    .onFailure { Toast.makeText(this@MainActivity, "書き出しに失敗しました", Toast.LENGTH_SHORT).show() }
             }
         }
 

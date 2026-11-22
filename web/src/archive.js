@@ -1,4 +1,4 @@
-import { unzipSync } from 'fflate';
+import { unzipSync, zipSync, strToU8, strFromU8 } from 'fflate';
 
 const isZip = (u8) => u8.length > 4 && u8[0] === 0x50 && u8[1] === 0x4b && (u8[2] === 0x03 || u8[2] === 0x05);
 const isGlb = (u8) => u8.length > 4 && u8[0] === 0x67 && u8[1] === 0x6c && u8[2] === 0x54 && u8[3] === 0x46; // "glTF"
@@ -52,7 +52,8 @@ export async function readModelEntries(url, name, kind, setStatus) {
   const want = kind === 'vrma' ? /\.vrma$/i : /\.vrm$/i;
   const other = kind === 'vrma' ? /\.vrm$/i : /\.vrma$/i;
   const files = unzipSync(u8, {
-    filter: (f) => !/(^|\/)(__MACOSX|\.)/.test(f.name) && (want.test(f.name) || other.test(f.name) || /\.zip$/i.test(f.name)),
+    filter: (f) =>
+      !/(^|\/)(__MACOSX|\.)/.test(f.name) && (want.test(f.name) || other.test(f.name) || /\.zip$/i.test(f.name) || /vrmviewer\.json$/i.test(f.name)),
   });
 
   // one level of nested zips (common in BOOTH downloads)
@@ -76,11 +77,33 @@ export async function readModelEntries(url, name, kind, setStatus) {
   }
   if (!entries.length) throw new Error('ZIPの中に .vrm / .vrma ファイルが見つかりませんでした');
   entries.sort((a, b) => a[0].localeCompare(b[0]));
+  // settings exported by this app (キャラ情報 / 表情の調整)
+  let meta = null;
+  const metaEntry = Object.entries(files).find(([n]) => /vrmviewer\.json$/i.test(n));
+  if (metaEntry) {
+    try {
+      meta = JSON.parse(strFromU8(metaEntry[1]));
+    } catch {
+      meta = null;
+    }
+  }
   return {
     kind: k,
+    meta,
     files: entries.map(([n, d]) => ({
       name: fixName(baseName(n)),
       data: d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength),
     })),
   };
+}
+
+/** Build a .zip with the model and this app's settings for it. */
+export function buildModelZip(fileName, data, meta) {
+  return zipSync(
+    {
+      [fileName]: new Uint8Array(data),
+      'vrmviewer.json': strToU8(JSON.stringify({ app: 'VrmViewer', version: 1, ...meta }, null, 2)),
+    },
+    { level: 0 }
+  );
 }

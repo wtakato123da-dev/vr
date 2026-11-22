@@ -19,7 +19,7 @@ import {
   mirrorPose,
   JANKEN_MOTIONS,
 } from './motions.js';
-import { readModelEntries } from './archive.js';
+import { readModelEntries, buildModelZip } from './archive.js';
 import { ACTION_MOTIONS, BATTLE_MOTIONS, FG } from './actions.js';
 import { BattleFX } from './battlefx.js';
 import { sfx, isMuted, setMuted, unlockAudio } from './sfx.js';
@@ -36,7 +36,7 @@ const canvas = $('canvas');
 const statusEl = $('status');
 const emptyEl = $('empty');
 const infoEl = $('model-info');
-const panels = ['library', 'expr', 'motion', 'pose', 'settings', 'choose', 'studio', 'duo', 'game'].map((k) => $(`${k}-panel`));
+const panels = ['library', 'expr', 'motion', 'pose', 'settings', 'choose', 'studio', 'duo', 'game', 'export'].map((k) => $(`${k}-panel`));
 
 const bridge = window.AndroidBridge; // injected by the Android app (undefined in a plain browser)
 
@@ -165,6 +165,23 @@ async function openFile(url, name = '', kind = 'vrm') {
     setStatus('モデルを保存中…');
     const recs = [];
     for (const f of r.files) recs.push(await saveModel(f.name, f.data));
+    if (r.meta && recs.length === 1) {
+      // restore キャラ情報 / 表情の調整 exported by this app
+      const rec = recs[0];
+      if (r.meta.profile) {
+        rec.profile = r.meta.profile;
+        await updateModel(rec.id, { profile: r.meta.profile });
+      }
+      if (r.meta.faceAdj) {
+        faceAdj[rec.id] = r.meta.faceAdj;
+        try {
+          localStorage.setItem(FACE_ADJ_KEY, JSON.stringify(faceAdj));
+        } catch {
+          /* ignore */
+        }
+      }
+      libCache.set(rec.id, { ...(libCache.get(rec.id) || {}), ...rec });
+    }
     if (recs.length === 1) return loadVRMData(r.files[0].data, recs[0]);
     setStatus('');
     await showLibrary(recs.map((x) => x.id), `ZIPから ${recs.length} 体のモデルを追加しました。表示するモデルをタップしてください。`);
@@ -377,6 +394,7 @@ function chooseFile(names, kind) {
 const libGrid = $('lib-grid');
 let libEdit = false;
 let libPickPartner = false;
+let libShare = false;
 const libCache = new Map();
 const thumbUrls = new Map();
 
@@ -447,6 +465,10 @@ async function renderLibrary(highlight = []) {
         loadPartner(rec);
         return;
       }
+      if (libShare) {
+        openExport(rec);
+        return;
+      }
       loadFromLibrary(rec);
     });
     libGrid.append(card);
@@ -456,6 +478,8 @@ async function renderLibrary(highlight = []) {
 
 async function showLibrary(highlight = [], note = '') {
   if (!note) libPickPartner = false;
+  libShare = false;
+  $('btn-lib-share').classList.remove('accent');
   const noteEl = $('lib-note');
   noteEl.textContent = note;
   noteEl.hidden = !note;
@@ -470,6 +494,90 @@ $('btn-lib-duo').addEventListener('click', () => {
   libPickPartner = true;
   showLibrary([], '👯 2体モード：相方にするモデルをタップしてください（同じモデルでもOK）');
 });
+
+$('btn-lib-share').addEventListener('click', () => {
+  libShare = !libShare;
+  libEdit = false;
+  $('btn-lib-share').classList.toggle('accent', libShare);
+  const note = $('lib-note');
+  note.textContent = libShare ? '📤 書き出すモデルをタップしてください' : '';
+  note.hidden = !libShare;
+});
+
+// ---------- export (share / save a model) ----------
+let exportRec = null;
+let exportFmt = 'vrm';
+function openExport(rec) {
+  exportRec = rec;
+  $('export-name').textContent = rec.title || rec.fileName || '(無題)';
+  $('export-badge').textContent = profileBadge(rec.profile) || 'キャラ情報：未設定';
+  panels.forEach((p) => (p.hidden = true));
+  $('export-panel').hidden = false;
+}
+function baseFileName(rec) {
+  const n = (rec.fileName || rec.title || 'model').replace(/\.(vrm|zip)$/i, '');
+  return n.replace(/[\\/:*?"<>|]/g, '_') || 'model';
+}
+function bytesToBase64(u8) {
+  let bin = '';
+  const step = 0x8000;
+  for (let i = 0; i < u8.length; i += step) bin += String.fromCharCode.apply(null, u8.subarray(i, i + step));
+  return btoa(bin);
+}
+async function doExport(action) {
+  if (!exportRec) return;
+  try {
+    setStatus('書き出し中…');
+    const data = await getModelData(exportRec.id);
+    if (!data) throw new Error('保存データが見つかりません');
+    const base = baseFileName(exportRec);
+    let bytes;
+    let name;
+    let mime;
+    if (exportFmt === 'zip') {
+      const meta = { title: exportRec.title || '', profile: exportRec.profile || null, faceAdj: faceAdj[exportRec.id] || null };
+      bytes = buildModelZip(`${base}.vrm`, data, meta);
+      name = `${base}.zip`;
+      mime = 'application/zip';
+    } else {
+      bytes = new Uint8Array(data);
+      name = `${base}.vrm`;
+      mime = 'application/octet-stream';
+    }
+    if (bridge && bridge.exportBegin) {
+      bridge.exportBegin(name);
+      const CH = 512 * 1024;
+      for (let i = 0; i < bytes.length; i += CH) {
+        bridge.exportChunk(bytesToBase64(bytes.subarray(i, i + CH)));
+        if ((i / CH) % 8 === 7) {
+          setStatus(`書き出し中… ${Math.round((i / bytes.length) * 100)}%`);
+          await new Promise((r) => setTimeout(r, 0));
+        }
+      }
+      bridge.exportEnd(action, mime);
+    } else {
+      // plain browser: download it
+      const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    }
+    setStatus(`「${name}」を書き出しました`);
+  } catch (err) {
+    console.error(err);
+    setStatus('書き出し失敗: ' + (err && err.message ? err.message : err), true);
+  }
+}
+document.querySelectorAll('#export-fmt .chip').forEach((c) =>
+  c.addEventListener('click', () => {
+    exportFmt = c.dataset.fmt;
+    document.querySelectorAll('#export-fmt .chip').forEach((x) => x.classList.toggle('active', x === c));
+  })
+);
+$('btn-export-share').addEventListener('click', () => doExport('share'));
+$('btn-export-save').addEventListener('click', () => doExport('save'));
 
 $('btn-lib-edit').addEventListener('click', (e) => {
   libEdit = !libEdit;
