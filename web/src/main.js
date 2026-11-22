@@ -190,6 +190,7 @@ async function loadFromLibrary(rec) {
 let currentModelId = null;
 
 async function loadVRMData(buf, rec) {
+  if (rec && rec.id && !rec.unsaved) libCache.set(rec.id, { ...(libCache.get(rec.id) || {}), ...rec });
   setStatus('VRMを読み込み中…');
   try {
     const gltf = await loader.parseAsync(buf, '');
@@ -228,6 +229,7 @@ async function loadVRMData(buf, rec) {
     if (rec && !rec.thumb && !rec.unsaved) setTimeout(() => captureThumb(rec), 900);
     aff.onModelLoaded(currentModelId);
     renderFaceAdj();
+    renderProfile();
     if (lastVrmaUrl) await loadVRMA(lastVrmaUrl, true);
   } catch (err) {
     console.error(err);
@@ -419,6 +421,13 @@ async function renderLibrary(highlight = []) {
     nm.className = 'lib-name';
     nm.textContent = rec.title || rec.fileName || '(無題)';
     card.append(th, nm);
+    const badge = profileBadge(rec.profile);
+    if (badge) {
+      const bd = document.createElement('div');
+      bd.className = 'lib-badge';
+      bd.textContent = badge;
+      card.append(bd);
+    }
     if (libEdit) {
       const del = document.createElement('div');
       del.className = 'lib-del';
@@ -688,6 +697,73 @@ function scaleExpr(src, k) {
 function mergeMax(dst, src) {
   for (const n in src) dst[n] = Math.max(dst[n] || 0, src[n]);
   return dst;
+}
+
+// ---------- キャラ情報 (kind / gender / apparent age), saved with the model ----------
+const PROFILE_OPTS = {
+  kind: [['human', '🧑人間'], ['robot', '🤖ロボット'], ['other', '✨その他']],
+  gender: [['female', '♀女性'], ['male', '♂男性'], ['other', 'その他']],
+  age: [['adult', '大人'], ['young', '幼い']],
+};
+function currentProfile() {
+  const r = libCache.get(currentModelId);
+  return (r && r.profile) || {};
+}
+function profileBadge(p) {
+  if (!p) return '';
+  const pick = (k) => {
+    const o = PROFILE_OPTS[k].find(([v]) => v === p[k]);
+    return o ? o[1] : '';
+  };
+  return [pick('kind'), pick('gender'), pick('age')].filter(Boolean).join(' ');
+}
+function setProfile(key, val) {
+  if (!currentModelId) return setStatus('先にモデルを開いてください', true);
+  const r = libCache.get(currentModelId) || { id: currentModelId };
+  r.profile = { ...(r.profile || {}), [key]: val };
+  libCache.set(currentModelId, r);
+  updateModel(currentModelId, { profile: r.profile });
+  renderProfile();
+}
+function renderProfile() {
+  const p = currentProfile();
+  for (const key of Object.keys(PROFILE_OPTS)) {
+    const box = $(`prof-${key}`);
+    box.innerHTML = '';
+    for (const [val, label] of PROFILE_OPTS[key]) {
+      const b = chip(label, () => setProfile(key, val), 'round');
+      if (p[key] === val) b.classList.add('active');
+      box.append(b);
+    }
+  }
+  $('prof-note').textContent = !p.age
+    ? '見た目の年齢が未設定です（くすぐりゲームを遊ぶには設定が必要です）'
+    : p.age === 'young'
+      ? '幼い見た目のキャラでは、くすぐり系のゲームは遊べません'
+      : '';
+  // game panel availability
+  const young = p.age === 'young';
+  for (const id of ['btn-play-janken', 'btn-play-endless']) $(id).classList.toggle('locked', young);
+}
+// tickle games need the apparent age set, and are not available for young-looking characters
+function canTickleGame() {
+  const p = currentProfile();
+  if (!vrm) {
+    setStatus('先にモデルを開いてください', true);
+    return false;
+  }
+  if (p.age === 'young') {
+    setStatus('幼い見た目のキャラでは、くすぐり系のゲームは遊べません', true);
+    return false;
+  }
+  if (!p.age) {
+    panels.forEach((x) => (x.hidden = true));
+    $('settings-panel').hidden = false;
+    $('prof-section').scrollIntoView({ block: 'start' });
+    setStatus('遊ぶ前に「キャラ情報」で見た目の年齢などを設定してください', true);
+    return false;
+  }
+  return true;
 }
 
 // ---------- per-model face adjustments ----------
@@ -3509,8 +3585,8 @@ HANDS.forEach((h) => {
   $('jk-hands').append(b);
 });
 $('btn-jk-quit').addEventListener('click', endJanken);
-$('btn-play-janken').addEventListener('click', startJanken);
-$('btn-play-endless').addEventListener('click', startEndless);
+$('btn-play-janken').addEventListener('click', () => canTickleGame() && startJanken());
+$('btn-play-endless').addEventListener('click', () => canTickleGame() && startEndless());
 document.querySelectorAll('#tk-cam [data-cam]').forEach((c) => c.addEventListener('click', () => tickleCamera(c.dataset.cam)));
 $('btn-keep-limit').addEventListener('click', toggleKeepLimit);
 $('btn-crouch').addEventListener('click', toggleCrouch);
