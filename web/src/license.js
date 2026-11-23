@@ -79,4 +79,10 @@ export function licenseFromJson(json) {
   return { level: 'unknown', items: [], url: '' };
 }
 
+/** Same summary from three-vrm's parsed vrm.meta. */
+export function licenseFromMeta(meta) {
+  if (!meta) return { level: 'unknown', items: [], url: '' };
+  return licenseFromJson({ extensions: meta.metaVersion === '0' ? { VRM: { meta } } : { VRMC_vrm: { meta } } });
+}
+
 export const LICENSE_LABEL = { free: '✅ 完全に使用可', limited: '⚠ 制限あり', unknown: '❓ 不明' };

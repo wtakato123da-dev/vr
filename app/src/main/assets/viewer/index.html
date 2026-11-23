@@ -37,9 +37,23 @@
     <button class="chip round" data-f="limited">⚠ 制限あり</button>
     <button class="chip round" data-f="unknown">❓ 不明</button>
   </div>
-  <div id="lib-filter-hint" class="hint" hidden>モデルに書かれた利用条件で、アバター利用・商用・暴力表現・性的表現・再配布・改変がすべてOK、追加の規約もないモデルです。詳しくは「📤共有」からモデルをタップすると見られます。</div>
+  <div class="hint lib-lic-hint">サムネイル右下の ✅／⚠／❓ をタップすると利用条件が見られます。</div>
+  <div id="lib-filter-hint" class="hint" hidden>モデルに書かれた利用条件で、アバター利用・商用・暴力表現・性的表現・再配布・改変がすべてOK、追加の規約もないモデルです。条件の詳細はマークをタップすると見られます。</div>
   <div id="lib-grid" class="lib-grid"></div>
   <div class="hint">開いたモデルは自動でここに保存されます。「整理」から削除できます。</div>
+</div>
+
+<!-- 利用条件 -->
+<div id="license-panel" class="panel" hidden>
+  <div class="panel-head"><span>📜 利用条件</span><button class="small close">✕</button></div>
+  <div class="export-model"><b id="license-name"></b><div id="license-author" class="muted"></div></div>
+  <div id="license-detail" class="lic-box"></div>
+  <div class="row">
+    <button id="btn-license-open" class="small accent">このモデルを開く</button>
+    <button id="btn-license-share" class="small">📤 共有</button>
+    <button id="btn-license-back" class="small">← 一覧</button>
+  </div>
+  <div class="hint">モデルのファイルに書かれた条件を表示しています。配布ページに別の規約がある場合もあるので、あわせて確認してください。</div>
 </div>
 
 <!-- 書き出し -->
@@ -296,6 +310,8 @@
     <button id="btn-view-upper" class="small">上半身</button>
     <button id="btn-view-full" class="small">全身</button>
   </div>
+  <div class="sub-head">📜 利用条件（このモデル）</div>
+  <div id="settings-license" class="lic-box"></div>
   <div id="prof-section" class="sub-head">キャラ情報（このモデル用）</div>
   <div class="prof-row"><span class="muted">種類</span><span id="prof-kind" class="chip-row"></span></div>
   <div class="prof-row"><span class="muted">性別</span><span id="prof-gender" class="chip-row"></span></div>

@@ -420,3 +420,6 @@ body.being-tickled #canvas { animation: wobble 0.18s ease-in-out infinite altern
 .lic-head.free { color: #6fdc8c; } .lic-head.limited { color: #ffc35c; } .lic-head.unknown { color: var(--muted); }
 .lic-link { display: inline-block; margin-top: 4px; color: var(--accent); }
 .lic-warn { margin-top: 4px; color: #ffc35c; }
+
+.lib-lic { right: 0; bottom: 0; font-size: 16px; padding: 5px 6px; border-radius: 8px; cursor: pointer; }
+.lib-lic-hint { margin: 0 0 6px; }

@@ -20,7 +20,7 @@ import {
   JANKEN_MOTIONS,
 } from './motions.js';
 import { readModelEntries, buildModelZip } from './archive.js';
-import { LICENSE_LABEL } from './license.js';
+import { LICENSE_LABEL, licenseFromMeta } from './license.js';
 import { ACTION_MOTIONS, BATTLE_MOTIONS, FG } from './actions.js';
 import { BattleFX } from './battlefx.js';
 import { sfx, isMuted, setMuted, unlockAudio } from './sfx.js';
@@ -37,7 +37,7 @@ const canvas = $('canvas');
 const statusEl = $('status');
 const emptyEl = $('empty');
 const infoEl = $('model-info');
-const panels = ['library', 'expr', 'motion', 'pose', 'settings', 'choose', 'studio', 'duo', 'game', 'export'].map((k) => $(`${k}-panel`));
+const panels = ['library', 'expr', 'motion', 'pose', 'settings', 'choose', 'studio', 'duo', 'game', 'export', 'license'].map((k) => $(`${k}-panel`));
 
 const bridge = window.AndroidBridge; // injected by the Android app (undefined in a plain browser)
 
@@ -365,6 +365,7 @@ function showInfo(fileName) {
   add('作者', authors);
   add('形式', version);
   add('ライセンス', meta.licenseUrl || meta.licenseName || '');
+  renderLicenseList($('settings-license'), licenseFromMeta(meta));
 }
 
 // Let the user pick one file when an archive contains several models.
@@ -500,6 +501,12 @@ async function renderLibrary(highlight = []) {
       const lb = document.createElement('div');
       lb.className = `lib-lic ${lv}`;
       lb.textContent = { free: '✅', limited: '⚠', unknown: '❓' }[lv];
+      lb.title = '利用条件を見る';
+      lb.addEventListener('click', (e) => {
+        if (libEdit || libPickPartner) return;
+        e.stopPropagation();
+        openLicense(rec);
+      });
       th.append(lb);
     }
     const badge = profileBadge(rec.profile);
@@ -615,6 +622,19 @@ function renderLicenseList(el, lic) {
     el.append(w);
   }
 }
+let licenseRec = null;
+function openLicense(rec) {
+  licenseRec = rec;
+  $('license-name').textContent = rec.title || rec.fileName || '(無題)';
+  $('license-author').textContent = rec.author ? `作者：${rec.author}` : '';
+  renderLicenseList($('license-detail'), rec.license);
+  panels.forEach((p) => (p.hidden = true));
+  $('license-panel').hidden = false;
+}
+$('btn-license-open').addEventListener('click', () => licenseRec && loadFromLibrary(licenseRec));
+$('btn-license-share').addEventListener('click', () => licenseRec && openExport(licenseRec));
+$('btn-license-back').addEventListener('click', () => showLibrary());
+
 function baseFileName(rec) {
   const n = (rec.fileName || rec.title || 'model').replace(/\.(vrm|zip)$/i, '');
   return n.replace(/[\\/:*?"<>|]/g, '_') || 'model';
