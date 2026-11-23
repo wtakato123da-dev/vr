@@ -1,6 +1,8 @@
 // Model library stored in IndexedDB: every opened VRM is kept (with its thumbnail)
 // so it can be picked again from a picture grid.
 
+import { licenseFromJson } from './license.js';
+
 const DB_NAME = 'vrm-viewer';
 const DB_VERSION = 1;
 let dbPromise = null;
@@ -60,7 +62,7 @@ function contentId(buf) {
 
 /** Read title/author/thumbnail straight from the GLB JSON without building the model. */
 export function extractVrmInfo(buf) {
-  const info = { title: '', author: '', thumb: null };
+  const info = { title: '', author: '', thumb: null, license: null };
   try {
     const dv = new DataView(buf);
     if (dv.getUint32(0, true) !== 0x46546c67) return info; // "glTF"
@@ -68,6 +70,7 @@ export function extractVrmInfo(buf) {
     const json = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jsonLen)));
     const binStart = 20 + jsonLen + 8;
     const ext = json.extensions || {};
+    info.license = licenseFromJson(json);
     let imageIndex;
     if (ext.VRMC_vrm) {
       const m = ext.VRMC_vrm.meta || {};
@@ -118,6 +121,7 @@ export async function saveModel(fileName, buf) {
         title: info.title || (existing && existing.title) || '',
         author: info.author || (existing && existing.author) || '',
         thumb: info.thumb || (existing && existing.thumb) || null,
+        license: info.license || (existing && existing.license) || null,
         size: buf.byteLength,
         addedAt: existing ? existing.addedAt : now,
         lastUsed: now,

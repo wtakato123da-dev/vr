@@ -20,6 +20,7 @@ import {
   JANKEN_MOTIONS,
 } from './motions.js';
 import { readModelEntries, buildModelZip } from './archive.js';
+import { LICENSE_LABEL } from './license.js';
 import { ACTION_MOTIONS, BATTLE_MOTIONS, FG } from './actions.js';
 import { BattleFX } from './battlefx.js';
 import { sfx, isMuted, setMuted, unlockAudio } from './sfx.js';
@@ -28,7 +29,7 @@ import { STAGES, buildStage, disposeStage } from './stages.js';
 import { Affection } from './affection.js';
 import { makeProp } from './props.js';
 import { limitEyeClosing, applyFaceAdjust } from './eyes.js';
-import { listModels, saveModel, getModelData, updateModel, deleteModel } from './library.js';
+import { listModels, saveModel, getModelData, updateModel, deleteModel, extractVrmInfo } from './library.js';
 
 // ---------- DOM ----------
 const $ = (id) => document.getElementById(id);
@@ -395,6 +396,58 @@ const libGrid = $('lib-grid');
 let libEdit = false;
 let libPickPartner = false;
 let libShare = false;
+let libFilter = 'all';
+try {
+  libFilter = localStorage.getItem('vrmviewer.libFilter') || 'all';
+} catch {
+  /* ignore */
+}
+let licBackfill = false;
+
+// Older library entries were saved before license info was kept: read it once from the stored file.
+async function backfillLicenses(recs) {
+  if (licBackfill) return;
+  const todo = recs.filter((r) => r.license === undefined);
+  if (!todo.length) return;
+  licBackfill = true;
+  try {
+    for (const r of todo) {
+      const data = await getModelData(r.id);
+      const lic = data ? extractVrmInfo(data).license : null;
+      r.license = lic;
+      await updateModel(r.id, { license: lic });
+      libCache.set(r.id, r);
+    }
+  } finally {
+    licBackfill = false;
+  }
+  if (!$('library-panel').hidden) renderLibrary();
+}
+
+const licLevel = (rec) => (rec.license && rec.license.level) || 'unknown';
+
+function renderLibFilter(recs) {
+  const box = $('lib-filter');
+  const count = { all: recs.length, free: 0, limited: 0, unknown: 0 };
+  for (const r of recs) count[licLevel(r)]++;
+  box.querySelectorAll('.chip').forEach((c) => {
+    const k = c.dataset.f;
+    c.classList.toggle('active', k === libFilter);
+    c.textContent = `${k === 'all' ? 'すべて' : LICENSE_LABEL[k]} ${count[k]}`;
+  });
+  $('lib-filter-hint').hidden = libFilter !== 'free';
+}
+document.querySelectorAll('#lib-filter .chip').forEach((c) =>
+  c.addEventListener('click', () => {
+    libFilter = c.dataset.f;
+    try {
+      localStorage.setItem('vrmviewer.libFilter', libFilter);
+    } catch {
+      /* ignore */
+    }
+    renderLibrary();
+  })
+);
 const libCache = new Map();
 const thumbUrls = new Map();
 
@@ -415,6 +468,8 @@ async function renderLibrary(highlight = []) {
     // newly added (e.g. from a ZIP) first
     recs.sort((a, b) => highlight.includes(b.id) - highlight.includes(a.id));
   }
+  renderLibFilter(recs);
+  backfillLicenses(recs);
   libGrid.innerHTML = '';
   const add = document.createElement('button');
   add.className = 'lib-card lib-add';
@@ -422,6 +477,7 @@ async function renderLibrary(highlight = []) {
   add.addEventListener('click', () => pickFile('vrm'));
   libGrid.append(add);
   for (const rec of recs) {
+    if (libFilter !== 'all' && licLevel(rec) !== libFilter) continue;
     const card = document.createElement('button');
     card.className = 'lib-card';
     if (rec.id === currentModelId) card.classList.add('current');
@@ -439,6 +495,13 @@ async function renderLibrary(highlight = []) {
     nm.className = 'lib-name';
     nm.textContent = rec.title || rec.fileName || '(無題)';
     card.append(th, nm);
+    if (rec.license !== undefined) {
+      const lv = licLevel(rec);
+      const lb = document.createElement('div');
+      lb.className = `lib-lic ${lv}`;
+      lb.textContent = { free: '✅', limited: '⚠', unknown: '❓' }[lv];
+      th.append(lb);
+    }
     const badge = profileBadge(rec.profile);
     if (badge) {
       const bd = document.createElement('div');
@@ -511,8 +574,46 @@ function openExport(rec) {
   exportRec = rec;
   $('export-name').textContent = rec.title || rec.fileName || '(無題)';
   $('export-badge').textContent = profileBadge(rec.profile) || 'キャラ情報：未設定';
+  renderLicenseList($('export-license'), rec.license);
   panels.forEach((p) => (p.hidden = true));
   $('export-panel').hidden = false;
+}
+function renderLicenseList(el, lic) {
+  el.innerHTML = '';
+  const head = document.createElement('div');
+  head.className = `lic-head ${(lic && lic.level) || 'unknown'}`;
+  head.textContent = LICENSE_LABEL[(lic && lic.level) || 'unknown'];
+  el.append(head);
+  if (!lic || !lic.items.length) {
+    const d = document.createElement('div');
+    d.className = 'muted';
+    d.textContent = 'このファイルには利用条件が書かれていません。配布元のページで確認してください。';
+    el.append(d);
+    return;
+  }
+  for (const it of lic.items) {
+    const row = document.createElement('div');
+    row.className = 'lic-row';
+    const mark = it.info ? '・' : it.ok === true ? '✅' : it.ok === false ? '❌' : '❓';
+    row.textContent = `${mark} ${it.label}：${it.text}`;
+    el.append(row);
+  }
+  if (lic.url) {
+    const a = document.createElement('a');
+    a.href = lic.url;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.textContent = '📜 規約のページを開く';
+    a.className = 'lic-link';
+    el.append(a);
+  }
+  const redist = lic.items.find((i) => i.label === '再配布');
+  if (redist && redist.ok !== true) {
+    const w = document.createElement('div');
+    w.className = 'lic-warn';
+    w.textContent = '⚠ 再配布が認められていない（または不明な）モデルです。他の人に渡す前に規約を確認してください。';
+    el.append(w);
+  }
 }
 function baseFileName(rec) {
   const n = (rec.fileName || rec.title || 'model').replace(/\.(vrm|zip)$/i, '');

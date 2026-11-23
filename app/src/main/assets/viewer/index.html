@@ -31,6 +31,13 @@
   <div class="panel-head"><span>モデル一覧</span>
     <span><button id="btn-lib-share" class="small">📤共有</button><button id="btn-lib-duo" class="small">👯 2体</button><button id="btn-lib-edit" class="small">整理</button><button class="small close">✕</button></span></div>
   <div id="lib-note" class="note" hidden></div>
+  <div id="lib-filter" class="chip-row lib-filter">
+    <button class="chip round" data-f="all">すべて</button>
+    <button class="chip round" data-f="free">✅ 完全に使用可</button>
+    <button class="chip round" data-f="limited">⚠ 制限あり</button>
+    <button class="chip round" data-f="unknown">❓ 不明</button>
+  </div>
+  <div id="lib-filter-hint" class="hint" hidden>モデルに書かれた利用条件で、アバター利用・商用・暴力表現・性的表現・再配布・改変がすべてOK、追加の規約もないモデルです。詳しくは「📤共有」からモデルをタップすると見られます。</div>
   <div id="lib-grid" class="lib-grid"></div>
   <div class="hint">開いたモデルは自動でここに保存されます。「整理」から削除できます。</div>
 </div>
@@ -39,6 +46,7 @@
 <div id="export-panel" class="panel" hidden>
   <div class="panel-head"><span>📤 モデルを書き出す</span><button class="small close">✕</button></div>
   <div class="export-model"><b id="export-name"></b><div id="export-badge" class="muted"></div></div>
+  <div id="export-license" class="lic-box"></div>
   <div class="sub-head">形式</div>
   <div id="export-fmt" class="chip-row">
     <button class="chip round active" data-fmt="vrm">.vrm（モデルだけ）</button>
