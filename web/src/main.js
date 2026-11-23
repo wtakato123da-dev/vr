@@ -403,7 +403,33 @@ try {
 } catch {
   /* ignore */
 }
+let libSort = 'recent';
+try {
+  libSort = localStorage.getItem('vrmviewer.libSort') || 'recent';
+} catch {
+  /* ignore */
+}
 let licBackfill = false;
+
+// Higher = better terms: 完全に使用可 first, then more ✅ and fewer ❌.
+function licScore(rec) {
+  const lic = rec.license;
+  if (!lic || !lic.items.length) return -1000;
+  let s = { free: 1000, limited: 0, unknown: -500 }[lic.level] || 0;
+  for (const it of lic.items) if (!it.info) s += it.ok === true ? 10 : it.ok === false ? -10 : 0;
+  return s;
+}
+document.querySelectorAll('#lib-sort .chip').forEach((c) =>
+  c.addEventListener('click', () => {
+    libSort = c.dataset.s;
+    try {
+      localStorage.setItem('vrmviewer.libSort', libSort);
+    } catch {
+      /* ignore */
+    }
+    renderLibrary();
+  })
+);
 
 // Older library entries were saved before license info was kept: read it once from the stored file.
 async function backfillLicenses(recs) {
@@ -465,6 +491,8 @@ function thumbUrl(rec) {
 async function renderLibrary(highlight = []) {
   const recs = await listModels();
   for (const r of recs) libCache.set(r.id, r);
+  if (libSort === 'license') recs.sort((a, b) => licScore(b) - licScore(a));
+  document.querySelectorAll('#lib-sort .chip').forEach((c) => c.classList.toggle('active', c.dataset.s === libSort));
   if (highlight.length) {
     // newly added (e.g. from a ZIP) first
     recs.sort((a, b) => highlight.includes(b.id) - highlight.includes(a.id));
