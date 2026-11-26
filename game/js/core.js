@@ -6,7 +6,7 @@ const G=window.GAME=window.GAME||{};
 const D=G.def=G.def||{};
 const CATS=['maps','tilesets','items','skills','abilities','jobs','chars','enemies','groups','encounters','shops','events',
   'gems','songs','sprites','monsters','equipCats','forge','statuses','elements','commands','vehicles','bgs','credits',
-  'text','config','rules','npcHeads','npcBodies','recipes','portraits'];
+  'text','config','rules','npcHeads','npcBodies','recipes','portraits','sfx','fx'];
 for(const k of CATS)D[k]=D[k]||{};
 G.W=512;G.H=448;G.TS=32;
 G.FF='"DotGothic16","Hiragino Kaku Gothic ProN","Yu Gothic",monospace';
