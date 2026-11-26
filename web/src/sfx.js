@@ -153,6 +153,45 @@ export const sfx = {
     tone(500, 300, 0.35, 0.2, 'triangle');
     tone(380, 200, 0.45, 0.2, 'triangle', 0.3);
   },
+  shot(kind = 'pistol') {
+    if (kind === 'shotgun') {
+      burst(500, 0.6, 0.28, 0.75, 'lowpass');
+      burst(2200, 0.5, 0.12, 0.3);
+      tone(140, 40, 0.25, 0.4);
+    } else if (kind === 'mg') {
+      burst(1400, 0.7, 0.05, 0.35);
+      tone(260, 90, 0.05, 0.25, 'square');
+    } else {
+      burst(1100, 0.6, 0.09, 0.45);
+      tone(320, 80, 0.08, 0.3, 'square');
+    }
+  },
+  empty() {
+    tone(1500, 1400, 0.03, 0.15, 'square');
+  },
+  reload(stage = 0) {
+    if (stage >= 1) {
+      tone(700, 1100, 0.05, 0.2, 'square');
+      tone(1200, 1500, 0.04, 0.15, 'square', 0.07);
+    } else tone(500, 350, 0.06, 0.18, 'square');
+  },
+  enemyShot() {
+    tone(900, 300, 0.12, 0.12, 'sawtooth');
+  },
+  hitMark() {
+    tone(1800, 1700, 0.03, 0.08, 'triangle');
+  },
+  explode(size = 1) {
+    burst(260, 0.7, 0.35 + size * 0.15, 0.55 + size * 0.1, 'lowpass');
+    tone(110, 35, 0.4 + size * 0.1, 0.45);
+  },
+  pickup() {
+    tone(660, 990, 0.08, 0.2, 'triangle');
+    tone(990, 1320, 0.1, 0.2, 'triangle', 0.08);
+  },
+  alarm() {
+    for (let i = 0; i < 3; i++) tone(520, 760, 0.22, 0.18, 'sawtooth', i * 0.3);
+  },
   throwHit() {
     burst(180, 1, 0.3, 0.7, 'lowpass');
     tone(120, 40, 0.35, 0.5);

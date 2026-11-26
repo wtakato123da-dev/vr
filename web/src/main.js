@@ -27,6 +27,7 @@ import { sfx, isMuted, setMuted, unlockAudio } from './sfx.js';
 import { Partner } from './partner.js';
 import { STAGES, buildStage, disposeStage } from './stages.js';
 import { Affection } from './affection.js';
+import { Shooter } from './shooter.js';
 import { makeProp } from './props.js';
 import { limitEyeClosing, applyFaceAdjust } from './eyes.js';
 import { listModels, saveModel, getModelData, updateModel, deleteModel, extractVrmInfo } from './library.js';
@@ -887,7 +888,7 @@ function headScreenPos() {
 }
 
 function playOneShot(id, seconds) {
-  if (!vrm || vrmaAction) return;
+  if (!vrm || vrmaAction || shooter.active) return;
   const m = [...MOTIONS, ...ACTION_MOTIONS].find((x) => x.id === id);
   if (!m || m === motion) return;
   const saved = motion;
@@ -1129,7 +1130,8 @@ function animate() {
     prevMotionTime += gdt * speed;
     if (blend < 1) blend = Math.min(1, blend + gdt / (motion.blendIn || 0.35));
     const facing = partner.vrm && duo.layout === 'face';
-    if (vrm.lookAt) vrm.lookAt.target = facing ? partner.headNode() : opts.lookAt ? camera : null;
+    if (vrm.lookAt) vrm.lookAt.target = shooter.active ? null : facing ? partner.headNode() : opts.lookAt ? camera : null;
+    shooter.update(dt);
     if (mixer && vrmaAction) {
       vrmaAction.timeScale = speed;
       mixer.update(dt);
@@ -3860,6 +3862,46 @@ $('btn-play-battle').addEventListener('click', () => {
     showLibrary([], '⚔️ 対戦相手にするモデルをタップしてください');
   }
 });
+// ---------- 🔫 ガンアクション ----------
+let shooterAutoStage = false;
+const shooter = new Shooter({
+  scene,
+  camera,
+  controls,
+  fx: fx3,
+  vrm: () => vrm,
+  partnerVrm: () => partner.vrm,
+  hipsY: () => (hipsRest ? hipsRest.y : 0.9),
+  baseRotY: () => mainBaseRotY,
+  setMotion: (m) => forceMotion(m),
+  react: (kind, dur) => (reaction = { fn: REACTIONS[kind], t: 0, dur }),
+  playerName: () => battleName(libCache.get(currentModelId), 'あなた'),
+  prepareStage: () => {
+    shooterAutoStage = false;
+    if (currentStage === 'none') {
+      const pool = STAGES.filter((st) => st.id !== 'none');
+      setStage(pool[Math.floor(Math.random() * pool.length)].id, false);
+      shooterAutoStage = true;
+    }
+  },
+  restoreStage: () => {
+    if (shooterAutoStage) setStage('none', false);
+    shooterAutoStage = false;
+  },
+  onExit: () => {
+    reaction = null;
+    if (partner.vrm) applyDuoLayout();
+    frameModel();
+    selectMotion(MOTIONS[0]);
+  },
+});
+$('btn-play-shooter').addEventListener('click', () => {
+  if (!vrm) return setStatus('先にモデルを開いてください', true);
+  if (vrmaAction) stopVRMA();
+  panels.forEach((p) => (p.hidden = true));
+  shooter.start();
+});
+
 $('btn-play-view').addEventListener('click', () => {
   resetCamera();
   $('game-panel').hidden = true;
@@ -4075,6 +4117,7 @@ window.viewer = {
   loadVRMA: (url, name) => openFile(url, name || '', 'vrma'),
   setStatus,
   // for testing
+  _shooter: () => shooter,
   _select: (id) => selectMotion(MOTIONS.find((m) => m.id === id)),
   _motions: MOTIONS,
   _battle: () => battle,

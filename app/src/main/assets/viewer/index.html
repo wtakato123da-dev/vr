@@ -229,6 +229,47 @@
 </div>
 <button id="btn-duo" hidden>👯</button>
 
+<!-- ガンアクション -->
+<div id="sh-touch" hidden></div>
+<div id="sh-cross" hidden><span></span></div>
+<div id="sh-hurt"></div>
+<div id="sh-dir"></div>
+<div id="sh-arrows"></div>
+<div id="sh-hud" hidden>
+  <div class="sh-top">
+    <div class="sh-me"><div id="sh-name" class="hp-name"></div><div class="hp-bar"><div id="sh-hp" class="hp-fill"></div></div></div>
+    <div class="sh-mid"><div id="sh-wave">READY</div><div id="sh-left"></div></div>
+    <div class="sh-sc"><div id="sh-score">0</div><div id="sh-combo"></div></div>
+    <button id="sh-quit" class="small">✕</button>
+  </div>
+  <div id="sh-boss" hidden><span>BOSS</span><div class="hp-bar"><div id="sh-boss-hp" class="hp-fill boss"></div></div></div>
+</div>
+<div id="sh-say" hidden></div>
+<div id="sh-help" hidden><b>🔫 ガンアクション</b><br>左のスティック：移動　画面をなぞる：視点・ねらい<br>
+<b>撃つ</b>ボタンは押したままなぞると、撃ちながらねらえます<br>回避（転がり中は弾が当たらない）・ジャンプ・リロード・武器切替<br>ウェーブをクリアすると回復＆新しい武器が手に入ります</div>
+<div id="sh-pad" hidden>
+  <div id="sh-stick"><div id="sh-knob"></div></div>
+  <div class="sh-right">
+    <div class="sh-ammo-box"><div id="sh-wname"></div><div id="sh-ammo"></div></div>
+    <div class="sh-btns">
+      <button id="sh-weapon">🔄<span>武器</span></button>
+      <button id="sh-reload">🔃<span>リロード</span></button>
+      <button id="sh-jump">⤴️<span>ジャンプ</span></button>
+      <button id="sh-roll">💨<span>回避</span></button>
+      <button id="sh-fire">🔥<span>撃つ</span></button>
+    </div>
+  </div>
+</div>
+<div id="sh-wpop" hidden></div>
+<div id="sh-banner" hidden></div>
+<div id="sh-result" hidden>
+  <div class="sh-r-title">RESULT</div>
+  <div class="sh-r-score" id="sh-r-score">0</div>
+  <div class="sh-r-row"><span id="sh-r-wave"></span>・撃破 <span id="sh-r-kills"></span></div>
+  <div id="sh-r-best"></div>
+  <div class="row"><button id="sh-again" class="accent">もう一回</button><button id="sh-end">やめる</button></div>
+</div>
+
 <!-- 遊ぶ -->
 <div id="game-panel" class="panel" hidden>
   <div class="panel-head"><span>🎮 遊ぶ</span><button class="small close">✕</button></div>
@@ -236,6 +277,7 @@
     <button id="btn-play-janken" class="game-card"><span class="ic">✊✌️✋</span><b>じゃんけん</b><small>勝ったらくすぐりの刑！負けたらくすぐられの刑…</small></button>
     <button id="btn-play-endless" class="game-card"><span class="ic">♾️🪶</span><b>くすぐりエンドレス</b><small>時間無制限！ガードを崩してひたすらこちょこちょ</small></button>
     <button id="btn-play-battle" class="game-card"><span class="ic">⚔️</span><b>カンフー対戦</b><small>相方を選んで格ゲー風バトル</small></button>
+    <button id="btn-play-shooter" class="game-card"><span class="ic">🔫</span><b>ガンアクション</b><small>迫りくるロボット軍団をキャラと撃退！ウェーブ制</small></button>
     <button id="btn-play-view" class="game-card small-card"><span class="ic">🎯</span><b>視点をリセット</b></button>
   </div>
 </div>

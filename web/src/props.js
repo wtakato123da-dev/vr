@@ -24,6 +24,24 @@ export function makeProp(type, side) {
     flash.visible = false;
     flash.name = 'flash';
     g.add(flash);
+  } else if (type === 'rifle' || type === 'shotgun') {
+    const sg = type === 'shotgun';
+    const wood = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.7 });
+    box(sg ? 0.5 : 0.46, sg ? 0.045 : 0.04, sg ? 0.045 : 0.035, sg ? -0.24 : -0.2, 0.03, 0, metal); // barrel
+    box(0.2, 0.075, 0.05, -0.04, 0.0, 0, metal); // receiver
+    box(0.035, 0.09, 0.03, -0.02, -0.06, 0, metal); // grip
+    if (!sg) box(0.045, 0.11, 0.03, -0.12, -0.07, 0, metal); // magazine
+    else box(0.16, 0.05, 0.05, -0.3, -0.02, 0, wood); // pump
+    box(0.2, 0.06, 0.04, 0.14, -0.02, 0, sg ? wood : metal); // stock
+    const flash = new THREE.Mesh(
+      new THREE.SphereGeometry(sg ? 0.06 : 0.045, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.9 })
+    );
+    flash.position.set(sg ? -0.52 : -0.46, 0.03, 0);
+    flash.scale.set(1.8, 1, 1);
+    flash.visible = false;
+    flash.name = 'flash';
+    g.add(flash);
   } else if (type === 'sword') {
     const blade = new THREE.MeshStandardMaterial({ color: 0xdfe6ee, metalness: 0.9, roughness: 0.15 });
     const gold = new THREE.MeshStandardMaterial({ color: 0xc9a227, metalness: 0.8, roughness: 0.3 });
