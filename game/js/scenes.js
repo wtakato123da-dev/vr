@@ -40,7 +40,7 @@ const TITLE={name:'title',sel:0,busy:false,
 const BLANK={name:'blank',color:'#000',draw(ctx){ctx.fillStyle=this.color;ctx.fillRect(0,0,W,H);}};
 async function newGame(){
   await G.fx.fade(1,.4);
-  G.ui.clearAll();G.fx.reset();
+  G.ev.abort();G.ui.clearAll();G.fx.reset();
   G.sys.newGame();
   G.field.pl.sprite=null;G.field.pl.hidden=false;
   G.audio.stop();
@@ -62,7 +62,7 @@ async function continueGame(){
 async function loadSlot(n){
   await G.fx.fade(1,.4);
   const r=G.sys.load(n);if(!r){await G.fx.fade(0,.2);G.sfx('no');return false;}
-  G.ui.clearAll();G.fx.reset();
+  G.ev.abort();G.ui.clearAll();G.fx.reset();
   const st=G.state;G.field.pl.sprite=st.vars._playerSprite||null;G.field.pl.hidden=false;
   G.field.enter(st.map,st.x,st.y,st.dir);
   await G.fx.fade(0,.4);
@@ -70,7 +70,7 @@ async function loadSlot(n){
   return true;
 }
 function toTitle(){
-  G.ui.clearAll();G.fx.reset();G.fx.setFade(1);
+  G.ev.abort();G.ui.clearAll();G.fx.reset();G.fx.setFade(1);
   if(G.battle.B)G.battle.B=null;
   G.setScene(TITLE);G.audio.play(D.config.titleMusic||'title',true);G.fx.fade(0,.5);
 }

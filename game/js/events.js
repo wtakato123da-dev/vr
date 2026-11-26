@@ -6,7 +6,9 @@
 const G=window.GAME,D=G.def,U=G.U;
 const S=()=>G.state;
 const END={end:true},RET={ret:true};
-const EV=G.ev={cmds:{},running:0,log:[]};
+const EV=G.ev={cmds:{},running:0,log:[],epoch:1};
+/* abort all running scripts (used by title/new game/load/game over) */
+EV.abort=()=>{EV.epoch++;EV.running=0;if(G.field)G.field.lock=0;};
 function resolve(script){
   if(script==null)return[];
   if(typeof script==='string'){const e=D.events[script];if(!e){console.warn('unknown event',script);return[];}return resolve(e);}
@@ -17,13 +19,14 @@ function resolve(script){
 }
 async function run(script,ctx={}){
   const list=resolve(script);if(!list.length)return;
+  const epoch=EV.epoch;
   EV.running++;if(G.field)G.field.lock++;
-  ctx.depth=ctx.depth||0;
+  ctx.depth=ctx.depth||0;ctx.epoch=epoch;
   try{await exec(list,ctx);}
   catch(e){if(e!==END&&e!==RET)console.error('event error',e);}
-  finally{EV.running--;if(G.field){G.field.lock--;if(G.scene===G.field.SCENE)G.field.refresh();}}
+  finally{if(epoch===EV.epoch){EV.running--;if(G.field){G.field.lock--;if(G.scene===G.field.SCENE)G.field.refresh();}}}
 }
-async function exec(list,ctx){for(const c of list){if(ctx.stop)throw END;await one(c,ctx);}}
+async function exec(list,ctx){for(const c of list){if(ctx.stop||(ctx.epoch!=null&&ctx.epoch!==EV.epoch))throw END;await one(c,ctx);}}
 async function one(c,ctx){
   if(c==null)return;
   if(typeof c==='string')return EV.cmds.say({say:c},ctx);

@@ -215,7 +215,7 @@ async function checkEncounter(){
   const lv=tbl.lv?U.ri(tbl.lv[0],tbl.lv[1]):null;
   F.lock++;
   try{await G.battle.run({group:pick.g,bg,lv,random:true,music:tbl.music||z.music});}
-  finally{F.lock--;}
+  finally{F.lock=Math.max(0,F.lock-1);}
 }
 /* ---------- interaction ---------- */
 async function runEntEvent(e,script){
@@ -223,7 +223,7 @@ async function runEntEvent(e,script){
   try{
     if(e.kind==='npc'&&!e.def.noTurn&&!e.def.static){e.dir=BACK[F.pl.dir];}
     await G.ev.run(script,{self:e});
-  }finally{F.lock--;}
+  }finally{F.lock=Math.max(0,F.lock-1);}
 }
 async function interact(){
   const p=F.pl,st=S();const[dx,dy]=DIRS[p.dir];let tx=p.x+dx,ty=p.y+dy;
@@ -244,7 +244,7 @@ async function interact(){
     return;
   }
   if(here)return savePoint(here);
-  F.lock++;try{await checkTriggers('action',tx,ty);}finally{F.lock--;}
+  F.lock++;try{await checkTriggers('action',tx,ty);}finally{F.lock=Math.max(0,F.lock-1);}
 }
 async function openChest(e){
   const st=S(),d=e.def;
@@ -260,14 +260,14 @@ async function openChest(e){
     if(id){G.sys.give(id,d.n||1);lines.push(`${G.sys.nameOf(id)}${(d.n||1)>1?' を '+(d.n)+'こ':' を'} 手に入れた！`);}
     if(d.battle){await G.ev.run([{say:'宝箱は 魔物だった！'},{battle:d.battle}]);}
     await G.ui.say({text:'宝箱を開けた！\n'+lines.join('\n')});
-  }finally{F.lock--;}
+  }finally{F.lock=Math.max(0,F.lock-1);}
 }
 async function savePoint(e){
   F.lock++;
   try{
     if(e.def.heal){G.sys.healAll();G.sfx('heal');}
     await G.menu.saveMenu('save');
-  }finally{F.lock--;}
+  }finally{F.lock=Math.max(0,F.lock-1);}
 }
 /* ---------- scripted movement (used by events) ---------- */
 function parsePath(path,from){
@@ -373,7 +373,7 @@ const SCENE={name:'field',playtime:true,
     if(p.moving){
       p.t+=dt/0.15*p.speed;p.walk+=dt*p.speed;
       if(p.t>=1){p.moving=false;p.x+=p.mx;p.y+=p.my;p.t=0;
-        if(p.job){/* scripted */}else{F.lock++;onArrive().catch(e=>console.error(e)).finally(()=>{F.lock--;});}}
+        if(p.job){/* scripted */}else{F.lock++;onArrive().catch(e=>console.error(e)).finally(()=>{F.lock=Math.max(0,F.lock-1);});}}
     }
     if(!p.moving&&p.job)stepJob(p,dt,true);
   },

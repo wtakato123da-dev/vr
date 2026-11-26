@@ -13,8 +13,8 @@ const DBG=G.debug={on:hash().includes('debug'),overlay:hash().includes('debug'),
     if(B)lines.push(`battle ${B.phase} t${B.turn} q${B.queue.length}${B.busy?' busy':''}`);
     if(DBG.god)lines.push('GOD');if(DBG.noEnc)lines.push('NOENC');
     ctx.font='11px monospace';ctx.textBaseline='top';
-    ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(0,G.H-lines.length*13-4,300,lines.length*13+4);
-    ctx.fillStyle='#7f7';lines.forEach((l,i)=>ctx.fillText(l,4,G.H-lines.length*13-2+i*13));
+    ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(0,0,300,lines.length*13+4);
+    ctx.fillStyle='#7f7';lines.forEach((l,i)=>ctx.fillText(l,4,2+i*13));
   }};
 const S=()=>G.state;
 const charIds=w=>w==='all'||w==null?(S()?S().roster:[]):U.arr(w);

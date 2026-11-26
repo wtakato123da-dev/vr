@@ -109,7 +109,7 @@ function useTarget(def,caster,onUse){
 function itemScreen(){
   const build=()=>{const keys=SYS().itemList();const norm=keys.filter(k=>(SYS().itemDef(k)||{}).type!=='key'),key=keys.filter(k=>(SYS().itemDef(k)||{}).type==='key');
     return[...norm,...key].map(k=>{const d=SYS().itemDef(k)||{};const sk=d.use?D.skills[d.use]:d;return{id:k,label:d.name||k,right:'×'+S().items[k],color:d.type==='key'?'#ffe890':fieldUsable(sk)?'#fff':'#a8b0d0'};});};
-  const L=new T().List({x:8,y:72,w:W-16,rows:12,cols:2,rowH:28,items:build()});
+  const L=new (T().List)({x:8,y:72,w:W-16,rows:12,cols:2,rowH:28,items:build()});
   const w={update(){
       const r=L.update();if(r==='cancel'){G.sfx('ok');close(this);return;}
       if(r==='ok'){const it=L.current();if(!it)return;const d=SYS().itemDef(it.id);const sk=d.use?D.skills[d.use]:d;
@@ -123,7 +123,7 @@ function itemScreen(){
 /* ---------- skills (field) ---------- */
 function skillScreen(c){
   const build=()=>SYS().knownSkills(c).map(s=>{const sk=D.skills[s.id];const mp=sk.mp||0;return{id:s.id,label:sk.name,right:mp,color:fieldUsable(sk)&&c.mp>=mp&&c.hp>0?'#fff':'#a8b0d0'};});
-  const L=new T().List({x:8,y:132,w:W-16,rows:10,cols:2,items:build()});
+  const L=new (T().List)({x:8,y:132,w:W-16,rows:10,cols:2,items:build()});
   const w={update(){const r=L.update();if(r==='cancel'){G.sfx('ok');close(this);return;}
       if(r==='ok'){const it=L.current();if(!it)return;const sk=D.skills[it.id];if(!fieldUsable(sk)||c.hp<=0||c.mp<(sk.mp||0))return G.sfx('no');G.sfx('ok');
         useTarget(sk,c,ts=>{if(c.mp<(sk.mp||0))return false;let u=false;for(const t of ts)u=fieldEffect(sk,t,c)||u;if(!u)return false;c.mp-=sk.mp||0;L.items=build();return c.mp<(sk.mp||0)?'close':true;});}},
@@ -132,9 +132,9 @@ function skillScreen(c){
 }
 /* ---------- equip ---------- */
 function statPanel(x,y,c,prev){
-  const st=SYS().stats(c);const keys=['atk','def','mdef','str','mag','vit','spr','agi','eva'];
-  T().win(x,y,W-x-8,keys.length*24+20);
-  keys.forEach((k,i)=>{const yy=y+12+i*24;T().txt(STATN[k],x+16,yy,'#c8d0ff',G.font(14));T().txt(String(st[k]),x+150,yy,'#fff',G.font(14),'right');
+  const st=SYS().stats(c);const keys=['atk','def','mdef','str','mag','vit','spr','agi'];
+  T().win(x,y,W-x-8,keys.length*21+18);
+  keys.forEach((k,i)=>{const yy=y+10+i*21;T().txt(STATN[k],x+16,yy,'#c8d0ff',G.font(14));T().txt(String(st[k]),x+150,yy,'#fff',G.font(14),'right');
     if(prev){const v=prev[k];const col=v>st[k]?'#80ff80':v<st[k]?'#ff8080':'#fff';T().txt('→',x+160,yy,'#a8b0e0',G.font(14));T().txt(String(v),x+214,yy,col,G.font(14),'right');}});
 }
 function equipScreen(c){
@@ -145,7 +145,7 @@ function equipScreen(c){
         if(G.P('prev')||G.P('next')){const P=SYS().party();const i=(P.indexOf(c)+(G.P('next')?1:P.length-1))%P.length;c=P[i];G.sfx('cur');}
         if(G.P('cancel')){G.sfx('ok');close(this);return;}
         if(G.P('ok')){const slot=SL[this.sel];const cand=S().equips.filter(e=>SYS().canEquip(c,e.id,slot));
-          this.L=new T().List({x:8,y:258,w:248,rows:6,items:[{label:'（はずす）',inst:null},...cand.map(e=>({label:SYS().equipLabel(e)+(e.gems.some(Boolean)?' ◆':''),inst:e}))]});
+          this.L=new (T().List)({x:8,y:258,w:248,rows:6,items:[{label:'（はずす）',inst:null},...cand.map(e=>({label:SYS().equipLabel(e)+(e.gems.some(Boolean)?' ◆':''),inst:e}))]});
           this.stage='pick';G.sfx('ok');}
         return;}
       const r=this.L.update();
@@ -196,7 +196,7 @@ function gemScreen(c){
         if(G.P('prev')||G.P('next')){const P=SYS().party();c=P[(P.indexOf(c)+(G.P('next')?1:P.length-1))%P.length];G.sfx('cur');}
         if(G.P('cancel')){G.sfx('ok');close(this);return;}
         if(G.P('ok')){if(!e||!n)return G.sfx('no');
-          this.L=new T().List({x:8,y:258,w:250,rows:6,items:[{label:'（はずす）',g:null},...S().gems.map(g=>({label:(SYS().gemDef(g.id)||{}).name||g.id,right:'Lv'+SYS().gemLevel(g),g,color:gemColor(SYS().gemDef(g.id)||{})}))]});
+          this.L=new (T().List)({x:8,y:258,w:250,rows:6,items:[{label:'（はずす）',g:null},...S().gems.map(g=>({label:(SYS().gemDef(g.id)||{}).name||g.id,right:'Lv'+SYS().gemLevel(g),g,color:gemColor(SYS().gemDef(g.id)||{})}))]});
           this.stage='pick';G.sfx('ok');}
         return;}
       const r=this.L.update();
@@ -223,7 +223,7 @@ function gemScreen(c){
 /* ---------- jobs ---------- */
 function jobScreen(c){
   const jobs=S().jobs.filter(j=>D.jobs[j]);
-  const L=new T().List({x:8,y:68,w:190,rows:12,items:jobs.map(j=>({id:j,label:D.jobs[j].name,right:SYS().jobMastered(c,j)?'★':'Lv'+SYS().jobLevel(c,j),color:c.job===j?'#ffe890':'#fff'}))});
+  const L=new (T().List)({x:8,y:68,w:190,rows:12,items:jobs.map(j=>({id:j,label:D.jobs[j].name,right:SYS().jobMastered(c,j)?'★':'Lv'+SYS().jobLevel(c,j),color:c.job===j?'#ffe890':'#fff'}))});
   L.sel=Math.max(0,jobs.indexOf(c.job));
   const w={update(){const r=L.update();if(r==='cancel'){G.sfx('ok');close(this);return;}
       if(r==='ok'){const it=L.current();if(!it)return;if(it.id===c.job)return G.sfx('no');SYS().changeJob(c,it.id);G.sfx('equip');L.items.forEach(x=>x.color=x.id===c.job?'#ffe890':'#fff');}},
@@ -246,7 +246,7 @@ function abilityScreen(c){
       const n=SYS().slotCount(c);
       if(this.stage==='slot'){if(!n){if(G.P('cancel')||G.P('ok')){G.sfx('ok');close(this);}return;}this.sel=T().nav(this.sel,n);
         if(G.P('cancel')){G.sfx('ok');close(this);return;}
-        if(G.P('ok')){const list=SYS().slottable(c);this.L=new T().List({x:8,y:200,w:W-16,rows:8,cols:2,items:[{label:'（はずす）',id:null},...list.map(a=>({label:(D.abilities[a]||{}).name||a,id:a,color:c.slots.includes(a)?'#ffe890':'#fff'}))]});this.stage='pick';G.sfx('ok');}
+        if(G.P('ok')){const list=SYS().slottable(c);this.L=new (T().List)({x:8,y:200,w:W-16,rows:8,cols:2,items:[{label:'（はずす）',id:null},...list.map(a=>({label:(D.abilities[a]||{}).name||a,id:a,color:c.slots.includes(a)?'#ffe890':'#fff'}))]});this.stage='pick';G.sfx('ok');}
         return;}
       const r=this.L.update();if(r==='cancel'){G.sfx('ok');this.stage='slot';return;}
       if(r==='ok'){SYS().setSlot(c,this.sel,this.L.current().id);G.sfx('equip');this.stage='slot';}
@@ -310,7 +310,7 @@ function orderScreen(){
 }
 /* ---------- notes ---------- */
 function notesScreen(){
-  const L=new T().List({x:8,y:64,w:W-16,rows:13,items:S().notes.map(n=>({label:(n.done?'✓ ':'・')+G.sys.interp(n.text),color:n.done?'#8890b0':'#fff'}))});
+  const L=new (T().List)({x:8,y:64,w:W-16,rows:13,items:S().notes.map(n=>({label:(n.done?'✓ ':'・')+G.sys.interp(n.text),color:n.done?'#8890b0':'#fff'}))});
   const w={update(){const r=L.update();if(r==='cancel'||r==='ok'){G.sfx('ok');close(this);}},draw(){T().win(8,8,W-16,52);T().txt('きろく',28,24,'#ffe890');L.draw(true);}};
   return push(w);
 }
@@ -379,7 +379,7 @@ async function shop(id){
   const sh=typeof id==='object'?id:D.shops[id];if(!sh){console.warn('unknown shop',id);return;}
   await G.ui.say({text:sh.greet||'いらっしゃいませ！',who:sh.who});
   for(;;){
-    const r=await G.ui.choice({options:sh.sell===false?['かう','やめる']:['かう','うる','やめる'],cancel:sh.sell===false?1:2,x:W-180,y:40});
+    const r=await G.ui.choice({options:sh.sell===false?['かう','やめる']:['かう','うる','やめる'],cancel:sh.sell===false?1:2,x:W-180,y:40});if(r==null)return;
     const k=sh.sell===false?['buy','exit'][r]:['buy','sell','exit'][r];
     if(k==='buy')await buyScreen(sh);else if(k==='sell')await sellScreen(sh);else break;
   }
@@ -396,7 +396,7 @@ function equipCompare(id,x,y){
 }
 function buyScreen(sh){
   const stock=shopStock(sh);
-  const L=new T().List({x:8,y:68,w:W-16,rows:8,items:stock.map(o=>({o,label:SYS().nameOf(o.id),right:priceOf(o)+cur()}))});
+  const L=new (T().List)({x:8,y:68,w:W-16,rows:8,items:stock.map(o=>({o,label:SYS().nameOf(o.id),right:priceOf(o)+cur()}))});
   const w={stage:'list',qty:1,update(){
       if(this.stage==='qty'){const o=L.current().o,p=priceOf(o);const max=Math.max(1,Math.min(99-SYS().count(o.id),Math.floor(S().gold/Math.max(1,p))));
         if(G.P('up')||G.P('right')){this.qty=Math.min(max,this.qty+(G.P('up')?1:10));G.sfx('cur');}
@@ -423,7 +423,7 @@ function sellScreen(sh){
     for(const e of S().equips){const d=SYS().itemDef(e.id)||{};if(d.noSell)continue;out.push({kind:'equip',e,label:SYS().equipLabel(e),right:Math.floor((d.price||0)*rate*(1+e.plus*.5))+cur(),price:Math.floor((d.price||0)*rate*(1+e.plus*.5))});}
     for(const g of S().gems){const d=SYS().gemDef(g.id)||{};out.push({kind:'gem',g,label:d.name||g.id,right:'Lv'+SYS().gemLevel(g),price:Math.floor((d.price||0)*rate*SYS().gemLevel(g))});}
     return out;};
-  const L=new T().List({x:8,y:68,w:W-16,rows:8,items:build()});
+  const L=new (T().List)({x:8,y:68,w:W-16,rows:8,items:build()});
   const w={update(){const r=L.update();if(r==='cancel'){G.sfx('ok');close(this);return;}
       if(r==='ok'){const it=L.current();if(!it)return;S().gold+=it.price;
         if(it.kind==='item')SYS().take(it.id,1);else if(it.kind==='equip'){S().equips.splice(S().equips.indexOf(it.e),1);for(const g of it.e.gems)if(g)S().gems.push(g);}else S().gems.splice(S().gems.indexOf(it.g),1);
@@ -455,11 +455,11 @@ async function forge(id){
   const ops=[];if(st.upgrade!==false)ops.push(['upgrade','きょうか']);if(st.socket!==false)ops.push(['socket','あなあけ']);if(st.link!==false)ops.push(['link','れんけつ']);
   if(st.imbue&&st.imbue.length)ops.push(['imbue','ふよ']);if(st.craft&&st.craft.length)ops.push(['craft','せいさく']);ops.push(['exit','やめる']);
   for(;;){
-    const r=await G.ui.choice({options:ops.map(o=>o[1]),cancel:ops.length-1,x:W-180,y:40});const k=ops[r][0];
+    const r=await G.ui.choice({options:ops.map(o=>o[1]),cancel:ops.length-1,x:W-180,y:40});if(r==null)return;const k=ops[r][0];
     if(k==='exit')break;
     if(k==='craft'){await craftScreen(st);continue;}
     let rid=null;
-    if(k==='imbue'){const list=st.imbue.filter(x=>D.recipes[x]);const i=await G.ui.choice({options:[...list.map(x=>D.recipes[x].name+'  '+costText(D.recipes[x])),'やめる'],cancel:list.length});if(i>=list.length)continue;rid=list[i];}
+    if(k==='imbue'){const list=st.imbue.filter(x=>D.recipes[x]);const i=await G.ui.choice({options:[...list.map(x=>D.recipes[x].name+'  '+costText(D.recipes[x])),'やめる'],cancel:list.length});if(i==null)return;if(i>=list.length)continue;rid=list[i];}
     await forgeEquipScreen(st,k,rid);
   }
   await G.ui.say({text:st.bye||'また来な。',who:st.who});
@@ -467,7 +467,7 @@ async function forge(id){
 function forgeEquipScreen(st,op,rid){
   const cost=e=>op==='upgrade'?SYS().upgradeCost(e,st):op==='socket'?SYS().socketCost(e):op==='link'?(SYS().linkable(e)?SYS().forgeRules(e).linkCost:null):(SYS().canImbue(e,D.recipes[rid])?D.recipes[rid]:null);
   const build=()=>allEquips().map(x=>{const c=cost(x.e);return{x,label:SYS().equipLabel(x.e)+(x.owner?'（'+x.owner.name+'）':''),right:op==='socket'||op==='link'?`穴${SYS().sockets(x.e)}`:'',disabled:!c||!SYS().canAfford(c)};});
-  const L=new T().List({x:8,y:68,w:W-16,rows:8,items:build(),allowDisabled:true});
+  const L=new (T().List)({x:8,y:68,w:W-16,rows:8,items:build(),allowDisabled:true});
   const title={upgrade:'きょうか',socket:'あなあけ',link:'れんけつ',imbue:'ふよ'}[op];
   const w={update(){const r=L.update();if(r==='cancel'){G.sfx('ok');close(this);return;}
       if(r==='ok'){const it=L.current();if(!it||it.disabled)return G.sfx('no');const e=it.x.e;
@@ -484,7 +484,7 @@ function forgeEquipScreen(st,op,rid){
 }
 function craftScreen(st){
   const list=st.craft.filter(x=>D.recipes[x]);
-  const L=new T().List({x:8,y:68,w:W-16,rows:8,items:list.map(r=>({r,label:SYS().nameOf(D.recipes[r].make)+((D.recipes[r].n||1)>1?'×'+D.recipes[r].n:''),disabled:!SYS().canAfford(D.recipes[r])})),allowDisabled:true});
+  const L=new (T().List)({x:8,y:68,w:W-16,rows:8,items:list.map(r=>({r,label:SYS().nameOf(D.recipes[r].make)+((D.recipes[r].n||1)>1?'×'+D.recipes[r].n:''),disabled:!SYS().canAfford(D.recipes[r])})),allowDisabled:true});
   const w={update(){const r=L.update();if(r==='cancel'){G.sfx('ok');close(this);return;}
       if(r==='ok'){const it=L.current();if(!it||!SYS().doCraft(it.r))return G.sfx('no');G.sfx('forge');L.items.forEach(x=>x.disabled=!SYS().canAfford(D.recipes[x.r]));}},
     draw(){T().win(8,8,W-16,56);T().txt('せいさく',28,24,'#ffe890');T().txt(`${S().gold}${cur()}`,W-28,24,'#fff',F16,'right');L.draw(true);
