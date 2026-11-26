@@ -377,12 +377,14 @@ function shopStock(sh){
 const priceOf=(o)=>{const d=SYS().itemDef(o.id)||SYS().gemDef(o.id)||{};return o.price!=null?o.price:(d.price||0);};
 async function shop(id){
   const sh=typeof id==='object'?id:D.shops[id];if(!sh){console.warn('unknown shop',id);return;}
+  const ep=G.ev.epoch;
   await G.ui.say({text:sh.greet||'いらっしゃいませ！',who:sh.who});
-  for(;;){
+  for(;;){if(ep!==G.ev.epoch)return;
     const r=await G.ui.choice({options:sh.sell===false?['かう','やめる']:['かう','うる','やめる'],cancel:sh.sell===false?1:2,x:W-180,y:40});if(r==null)return;
     const k=sh.sell===false?['buy','exit'][r]:['buy','sell','exit'][r];
     if(k==='buy')await buyScreen(sh);else if(k==='sell')await sellScreen(sh);else break;
   }
+  if(ep!==G.ev.epoch)return;
   await G.ui.say({text:sh.bye||'まいど ありがとうございました！',who:sh.who});
 }
 function equipCompare(id,x,y){
@@ -454,7 +456,8 @@ async function forge(id){
   await G.ui.say({text:st.greet||'鍛冶屋だ。なにを する？',who:st.who});
   const ops=[];if(st.upgrade!==false)ops.push(['upgrade','きょうか']);if(st.socket!==false)ops.push(['socket','あなあけ']);if(st.link!==false)ops.push(['link','れんけつ']);
   if(st.imbue&&st.imbue.length)ops.push(['imbue','ふよ']);if(st.craft&&st.craft.length)ops.push(['craft','せいさく']);ops.push(['exit','やめる']);
-  for(;;){
+  const ep=G.ev.epoch;
+  for(;;){if(ep!==G.ev.epoch)return;
     const r=await G.ui.choice({options:ops.map(o=>o[1]),cancel:ops.length-1,x:W-180,y:40});if(r==null)return;const k=ops[r][0];
     if(k==='exit')break;
     if(k==='craft'){await craftScreen(st);continue;}
@@ -462,6 +465,7 @@ async function forge(id){
     if(k==='imbue'){const list=st.imbue.filter(x=>D.recipes[x]);const i=await G.ui.choice({options:[...list.map(x=>D.recipes[x].name+'  '+costText(D.recipes[x])),'やめる'],cancel:list.length});if(i==null)return;if(i>=list.length)continue;rid=list[i];}
     await forgeEquipScreen(st,k,rid);
   }
+  if(ep!==G.ev.epoch)return;
   await G.ui.say({text:st.bye||'また来な。',who:st.who});
 }
 function forgeEquipScreen(st,op,rid){
