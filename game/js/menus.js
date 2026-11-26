@@ -436,8 +436,9 @@ function sellScreen(sh){
 }
 /* ---------- inn ---------- */
 async function inn(o={}){
-  const price=o.price||0;
+  const price=o.price||0;const ep=G.ev.epoch;
   const r=await G.ui.say({text:G.sys.interp(o.text||`いらっしゃいませ。ひと晩 ${price}${cur()} です。\n泊まっていかれますか？`),who:o.who,choice:{options:['はい','いいえ'],cancel:1}});
+  if(r==null||ep!==G.ev.epoch)return false;
   if(r!==0){await G.ui.say({text:o.no||'またどうぞ。',who:o.who});return false;}
   if(S().gold<price){await G.ui.say({text:o.poor||'お金が 足りないようですね…',who:o.who});return false;}
   S().gold-=price;
@@ -453,10 +454,10 @@ function costText(c){if(!c)return'－';const p=[`${c.gold||0}${cur()}`];for(cons
 function allEquips(){const out=[];for(const c of SYS().party())for(const s of SYS().SLOTS)if(c.equip[s])out.push({e:c.equip[s],owner:c});for(const e of S().equips)out.push({e,owner:null});return out;}
 async function forge(id){
   const st=typeof id==='object'?id:(D.forge[id]||{});
+  const ep=G.ev.epoch;
   await G.ui.say({text:st.greet||'鍛冶屋だ。なにを する？',who:st.who});
   const ops=[];if(st.upgrade!==false)ops.push(['upgrade','きょうか']);if(st.socket!==false)ops.push(['socket','あなあけ']);if(st.link!==false)ops.push(['link','れんけつ']);
   if(st.imbue&&st.imbue.length)ops.push(['imbue','ふよ']);if(st.craft&&st.craft.length)ops.push(['craft','せいさく']);ops.push(['exit','やめる']);
-  const ep=G.ev.epoch;
   for(;;){if(ep!==G.ev.epoch)return;
     const r=await G.ui.choice({options:ops.map(o=>o[1]),cancel:ops.length-1,x:W-180,y:40});if(r==null)return;const k=ops[r][0];
     if(k==='exit')break;
