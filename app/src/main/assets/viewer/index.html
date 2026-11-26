@@ -235,6 +235,8 @@
 <div id="sh-hurt"></div>
 <div id="sh-dir"></div>
 <div id="sh-arrows"></div>
+<div id="sh-lockmark" hidden></div>
+<div id="sh-paints"></div>
 <div id="sh-hud" hidden>
   <div class="sh-top">
     <div class="sh-me"><div id="sh-name" class="hp-name"></div><div class="hp-bar"><div id="sh-hp" class="hp-fill"></div></div></div>
@@ -242,16 +244,20 @@
     <div class="sh-sc"><div id="sh-score">0</div><div id="sh-combo"></div></div>
     <button id="sh-quit" class="small">✕</button>
   </div>
-  <div id="sh-boss" hidden><span>BOSS</span><div class="hp-bar"><div id="sh-boss-hp" class="hp-fill boss"></div></div></div>
+  <div id="sh-boss" hidden><span id="sh-boss-name">BOSS</span><div class="hp-bar"><div id="sh-boss-hp" class="hp-fill boss"></div></div></div>
 </div>
 <div id="sh-say" hidden></div>
+<div id="sh-say2" hidden></div>
 <div id="sh-help" hidden><b>🔫 ガンアクション</b><br>左のスティック：移動　画面をなぞる：視点・ねらい<br>
-<b>撃つ</b>ボタンは押したままなぞると、撃ちながらねらえます<br>回避（転がり中は弾が当たらない）・ジャンプ・リロード・武器切替<br>ウェーブをクリアすると回復＆新しい武器が手に入ります</div>
+<b>撃つ</b>ボタンは押したままなぞると、撃ちながらねらえます<br>🎯ロックオン：自動で敵の方を向く。もう一度で次の敵、2回連続タップで解除。ロック中は横になぞって切替<br>
+マルチミサイルは<b>撃つを長押し</b>で複数ロック→離して発射　💊で回復<br>ウェーブをクリアすると回復＆新しい武器が手に入ります</div>
 <div id="sh-pad" hidden>
   <div id="sh-stick"><div id="sh-knob"></div></div>
   <div class="sh-right">
     <div class="sh-ammo-box"><div id="sh-wname"></div><div id="sh-ammo"></div></div>
     <div class="sh-btns">
+      <button id="sh-lock">🎯<span>ロック</span></button>
+      <button id="sh-item">💊<span>×2</span></button>
       <button id="sh-weapon">🔄<span>武器</span></button>
       <button id="sh-reload">🔃<span>リロード</span></button>
       <button id="sh-jump">⤴️<span>ジャンプ</span></button>
@@ -267,7 +273,16 @@
   <div class="sh-r-score" id="sh-r-score">0</div>
   <div class="sh-r-row"><span id="sh-r-wave"></span>・撃破 <span id="sh-r-kills"></span></div>
   <div id="sh-r-best"></div>
-  <div class="row"><button id="sh-again" class="accent">もう一回</button><button id="sh-end">やめる</button></div>
+  <div class="row"><button id="sh-again" class="accent">もう一回</button><button id="sh-r-setup">設定を変える</button><button id="sh-end">やめる</button></div>
+</div>
+<div id="sh-setup" class="panel" hidden>
+  <div class="panel-head"><span>🔫 ガンアクション</span><button id="sh-setup-close" class="small">✕</button></div>
+  <div class="sub-head">ステージ</div>
+  <div id="sh-stages" class="chip-grid small-chips"></div>
+  <div class="sub-head">ボスに使うモデル</div>
+  <div id="sh-bosslist" class="sh-bosslist"></div>
+  <div class="hint">選んだモデルが5WAVEごとのボスとして登場し、二丁拳銃や気功弾で攻撃してきます。</div>
+  <div class="row"><button id="sh-start" class="primary">スタート！</button></div>
 </div>
 
 <!-- 遊ぶ -->

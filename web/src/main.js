@@ -3876,16 +3876,29 @@ const shooter = new Shooter({
   setMotion: (m) => forceMotion(m),
   react: (kind, dur) => (reaction = { fn: REACTIONS[kind], t: 0, dur }),
   playerName: () => battleName(libCache.get(currentModelId), 'あなた'),
-  prepareStage: () => {
-    shooterAutoStage = false;
-    if (currentStage === 'none') {
+  stages: () => STAGES,
+  libraryRecs: async () => (await listModels()).map((r) => ({ id: r.id, title: r.title || r.fileName || '(無題)', thumb: thumbUrl(r) })),
+  loadBoss: async (id) => {
+    const rec = libCache.get(id) || (await listModels()).find((r) => r.id === id);
+    const buf = await getModelData(id);
+    if (!buf) throw new Error('model data not found');
+    const p = new Partner(scene);
+    await p.load(loader, buf, rec, camera);
+    return p;
+  },
+  motion: (id) =>
+    [...MOTIONS, ...ACTION_MOTIONS, ...Object.values(BATTLE_MOTIONS), ...Object.values(FG)].find((m) => m && m.id === id) || MOTIONS[0],
+  prepareStage: (id) => {
+    shooterAutoStage = currentStage;
+    let pickId = id;
+    if (!pickId || pickId === 'random' || !STAGES.some((st) => st.id === pickId)) {
       const pool = STAGES.filter((st) => st.id !== 'none');
-      setStage(pool[Math.floor(Math.random() * pool.length)].id, false);
-      shooterAutoStage = true;
+      pickId = pool[Math.floor(Math.random() * pool.length)].id;
     }
+    setStage(pickId, false);
   },
   restoreStage: () => {
-    if (shooterAutoStage) setStage('none', false);
+    if (shooterAutoStage !== false) setStage(shooterAutoStage, false);
     shooterAutoStage = false;
   },
   onExit: () => {
@@ -3899,7 +3912,7 @@ $('btn-play-shooter').addEventListener('click', () => {
   if (!vrm) return setStatus('先にモデルを開いてください', true);
   if (vrmaAction) stopVRMA();
   panels.forEach((p) => (p.hidden = true));
-  shooter.start();
+  shooter.openSetup();
 });
 
 $('btn-play-view').addEventListener('click', () => {

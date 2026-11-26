@@ -23,8 +23,10 @@ export const WEAPONS = {
     props: [['rightHand', 'rifle']], snd: 'mg' },
   shotgun: { id: 'shotgun', name: 'ショットガン', mag: 6, rate: 0.7, dmg: 13, spread: 0.085, pellets: 9, reload: 2.0, hold: 'rifle', unlock: 5,
     props: [['rightHand', 'shotgun']], snd: 'shotgun' },
+  missile: { id: 'missile', name: 'マルチミサイル', mag: 8, rate: 0.3, dmg: 60, spread: 0, pellets: 1, reload: 2.4, hold: 'rifle', unlock: 4,
+    multi: 6, props: [['rightHand', 'launcher']], snd: 'missile' },
 };
-const WEAPON_ORDER = ['pistol', 'dual', 'mg', 'shotgun'];
+const WEAPON_ORDER = ['pistol', 'dual', 'mg', 'shotgun', 'missile'];
 
 const LINES = {
   start: ['いくよ！', 'ターゲット確認！', 'ぜんぶ片付けちゃうね！', '準備OK！'],
@@ -39,6 +41,15 @@ const LINES = {
   heal: ['回復！助かった～', 'よし、元気出た！'],
   over: ['うぅ…やられちゃった…', 'もう一回やらせて！', 'くやしい～！'],
   dodge: ['よっと！', 'あぶない！'],
+  lock: ['ロックオン！', '逃がさないよ！'],
+  multi: ['まとめてロックオン！', '全弾発射～！'],
+  item: ['回復っと！', 'ごくごく…ぷはー！'],
+};
+const BOSS_LINES = {
+  start: ['ふふん、ここから先は通さないよ！', 'わたしがボスだよ！びっくりした？', '勝負だよっ！'],
+  hurt: ['いたた…やるじゃん！', 'ちょっ、本気出すからね！'],
+  taunt: ['こっちこっち～！', '当たらないよーだ！', 'その程度？'],
+  down: ['うそ…負けちゃった…', '覚えてなさいよ～！', 'きゅう…'],
 };
 
 // ---------- pose (read by the motion function every frame) ----------
@@ -291,6 +302,30 @@ function makeEnemyMesh(type, u) {
     g.add(lamp);
     parts.eye = lamp;
   }
+  if (type === 'blob' || type === 'slime') {
+    const sc = type === 'blob' ? 1 : 0.34;
+    const body = new THREE.Mesh(
+      new THREE.SphereGeometry(1.1 * sc, 24, 18),
+      M(new THREE.MeshStandardMaterial({ color: type === 'blob' ? 0x5fe07a : 0x8af06a, transparent: true, opacity: 0.82, roughness: 0.15, emissive: 0x000000 }))
+    );
+    body.position.y = 0.95 * sc;
+    g.add(body);
+    parts.body = body;
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.32 * sc, 12, 10), glowMat(0xff4fa0));
+    core.position.y = 0.85 * sc;
+    g.add(core);
+    parts.eye = core;
+    parts.pupils = [];
+    for (const x of [-0.36, 0.36]) {
+      const w = new THREE.Mesh(new THREE.SphereGeometry(0.24 * sc, 12, 10), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+      w.position.set(x * sc, 1.45 * sc, 0.8 * sc);
+      g.add(w);
+      const pu = new THREE.Mesh(new THREE.SphereGeometry(0.11 * sc, 10, 8), new THREE.MeshStandardMaterial({ color: 0x111111 }));
+      pu.position.set(x * sc, 1.45 * sc, 1.0 * sc);
+      g.add(pu);
+      parts.pupils.push(pu);
+    }
+  }
   g.scale.setScalar(u);
   return { g, parts, mats };
 }
@@ -300,7 +335,11 @@ const ENEMY = {
   walker: { hp: 80, r: 0.5, score: 150, y: [0, 0] },
   bomber: { hp: 22, r: 0.36, score: 80, y: [0, 0] },
   boss: { hp: 700, r: 1.25, score: 3000, y: [2.6, 3.2] },
+  blob: { hp: 650, r: 1.05, score: 3000, y: [0, 0] },
+  slime: { hp: 26, r: 0.38, score: 60, y: [0, 0] },
+  model: { hp: 900, r: 0.5, score: 4000, y: [0, 0] },
 };
+const BOSS_TYPES = ['boss', 'blob', 'model'];
 
 function makeCrate(u) {
   const g = new THREE.Group();
@@ -339,8 +378,63 @@ export class Shooter {
     this.g = null;
     this.input = { mx: 0, my: 0, fire: false };
     this.rifle = RIFLE; // for tuning
+    this.opts = { stage: 'random', bossId: null };
+    try {
+      Object.assign(this.opts, JSON.parse(localStorage.getItem('vrmviewer.shooterOpts') || '{}'));
+    } catch {
+      /* ignore */
+    }
     this.tmp = new THREE.Vector3();
     this.bindUI();
+  }
+
+  // ----- setup screen -----
+  async openSetup() {
+    const c = this.ctx;
+    const panel = $('sh-setup');
+    const stBox = $('sh-stages');
+    stBox.innerHTML = '';
+    const stages = [{ id: 'random', label: 'ランダム', icon: '🎲' }, ...c.stages().filter((st) => st.id !== 'none')];
+    for (const st of stages) {
+      const b = document.createElement('button');
+      b.className = 'chip' + (this.opts.stage === st.id ? ' active' : '');
+      b.innerHTML = `<span class="ic">${st.icon}</span>${st.label}`;
+      b.addEventListener('click', () => {
+        this.opts.stage = st.id;
+        stBox.querySelectorAll('.chip').forEach((x) => x.classList.toggle('active', x === b));
+      });
+      stBox.append(b);
+    }
+    const bBox = $('sh-bosslist');
+    bBox.innerHTML = '';
+    const recs = await c.libraryRecs();
+    if (this.opts.bossId && !recs.some((r) => r.id === this.opts.bossId)) this.opts.bossId = null;
+    const add = (id, label, thumb) => {
+      const b = document.createElement('button');
+      b.className = 'sh-bcard' + (this.opts.bossId === id ? ' active' : '');
+      b.innerHTML = thumb ? `<img src="${thumb}" alt="">` : '<div class="sh-bico">🤖</div>';
+      const n = document.createElement('div');
+      n.textContent = label;
+      b.append(n);
+      b.addEventListener('click', () => {
+        this.opts.bossId = id;
+        bBox.querySelectorAll('.sh-bcard').forEach((x) => x.classList.toggle('active', x === b));
+      });
+      bBox.append(b);
+    };
+    add(null, 'ロボットのみ', null);
+    for (const r of recs) add(r.id, r.title, r.thumb);
+    panel.hidden = false;
+  }
+
+  startFromSetup() {
+    $('sh-setup').hidden = true;
+    try {
+      localStorage.setItem('vrmviewer.shooterOpts', JSON.stringify(this.opts));
+    } catch {
+      /* ignore */
+    }
+    this.start();
   }
 
   // ----- lifecycle -----
@@ -360,6 +454,8 @@ export class Shooter {
       weapon: WEAPONS.pistol, ammo: {}, cool: 0, reloadT: 0, rollT: -1, rollDir: new THREE.Vector3(), rollCd: 0,
       enemies: [], bullets: [], tracers: [], pickups: [], crates: [], blasts: [], unlocked: ['pistol', 'dual'],
       hurtT: 0, shake: 0, over: false, overT: 0, lastLow: 0, sayCd: 0, boss: null, slow: 0,
+      lock: null, lockTap: 0, paint: [], paintT: 0, painting: false, missiles: [], puffs: [], corpses: [], items: 2,
+      pendingBoss: false, bossCount: 0,
     };
     for (const id of WEAPON_ORDER) this.g.ammo[id] = WEAPONS[id].mag;
     this.setWeapon('pistol', true);
@@ -380,7 +476,7 @@ export class Shooter {
       root.add(cr);
       this.g.crates.push(cr);
     }
-    c.prepareStage();
+    c.prepareStage(this.opts.stage);
     vrm.scene.position.set(0, 0, 0);
     if (c.partnerVrm && c.partnerVrm()) c.partnerVrm().scene.visible = false;
     this.savedFov = c.camera.fov;
@@ -421,7 +517,8 @@ export class Shooter {
     c.camera.updateProjectionMatrix();
     c.controls.enabled = true;
     document.body.classList.remove('in-battle', 'in-shooter');
-    for (const id of ['sh-hud', 'sh-pad', 'sh-touch', 'sh-cross', 'sh-result', 'sh-help', 'sh-boss', 'sh-say']) $(id).hidden = true;
+    for (const id of ['sh-hud', 'sh-pad', 'sh-touch', 'sh-cross', 'sh-result', 'sh-help', 'sh-boss', 'sh-say', 'sh-say2', 'sh-lockmark', 'sh-setup']) $(id).hidden = true;
+    $('sh-paints').innerHTML = '';
     $('sh-arrows').innerHTML = '';
     c.restoreStage();
     c.onExit();
@@ -436,6 +533,9 @@ export class Shooter {
       if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());
     });
     for (const b of g.bullets) this.removeObj(b.obj);
+    for (const b of g.puffs) this.removeObj(b.obj);
+    for (const e of g.enemies) if (e.partner) e.partner.dispose();
+    for (const k of g.corpses) k.partner.dispose();
     this.ctx.fx.clear();
     this.g = null;
   }
@@ -497,6 +597,17 @@ export class Shooter {
       el.addEventListener('pointermove', (e) => {
         const p = ptrs.get(e.pointerId);
         if (!p || !this.g) return;
+        if (this.g.lock) {
+          // while locked on, a sideways flick switches target
+          p.acc = (p.acc || 0) + (e.clientX - p.x);
+          if (Math.abs(p.acc) > 60) {
+            this.switchLock(Math.sign(p.acc));
+            p.acc = 0;
+          }
+          p.x = e.clientX;
+          p.y = e.clientY;
+          return;
+        }
         const k = 0.0055;
         this.g.yaw -= (e.clientX - p.x) * k;
         this.g.pitch = clamp(this.g.pitch - (e.clientY - p.y) * k, -0.55, 0.75);
@@ -526,8 +637,16 @@ export class Shooter {
     tap('sh-roll', () => this.roll());
     tap('sh-reload', () => this.startReload(true));
     tap('sh-weapon', () => this.nextWeapon());
+    tap('sh-lock', () => this.toggleLock());
+    tap('sh-item', () => this.useItem());
+    $('sh-start').addEventListener('click', () => this.startFromSetup());
+    $('sh-setup-close').addEventListener('click', () => ($('sh-setup').hidden = true));
     $('sh-quit').addEventListener('click', () => this.stop());
     $('sh-again').addEventListener('click', () => this.start());
+    $('sh-r-setup').addEventListener('click', () => {
+      this.stop();
+      this.openSetup();
+    });
     $('sh-end').addEventListener('click', () => this.stop());
   }
 
@@ -538,6 +657,14 @@ export class Shooter {
     clearTimeout(this._sayT);
     this._sayT = setTimeout(() => (el.hidden = true), sec * 1000);
     if (this.g) this.g.sayCd = 2.5;
+  }
+
+  sayBoss(text, sec = 2.4) {
+    const el = $('sh-say2');
+    el.textContent = text;
+    el.hidden = false;
+    clearTimeout(this._say2T);
+    this._say2T = setTimeout(() => (el.hidden = true), sec * 1000);
   }
 
   banner(text, cls = '') {
@@ -578,8 +705,12 @@ export class Shooter {
     $('sh-ammo').textContent = g.reloadT > 0 ? 'リロード中…' : `${g.ammo[w.id]} / ${w.mag}`;
     $('sh-ammo').classList.toggle('empty', g.ammo[w.id] === 0 && g.reloadT <= 0);
     $('sh-combo').textContent = g.combo >= 2 ? `${g.combo} COMBO ×${this.mult().toFixed(1)}` : '';
+    $('sh-item').querySelector('span').textContent = `×${g.items}`;
+    $('sh-item').classList.toggle('off', g.items === 0);
+    $('sh-lock').classList.toggle('on', !!g.lock);
     if (g.boss) {
       $('sh-boss').hidden = false;
+      $('sh-boss-name').textContent = g.boss.name || 'BOSS';
       $('sh-boss-hp').style.width = `${Math.max(0, (g.boss.hp / g.boss.maxHp) * 100)}%`;
     } else $('sh-boss').hidden = true;
   }
@@ -653,6 +784,235 @@ export class Shooter {
     sfx.dash();
   }
 
+  // ----- items -----
+  useItem() {
+    const g = this.g;
+    if (!g || g.over || g.items <= 0 || g.hp >= 100) return;
+    g.items--;
+    g.hp = Math.min(100, g.hp + 40);
+    sfx.pickup();
+    this.popText(g.pos.clone().setY(g.pos.y + 1.8 * g.u), '+40 HP', 'heal');
+    if (g.sayCd <= 0) this.say(pick(LINES.item), 1.2);
+    this.renderHUD();
+  }
+
+  // ----- lock-on -----
+  targetPoint(e) {
+    return e.obj.position.clone().setY(e.obj.position.y + e.cy);
+  }
+
+  relAngle(e) {
+    const g = this.g;
+    const p = e.obj.position;
+    return wrapAng(Math.atan2(p.x - g.pos.x, p.z - g.pos.z) - g.yaw);
+  }
+
+  bestTarget(exclude = null) {
+    const g = this.g;
+    let best = null;
+    let bestS = Infinity;
+    for (const e of g.enemies) {
+      if (e.dead || e === exclude) continue;
+      const d = e.obj.position.distanceTo(g.pos) / g.u;
+      const sc = Math.abs(this.relAngle(e)) * 6 + d * 0.3 - (e.isBoss ? 2 : 0);
+      if (sc < bestS) {
+        bestS = sc;
+        best = e;
+      }
+    }
+    return best;
+  }
+
+  toggleLock() {
+    const g = this.g;
+    if (!g || g.over) return;
+    const now = g.t;
+    if (g.lock && now - g.lockTap < 0.35) {
+      g.lock = null; // double tap: release
+      sfx.empty();
+    } else if (!g.lock) {
+      g.lock = this.bestTarget();
+      if (g.lock) {
+        sfx.lock();
+        if (g.sayCd <= 0 && Math.random() < 0.4) this.say(pick(LINES.lock), 1.2);
+      }
+    } else this.switchLock(1);
+    g.lockTap = now;
+    this.renderHUD();
+  }
+
+  // dir > 0: the next target to the right on screen
+  switchLock(dir) {
+    const g = this.g;
+    const list = g.enemies.filter((e) => !e.dead).sort((a, b) => this.relAngle(b) - this.relAngle(a)); // left→right
+    if (!list.length) return;
+    const i = list.indexOf(g.lock);
+    const j = i < 0 ? 0 : (i + (dir > 0 ? 1 : -1) + list.length) % list.length;
+    g.lock = list[j];
+    sfx.lock();
+    this.renderHUD();
+  }
+
+  updateLock(dt) {
+    const g = this.g;
+    if (g.lock && (g.lock.dead || !g.enemies.includes(g.lock))) {
+      g.lock = this.bestTarget();
+      this.renderHUD();
+    }
+    g.paint = g.paint.filter((e) => !e.dead);
+    const mark = $('sh-lockmark');
+    if (g.lock && !g.over) {
+      // turn the view (and so the character) towards the target
+      const t = this.targetPoint(g.lock);
+      const c = g.camPos || this.ctx.camera.position;
+      const yawT = Math.atan2(t.x - c.x, t.z - c.z);
+      const pitchT = clamp(Math.atan2(t.y - c.y, Math.hypot(t.x - c.x, t.z - c.z)), -0.55, 0.75);
+      const k = 1 - Math.exp(-dt * 9);
+      g.yaw += wrapAng(yawT - g.yaw) * k;
+      g.pitch += (pitchT - g.pitch) * k;
+      const v = t.project(this.ctx.camera);
+      if (v.z < 1) {
+        mark.hidden = false;
+        mark.style.left = `${((v.x + 1) / 2) * window.innerWidth}px`;
+        mark.style.top = `${((1 - v.y) / 2) * window.innerHeight}px`;
+        mark.classList.toggle('boss', !!g.lock.isBoss);
+      } else mark.hidden = true;
+    } else mark.hidden = true;
+    // multi-lock markers
+    const box = $('sh-paints');
+    const counts = new Map();
+    for (const e of g.paint) counts.set(e, (counts.get(e) || 0) + 1);
+    let i = 0;
+    for (const [e, n] of counts) {
+      let el = box.children[i];
+      if (!el) {
+        el = document.createElement('div');
+        el.className = 'sh-paint';
+        box.append(el);
+      }
+      const v = this.targetPoint(e).project(this.ctx.camera);
+      el.style.display = v.z < 1 ? '' : 'none';
+      el.style.left = `${((v.x + 1) / 2) * window.innerWidth}px`;
+      el.style.top = `${((1 - v.y) / 2) * window.innerHeight}px`;
+      el.textContent = n > 1 ? `×${n}` : '';
+      i++;
+    }
+    while (box.children.length > i) box.lastChild.remove();
+  }
+
+  paintCandidate() {
+    const g = this.g;
+    const cands = g.enemies.filter((e) => {
+      if (e.dead) return false;
+      const d = e.obj.position.distanceTo(g.pos) / g.u;
+      return d < 24 && Math.abs(this.relAngle(e)) < 0.75;
+    });
+    if (g.lock && !g.lock.dead && !cands.includes(g.lock)) cands.push(g.lock);
+    if (!cands.length) return null;
+    const count = (e) => g.paint.filter((x) => x === e).length;
+    cands.sort((a, b) => count(a) - count(b) || (b === g.lock) - (a === g.lock) || Math.abs(this.relAngle(a)) - Math.abs(this.relAngle(b)));
+    return cands[0];
+  }
+
+  launchMissiles() {
+    const g = this.g;
+    const w = g.weapon;
+    let targets = g.paint.slice();
+    if (!targets.length) targets = [g.lock || null];
+    const { fwd, right } = this.camBasis();
+    let n = 0;
+    for (const t of targets) {
+      if (g.ammo[w.id] <= 0) break;
+      g.ammo[w.id]--;
+      const from = this.muzzle('right');
+      const vel = fwd.clone().multiplyScalar(5 * g.u).add(new THREE.Vector3(0, rand(2.5, 4.5) * g.u, 0)).addScaledVector(right, rand(-3, 3) * g.u);
+      const body = new THREE.Group();
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.035 * g.u, 0.035 * g.u, 0.26 * g.u, 8), new THREE.MeshStandardMaterial({ color: 0xeeeeee, metalness: 0.4 }));
+      m.rotation.x = Math.PI / 2;
+      body.add(m);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.035 * g.u, 0.08 * g.u, 8), new THREE.MeshStandardMaterial({ color: 0xd03030 }));
+      tip.rotation.x = Math.PI / 2;
+      tip.position.z = 0.17 * g.u;
+      body.add(tip);
+      const flame = new THREE.Mesh(new THREE.SphereGeometry(0.05 * g.u, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffb040, blending: THREE.AdditiveBlending, transparent: true }));
+      flame.position.z = -0.16 * g.u;
+      body.add(flame);
+      body.position.copy(from);
+      body.visible = false;
+      g.root.add(body);
+      g.missiles.push({ obj: body, vel, target: t, t: 0, delay: n * 0.08, puffT: 0, dir: fwd.clone() });
+      n++;
+    }
+    g.paint = [];
+    if (n) {
+      S.recoil = 1;
+      S.flash = ['rightHand'];
+      S.flashT = 0.08;
+      sfx.missile();
+      g.cool = w.rate;
+      if (n >= 3 && g.sayCd <= 0) this.say(pick(LINES.multi), 1.2);
+    }
+    if (g.ammo[w.id] <= 0) this.startReload();
+    this.renderHUD();
+  }
+
+  updateMissiles(dt) {
+    const g = this.g;
+    const u = g.u;
+    const keep = [];
+    for (const m of g.missiles) {
+      if (m.delay > 0) {
+        m.delay -= dt;
+        m.obj.position.copy(this.muzzle('right'));
+        if (m.delay <= 0) m.obj.visible = true;
+        keep.push(m);
+        continue;
+      }
+      m.obj.visible = true;
+      m.t += dt;
+      const p = m.obj.position;
+      const alive = m.target && !m.target.dead;
+      const speed = (11 + m.t * 6) * u;
+      if (alive) {
+        const want = this.targetPoint(m.target).sub(p).normalize().multiplyScalar(speed);
+        m.vel.lerp(want, 1 - Math.exp(-dt * (m.t < 0.25 ? 2 : 6)));
+      } else if (m.t > 0.3) m.vel.setLength(speed);
+      p.addScaledVector(m.vel, dt);
+      m.obj.lookAt(p.clone().add(m.vel));
+      m.puffT -= dt;
+      if (m.puffT <= 0) {
+        m.puffT = 0.035;
+        const s = this.ctx.fx.sprite(this.ctx.fx.glowGold, 0x999999, 0.18 * u, p);
+        s.material.blending = THREE.NormalBlending;
+        g.puffs.push({ obj: s, t: 0, life: 0.45 });
+      }
+      let boom = m.t > 4 || p.y <= 0.05 * u;
+      for (const cr of g.crates) {
+        if (Math.abs(p.x - cr.position.x) < cr.userData.half && Math.abs(p.z - cr.position.z) < cr.userData.half && p.y < cr.userData.h) boom = true;
+      }
+      let direct = null;
+      for (const e of g.enemies) {
+        if (!e.dead && this.targetPoint(e).distanceTo(p) < e.r * u + 0.2 * u) {
+          direct = e;
+          boom = true;
+          break;
+        }
+      }
+      if (boom) {
+        this.explosion(p.clone(), 0.8);
+        const pos = p.clone();
+        for (const e of g.enemies.slice()) {
+          if (e.dead) continue;
+          const d = this.targetPoint(e).distanceTo(pos);
+          if (e === direct) this.damageEnemy(e, WEAPONS.missile.dmg, pos);
+          else if (d < 1.7 * u + e.r * u) this.damageEnemy(e, 25, pos);
+        }
+        this.removeObj(m.obj);
+      } else keep.push(m);
+    }
+    g.missiles = keep;
+  }
+
   camBasis() {
     const y = this.g.yaw;
     const fwd = new THREE.Vector3(Math.sin(y), 0, Math.cos(y));
@@ -680,7 +1040,9 @@ export class Shooter {
       this.renderHUD();
     }
 
+    this.updateLock(dt);
     this.updatePlayer(dt, vrm);
+    this.updateMissiles(dt);
     this.updateWaves(dt);
     this.updateEnemies(dt);
     this.updateBullets(dt);
@@ -792,7 +1154,29 @@ export class Shooter {
         this.renderHUD();
       }
     }
-    if (this.input.fire && !g.over && !(g.show > 0.3) && g.rollT < 0 && g.reloadT <= 0 && g.cool <= 0 && g.waveState !== 'intro') {
+    const canAct = !g.over && !(g.show > 0.3) && g.rollT < 0 && g.reloadT <= 0 && g.waveState !== 'intro';
+    if (g.weapon.multi) {
+      // hold to lock on to several targets, release to fire
+      const w = g.weapon;
+      if (this.input.fire && canAct) {
+        g.painting = true;
+        g.paintT -= dt;
+        const cap = Math.min(w.multi, g.ammo[w.id]);
+        if (g.ammo[w.id] === 0) this.startReload();
+        else if (g.paintT <= 0 && g.paint.length < cap) {
+          const t = this.paintCandidate();
+          if (t) {
+            g.paint.push(t);
+            sfx.lock();
+            g.paintT = 0.15;
+          }
+        }
+      } else if (g.painting) {
+        g.painting = false;
+        if (canAct && g.cool <= 0) this.launchMissiles();
+        else g.paint = [];
+      }
+    } else if (this.input.fire && canAct && g.cool <= 0) {
       if (g.ammo[g.weapon.id] > 0) this.fire();
       else {
         g.cool = 0.3;
@@ -832,7 +1216,8 @@ export class Shooter {
     const origin = (g.camPos || c.camera.position).clone();
     const cp = Math.cos(g.pitch);
     const dir = new THREE.Vector3(Math.sin(g.yaw) * cp, Math.sin(g.pitch), Math.cos(g.yaw) * cp);
-    const assist = this.assistTarget(origin, dir);
+    const assist = g.lock ? null : this.assistTarget(origin, dir);
+    if (g.lock) dir.copy(this.targetPoint(g.lock).sub(origin).normalize());
     if (assist) {
       // nudge the view towards the target
       const to = assist.obj.position.clone().setY(assist.obj.position.y + assist.cy).sub(origin).normalize();
@@ -950,7 +1335,7 @@ export class Shooter {
       this.spawn(this.pickType());
       this.renderHUD();
     }
-    if (g.toSpawn === 0 && alive === 0) {
+    if (g.toSpawn === 0 && alive === 0 && !g.pendingBoss) {
       g.waveState = 'break';
       g.waveT = 3.2;
       g.hp = Math.min(100, g.hp + 20);
@@ -984,7 +1369,11 @@ export class Shooter {
     g.spawnT = 0.3;
     if (n % 5 === 0) {
       g.toSpawn = 2 + n;
-      this.spawn('boss');
+      const order = this.opts.bossId ? ['model', 'blob', 'boss'] : ['boss', 'blob'];
+      const kind = order[g.bossCount % order.length];
+      g.bossCount++;
+      if (kind === 'model') this.spawnModelBoss();
+      else this.spawn(kind);
       this.banner(`WAVE ${n}  BOSS!`, 'red');
       sfx.alarm && sfx.alarm();
       setTimeout(() => this.g === g && this.say(pick(LINES.boss)), 900);
@@ -1004,35 +1393,151 @@ export class Shooter {
     return pick(pool);
   }
 
-  spawn(type) {
+  spawnPoint() {
+    const g = this.g;
+    const u = g.u;
+    const p = new THREE.Vector3();
+    for (let i = 0; i < 8; i++) {
+      const a = rand(0, TAU);
+      p.set(Math.cos(a) * rand(9, 12) * u, 0, Math.sin(a) * rand(9, 12) * u);
+      if (p.distanceTo(g.pos) > 7 * u) break;
+    }
+    return p;
+  }
+
+  spawn(type, at = null) {
     const g = this.g;
     const u = g.u;
     const def = ENEMY[type];
     const { g: obj, parts, mats } = makeEnemyMesh(type, u);
     // spawn away from the player
-    let a = 0;
-    let p = new THREE.Vector3();
-    for (let i = 0; i < 8; i++) {
-      a = rand(0, TAU);
-      p.set(Math.cos(a) * rand(9, 12) * u, 0, Math.sin(a) * rand(9, 12) * u);
-      if (p.distanceTo(g.pos) > 7 * u) break;
-    }
+    const p = at ? at.clone() : this.spawnPoint();
     const baseY = rand(def.y[0], def.y[1]) * u;
     p.y = type === 'drone' || type === 'boss' ? baseY + 2 * u : 0;
     obj.position.copy(p);
     g.root.add(obj);
     const scaleHp = 1 + (g.wave - 1) * 0.08;
-    const hp = type === 'boss' ? def.hp + g.wave * 60 : Math.round(def.hp * scaleHp);
+    const isBoss = type === 'boss' || type === 'blob';
+    const hp = isBoss ? def.hp + g.wave * 60 : Math.round(def.hp * scaleHp);
     const e = {
-      type, obj, parts, mats, hp, maxHp: hp, r: def.r, score: def.score, t: rand(0, 5), baseY,
-      cy: type === 'walker' ? 1.05 * u : type === 'bomber' ? 0.26 * u : 0,
+      type, obj, parts, mats, hp, maxHp: hp, r: def.r, score: def.score, t: rand(0, 5), baseY, isBoss,
+      cy: type === 'walker' ? 1.05 * u : type === 'bomber' ? 0.26 * u : type === 'blob' ? 0.95 * u : type === 'slime' ? 0.32 * u : 0,
       cd: rand(2.0, 3.5), flashT: 0, strafe: Math.random() < 0.5 ? 1 : -1, wind: 0, dead: false,
-      summonT: 6,
+      summonT: 6, splits: 0, hitCd: 0,
+      name: type === 'boss' ? 'ギガ・ドローン' : type === 'blob' ? 'バイオスライム' : '',
     };
     g.enemies.push(e);
-    if (type === 'boss') g.boss = e;
+    if (isBoss) g.boss = e;
     this.ctx.fx.spark(p.clone().setY(p.y + e.cy), 2, 'guard');
     sfx.pop();
+    return e;
+  }
+
+  // a boss made from one of the user's models
+  async spawnModelBoss() {
+    const g = this.g;
+    const rec = this.opts.bossId;
+    g.pendingBoss = true;
+    let partner = null;
+    try {
+      partner = await this.ctx.loadBoss(rec);
+    } catch (err) {
+      console.warn('boss model', err);
+    }
+    if (this.g !== g) {
+      if (partner) partner.dispose();
+      return;
+    }
+    g.pendingBoss = false;
+    if (!partner || !partner.vrm) {
+      this.spawn('boss');
+      return;
+    }
+    const u = g.u;
+    const bu = (partner.hipsRest ? partner.hipsRest.y : 0.9) / 0.9;
+    const obj = partner.vrm.scene;
+    obj.position.copy(this.spawnPoint());
+    const hp = ENEMY.model.hp + g.wave * 70;
+    const e = {
+      type: 'model', obj, parts: {}, mats: [], hp, maxHp: hp, r: (0.5 * bu) / u, score: ENEMY.model.score, t: 0, baseY: 0, isBoss: true,
+      cy: 1.05 * bu, bu, partner, rotBase: partner.baseRotY, dead: false, flashT: 0, strafe: 1, hitCd: 0,
+      state: 'taunt', stT: 1.6, stE: 0, fireT: 0, hand: 0, spoke: false,
+      name: partner.rec ? partner.rec.title || partner.rec.fileName : 'BOSS',
+    };
+    partner.setMotion(this.ctx.motion('peace'), true);
+    g.enemies.push(e);
+    g.boss = e;
+    this.ctx.fx.spark(this.targetPoint(e), 3, 'guard');
+    sfx.pop();
+    this.sayBoss(pick(BOSS_LINES.start));
+    this.renderHUD();
+  }
+
+  bossEnter(e, state, dur, motionId) {
+    e.state = state;
+    e.stT = dur;
+    e.stE = 0;
+    e.fireT = 0.2;
+    e.fired = false;
+    if (motionId) e.partner.setMotion(this.ctx.motion(motionId), true);
+  }
+
+  updateModelBoss(e, dt, to, dist, chest) {
+    const g = this.g;
+    const u = g.u;
+    const o = e.obj;
+    e.stT -= dt;
+    e.stE += dt;
+    const face = (dir) => (o.rotation.y = e.rotBase + Math.atan2(dir.x, dir.z));
+    const hand = (side) => {
+      const n = e.partner.vrm.humanoid.getNormalizedBoneNode(side ? 'leftHand' : 'rightHand');
+      return n ? n.getWorldPosition(new THREE.Vector3()) : this.targetPoint(e);
+    };
+    if (e.state === 'move') {
+      const want = 7 * u;
+      const side = new THREE.Vector3(-to.z, 0, to.x).multiplyScalar(e.strafe);
+      const v = to.clone().multiplyScalar(clamp((dist - want) / u, -1, 1) * 2.4 * u).addScaledVector(side, 2.6 * u);
+      o.position.addScaledVector(v, dt);
+      face(v);
+      if (Math.random() < dt * 0.4) e.strafe *= -1;
+      if (e.stT <= 0) {
+        const r = Math.random();
+        if (r < 0.45) this.bossEnter(e, 'gun', 2.0, 'gun2');
+        else if (r < 0.75) this.bossEnter(e, 'ball', 1.1, 'f_fireball');
+        else if (r < 0.9) this.bossEnter(e, 'dash', 0.5, 'b_step');
+        else this.bossEnter(e, 'taunt', 1.4, 'peace');
+      }
+    } else {
+      face(to);
+      if (e.state === 'gun') {
+        e.fireT -= dt;
+        if (e.fireT <= 0) {
+          e.fireT = Math.max(0.14, 0.24 - g.wave * 0.004);
+          e.hand = 1 - e.hand;
+          const aim = chest.clone().add(new THREE.Vector3(rand(-0.4, 0.4), rand(-0.3, 0.2), rand(-0.4, 0.4)).multiplyScalar(u));
+          this.enemyShot(hand(e.hand), aim, 6 * u, 6);
+        }
+      } else if (e.state === 'ball' && !e.fired && e.stE > 0.32) {
+        e.fired = true;
+        const from = hand(0).lerp(hand(1), 0.5);
+        this.enemyShot(from, chest, 4.2 * u, 16, true, { size: 0.8, color: 0x80d0ff });
+        sfx.fireball();
+      } else if (e.state === 'dash') {
+        const side = new THREE.Vector3(-to.z, 0, to.x).multiplyScalar(e.strafe);
+        o.position.addScaledVector(side, 7 * u * dt);
+      } else if (e.state === 'taunt' && !e.spoke) {
+        e.spoke = true;
+        if (Math.random() < 0.6) this.sayBoss(pick(BOSS_LINES.taunt));
+      }
+      if (e.stT <= 0) {
+        e.spoke = false;
+        this.bossEnter(e, 'move', rand(1.2, 2.2), 'run');
+      }
+    }
+    // stay in the arena
+    const d = Math.hypot(o.position.x, o.position.z);
+    if (d > 12 * u) o.position.multiplyScalar((12 * u) / d);
+    o.position.y = 0;
   }
 
   updateEnemies(dt) {
@@ -1046,7 +1551,12 @@ export class Shooter {
       const to = new THREE.Vector3(pl.x - o.position.x, 0, pl.z - o.position.z);
       const dist = to.length();
       if (dist > 1e-3) to.divideScalar(dist);
-      o.rotation.y = Math.atan2(to.x, to.z);
+      if (!e.partner) o.rotation.y = Math.atan2(to.x, to.z);
+      e.hitCd -= dt;
+      if (e.partner) {
+        const head = this.ctx.vrm().humanoid.getNormalizedBoneNode('head');
+        e.partner.update(dt, { lookTarget: head });
+      }
       // hit flash
       if (e.flashT > 0) {
         e.flashT -= dt;
@@ -1056,7 +1566,9 @@ export class Shooter {
         }
       }
       if (g.over) continue;
-      if (e.type === 'drone' || e.type === 'boss') {
+      if (e.type === 'model') this.updateModelBoss(e, dt, to, dist, chest);
+      else if (e.type === 'blob' || e.type === 'slime') this.updateBlob(e, dt, to, dist, chest);
+      else if (e.type === 'drone' || e.type === 'boss') {
         if (e.parts.rotors) e.parts.rotors.rotation.y += dt * 25;
         // descend into the arena, then keep a distance and circle
         const wantD = e.type === 'boss' ? 8 * u : 6.5 * u;
@@ -1119,7 +1631,7 @@ export class Shooter {
         if (dist < 0.9 * u) this.killEnemy(e, true, false);
       }
       // stay out of crates (ground enemies)
-      if (e.type === 'walker' || e.type === 'bomber') {
+      if (e.type !== 'drone' && e.type !== 'boss' && !e.jump) {
         for (const cr of g.crates) {
           const hw = cr.userData.half + e.r * u;
           const dx = o.position.x - cr.position.x;
@@ -1133,11 +1645,97 @@ export class Shooter {
         }
       }
       // hp bar
-      if (e.hp < e.maxHp && e.type !== 'boss') this.hpBar(e);
+      if (e.hp < e.maxHp && !e.isBoss) this.hpBar(e);
     }
+    // defeated model bosses lie there for a moment
+    g.corpses = g.corpses.filter((k) => {
+      k.t += dt;
+      k.partner.update(dt, {});
+      if (k.t > 3.5) {
+        k.partner.dispose();
+        return false;
+      }
+      return true;
+    });
     const before = g.enemies.length;
     g.enemies = g.enemies.filter((e) => !e.dead);
     if (g.enemies.length !== before) this.renderHUD();
+  }
+
+  updateBlob(e, dt, to, dist, chest) {
+    const g = this.g;
+    const u = g.u;
+    const o = e.obj;
+    const big = e.type === 'blob';
+    const body = e.parts.body;
+    for (const pu of e.parts.pupils) pu.position.x = Math.sign(pu.position.x) * 0.36 * (big ? 1 : 0.34) + Math.sin(e.t * 9 + pu.position.x) * 0.04;
+    if (e.jump) {
+      const J = e.jump;
+      J.t += dt;
+      const k = Math.min(1, J.t / J.dur);
+      o.position.lerpVectors(J.from, J.to, k);
+      o.position.y = Math.sin(k * Math.PI) * J.h;
+      body.scale.set(0.85, 1.2, 0.85);
+      if (k >= 1) {
+        e.jump = null;
+        o.position.y = 0;
+        e.squash = 0.4;
+        if (big) {
+          // landing shockwave
+          const ring = new THREE.Mesh(
+            new THREE.RingGeometry(0.2 * u, 0.5 * u, 32),
+            new THREE.MeshBasicMaterial({ color: 0x8aff80, transparent: true, opacity: 0.8, side: THREE.DoubleSide })
+          );
+          ring.rotation.x = -Math.PI / 2;
+          ring.position.copy(o.position).setY(0.05 * u);
+          g.root.add(ring);
+          g.blasts.push({ obj: ring, t: 0, life: 0.5, ring: true });
+          g.shake = Math.max(g.shake, 1);
+          sfx.explode(1.5);
+          if (Math.hypot(g.pos.x - o.position.x, g.pos.z - o.position.z) < 3 * u && g.pos.y < 0.5 * u && g.rollT < 0) this.hurt(16, o.position);
+        }
+      }
+      return;
+    }
+    e.squash = Math.max(0, (e.squash || 0) - dt * 2);
+    const wob = Math.sin(e.t * 6) * 0.05;
+    body.scale.set(1 + wob + e.squash * 0.4, 0.85 - wob - e.squash * 0.5, 1 + wob + e.squash * 0.4);
+    if (!big) {
+      o.position.addScaledVector(to, 1.7 * u * dt);
+      o.position.y = Math.abs(Math.sin(e.t * 7)) * 0.15 * u;
+      if (dist < 0.65 * u && e.hitCd <= 0 && g.pos.y < 0.6 * u && g.rollT < 0) {
+        e.hitCd = 1;
+        this.hurt(6, o.position);
+      }
+      return;
+    }
+    e.cd -= dt;
+    o.position.addScaledVector(to, 0.6 * u * dt);
+    if (e.cd <= 0) {
+      if (Math.random() < 0.5) {
+        e.jump = { t: 0, dur: 1.1, h: 3 * u, from: o.position.clone(), to: new THREE.Vector3(g.pos.x, 0, g.pos.z) };
+        sfx.jump();
+        e.cd = 2.6;
+      } else {
+        // spit acid globs in an arc
+        for (let i = 0; i < 5; i++) {
+          const tgt = new THREE.Vector3(g.pos.x + rand(-1.5, 1.5) * u, 0, g.pos.z + rand(-1.5, 1.5) * u);
+          this.enemyShot(this.targetPoint(e).add(new THREE.Vector3(0, 0.6 * u, 0)), tgt, 5 * u, 8, true, { lob: true, color: 0x9cff60, size: 0.45 });
+        }
+        sfx.fireball();
+        e.cd = 2.2;
+      }
+    }
+    // split into small slimes as it gets hurt
+    const th = e.hp / e.maxHp;
+    while (e.splits < 2 && th < (e.splits === 0 ? 0.66 : 0.33)) {
+      e.splits++;
+      for (let i = 0; i < 3; i++) {
+        const a = rand(0, TAU);
+        this.spawn('slime', o.position.clone().add(new THREE.Vector3(Math.cos(a), 0, Math.sin(a)).multiplyScalar(1.6 * u)));
+      }
+      this.say('分裂した！？', 1.4);
+    }
   }
 
   bossAttack(e, chest) {
@@ -1167,11 +1765,17 @@ export class Shooter {
     sfx.fireball();
   }
 
-  enemyShot(from, target, speed, dmg, big = false) {
+  enemyShot(from, target, speed, dmg, big = false, o = {}) {
     const g = this.g;
-    const vel = target.clone().sub(from).normalize().multiplyScalar(speed);
-    const s = this.ctx.fx.sprite(this.ctx.fx.glowGold, big ? 0xff50e0 : 0xff7030, (big ? 0.45 : 0.32) * g.u, from);
-    g.bullets.push({ obj: s, vel, dmg, t: 0 });
+    let vel;
+    const grav = o.lob ? 9 * g.u : 0;
+    if (o.lob) {
+      const T = Math.max(0.6, from.distanceTo(target) / speed);
+      vel = target.clone().sub(from).divideScalar(T);
+      vel.y += 0.5 * grav * T;
+    } else vel = target.clone().sub(from).normalize().multiplyScalar(speed);
+    const s = this.ctx.fx.sprite(this.ctx.fx.glowGold, o.color || (big ? 0xff50e0 : 0xff7030), (o.size || (big ? 0.45 : 0.32)) * g.u, from);
+    g.bullets.push({ obj: s, vel, dmg, t: 0, grav });
     if (!big) sfx.enemyShot && sfx.enemyShot();
   }
 
@@ -1182,6 +1786,7 @@ export class Shooter {
     const keep = [];
     for (const b of g.bullets) {
       b.t += dt;
+      if (b.grav) b.vel.y -= b.grav * dt;
       b.obj.position.addScaledVector(b.vel, dt);
       const p = b.obj.position;
       let gone = b.t > 6 || p.y < 0;
@@ -1201,6 +1806,7 @@ export class Shooter {
           gone = true;
         }
       }
+      if (gone && b.grav && p.y < 0.1) this.ctx.fx.spark(p.clone().setY(0.05), 1, 'guard');
       if (gone) {
         this.ctx.scene.remove(b.obj);
         b.obj.material.dispose();
@@ -1241,6 +1847,17 @@ export class Shooter {
     if (e.dead) return;
     e.hp -= dmg;
     e.flashT = 0.08;
+    if (e.partner && e.hp > 0) {
+      if (e.reactCd === undefined || e.reactCd < this.g.t) {
+        e.partner.react('hit', 0.35);
+        e.reactCd = this.g.t + 0.45;
+      }
+      if (!e.hurtSaid && e.hp < e.maxHp * 0.5) {
+        e.hurtSaid = true;
+        this.sayBoss(pick(BOSS_LINES.hurt));
+      }
+      if (e.state === 'move' && Math.random() < 0.04) this.bossEnter(e, 'dash', 0.45, 'b_step');
+    }
     this.ctx.fx.spark(point, 1, 'hit');
     sfx.hitMark && sfx.hitMark();
     const hm = $('sh-cross');
@@ -1249,6 +1866,7 @@ export class Shooter {
     hm.classList.add('hit');
     if (e.hp <= 0) this.killEnemy(e, false, true);
     else if (e === this.g.boss) this.renderHUD();
+    else if (e.isBoss) this.renderHUD();
   }
 
   killEnemy(e, exploded, byPlayer) {
@@ -1257,8 +1875,17 @@ export class Shooter {
     e.dead = true;
     const u = g.u;
     const pos = e.obj.position.clone().setY(e.obj.position.y + e.cy);
-    this.explosion(pos, e.type === 'boss' ? 2.5 : e.type === 'bomber' ? 1.4 : 1);
-    this.removeObj(e.obj);
+    if (e.partner) {
+      // the model boss falls down instead of exploding
+      for (let i = 0; i < 4; i++) setTimeout(() => this.g === g && this.ctx.fx.spark(pos.clone().add(new THREE.Vector3(rand(-0.3, 0.3), rand(-0.3, 0.3), rand(-0.3, 0.3)).multiplyScalar(u)), 3, 'hit'), i * 90);
+      sfx.ko();
+      e.partner.setMotion(this.ctx.motion('b_ko'), true);
+      g.corpses.push({ partner: e.partner, t: 0 });
+      this.sayBoss(pick(BOSS_LINES.down), 3);
+    } else {
+      this.explosion(pos, e.type === 'boss' || e.type === 'blob' ? 2.5 : e.type === 'bomber' ? 1.4 : 1);
+      this.removeObj(e.obj);
+    }
     if (e.bar) this.removeObj(e.bar);
     // bombers hurt everything around them
     if (e.type === 'bomber') {
@@ -1275,7 +1902,7 @@ export class Shooter {
     g.score += pts;
     this.popText(pos, `+${pts}`, g.combo >= 3 ? 'big' : '');
     if (g.combo === 5 || g.combo === 10) this.say(pick(LINES.combo), 1.4);
-    if (e.type === 'boss') {
+    if (e.isBoss) {
       g.boss = null;
       g.slow = 1.2;
       this.banner('BOSS DOWN!', 'gold');
@@ -1284,7 +1911,9 @@ export class Shooter {
       // the bombers it summoned go down with it
       for (const o of g.enemies) if (o !== e && !o.dead) this.killEnemy(o, true, true);
     }
-    if (Math.random() < (g.hp < 50 ? 0.14 : 0.07) || e.type === 'boss') this.dropPickup(pos.setY(0));
+    if (e.isBoss) {
+      for (let i = 0; i < 2; i++) this.dropPickup(pos.clone().setY(0).add(new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1)).multiplyScalar(u)));
+    } else if (Math.random() < (g.hp < 50 ? 0.14 : 0.07)) this.dropPickup(pos.setY(0));
     this.renderHUD();
   }
 
@@ -1345,9 +1974,14 @@ export class Shooter {
       p.obj.position.y = (0.45 + Math.sin(p.t * 3) * 0.08) * g.u;
       const d = Math.hypot(p.obj.position.x - g.pos.x, p.obj.position.z - g.pos.z);
       if (d < 0.8 * g.u && !g.over) {
-        g.hp = Math.min(100, g.hp + 25);
-        sfx.pickup ? sfx.pickup() : sfx.pop();
-        this.popText(p.obj.position.clone(), '+25 HP', 'heal');
+        sfx.pickup();
+        if (g.items < 9) {
+          g.items++;
+          this.popText(p.obj.position.clone(), '💊 +1', 'heal');
+        } else {
+          g.hp = Math.min(100, g.hp + 25);
+          this.popText(p.obj.position.clone(), '+25 HP', 'heal');
+        }
         if (g.sayCd <= 0) this.say(pick(LINES.heal), 1.4);
         this.removeObj(p.obj);
         this.renderHUD();
@@ -1359,7 +1993,7 @@ export class Shooter {
 
   updateFx(dt) {
     const g = this.g;
-    for (const list of ['tracers', 'blasts']) {
+    for (const list of ['tracers', 'blasts', 'puffs']) {
       g[list] = g[list].filter((it) => {
         it.t += dt;
         const k = it.t / it.life;
@@ -1367,8 +2001,9 @@ export class Shooter {
           this.removeObj(it.obj);
           return false;
         }
-        it.obj.material.opacity = (list === 'blasts' ? 0.8 : 0.9) * (1 - k);
+        it.obj.material.opacity = (list === 'blasts' ? 0.8 : list === 'puffs' ? 0.45 : 0.9) * (1 - k);
         if (list === 'blasts') it.obj.scale.setScalar(1 + k * 1.6);
+        if (list === 'puffs') it.obj.scale.setScalar(0.18 * g.u * (1 + k * 2));
         return true;
       });
     }

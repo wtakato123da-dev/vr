@@ -42,6 +42,23 @@ export function makeProp(type, side) {
     flash.visible = false;
     flash.name = 'flash';
     g.add(flash);
+  } else if (type === 'launcher') {
+    const olive = new THREE.MeshStandardMaterial({ color: 0x55603a, metalness: 0.3, roughness: 0.6 });
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.62, 12), olive);
+    tube.rotation.z = Math.PI / 2;
+    tube.position.set(-0.12, 0.07, 0);
+    g.add(tube);
+    box(0.035, 0.09, 0.03, -0.02, -0.03, 0, metal); // grip
+    box(0.08, 0.05, 0.03, -0.1, 0.15, 0, metal); // sight
+    const flash = new THREE.Mesh(
+      new THREE.SphereGeometry(0.07, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.9 })
+    );
+    flash.position.set(-0.45, 0.07, 0);
+    flash.scale.set(1.8, 1, 1);
+    flash.visible = false;
+    flash.name = 'flash';
+    g.add(flash);
   } else if (type === 'sword') {
     const blade = new THREE.MeshStandardMaterial({ color: 0xdfe6ee, metalness: 0.9, roughness: 0.15 });
     const gold = new THREE.MeshStandardMaterial({ color: 0xc9a227, metalness: 0.8, roughness: 0.3 });

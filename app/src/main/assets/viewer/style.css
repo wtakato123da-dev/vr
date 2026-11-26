@@ -486,17 +486,21 @@ body.in-shooter #battle-hud, body.in-shooter #battle-pad { display: none; }
 #sh-wname { font-size: 11px; color: #ddd; }
 #sh-ammo { font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; }
 #sh-ammo.empty { color: #ff5050; }
-.sh-btns { display: grid; grid-template-columns: 54px 54px 84px; grid-template-rows: 54px 54px; gap: 6px; pointer-events: auto; }
+.sh-btns { display: grid; grid-template-columns: 50px 50px 50px 84px; grid-template-rows: 50px 50px; gap: 6px; pointer-events: auto; }
 .sh-btns button { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; font-size: 18px;
   border-radius: 50%; background: rgba(30,34,44,0.6); border: 2px solid rgba(255,255,255,0.3); touch-action: none; }
 .sh-btns button span { font-size: 9px; font-weight: 800; }
-#sh-fire { grid-column: 3; grid-row: 1 / span 2; align-self: center; width: 84px; height: 84px; font-size: 28px;
+#sh-fire { grid-column: 4; grid-row: 1 / span 2; align-self: center; width: 84px; height: 84px; font-size: 28px;
   background: rgba(255,80,60,0.6); border-color: rgba(255,255,255,0.6); }
 #sh-fire span { font-size: 12px; }
-#sh-jump { grid-column: 1; grid-row: 2; }
-#sh-roll { grid-column: 2; grid-row: 2; background: rgba(60,160,255,0.5); }
-#sh-weapon { grid-column: 1; grid-row: 1; }
-#sh-reload { grid-column: 2; grid-row: 1; }
+#sh-lock { grid-column: 1; grid-row: 1; }
+#sh-lock.on { background: rgba(255,60,60,0.7); border-color: #fff; }
+#sh-weapon { grid-column: 2; grid-row: 1; }
+#sh-reload { grid-column: 3; grid-row: 1; }
+#sh-item { grid-column: 1; grid-row: 2; background: rgba(60,200,120,0.5); }
+#sh-item.off { opacity: 0.45; }
+#sh-jump { grid-column: 2; grid-row: 2; }
+#sh-roll { grid-column: 3; grid-row: 2; background: rgba(60,160,255,0.5); }
 #sh-wpop { position: fixed; right: 20px; bottom: calc(env(safe-area-inset-bottom) + 200px); z-index: 7; font-weight: 900; font-size: 18px;
   color: #ffd34d; text-shadow: 0 2px 4px #000; pointer-events: none; }
 #sh-wpop[hidden] { display: none; }
@@ -520,3 +524,26 @@ body.in-shooter #battle-hud, body.in-shooter #battle-pad { display: none; }
 .sh-r-row { margin: 4px 0; }
 #sh-r-best { margin: 6px 0 12px; font-weight: 700; }
 #sh-result .row { justify-content: center; }
+
+#sh-lockmark { position: fixed; width: 46px; height: 46px; transform: translate(-50%, -50%); pointer-events: none; z-index: 6;
+  border: 3px solid #ff3040; border-radius: 6px; box-shadow: 0 0 8px #ff3040; animation: sh-lockspin 1.6s linear infinite; }
+#sh-lockmark.boss { width: 70px; height: 70px; border-color: #ff50e0; box-shadow: 0 0 10px #ff50e0; }
+#sh-lockmark[hidden] { display: none; }
+@keyframes sh-lockspin { from { transform: translate(-50%, -50%) rotate(0deg); } to { transform: translate(-50%, -50%) rotate(90deg); } }
+#sh-paints { position: fixed; inset: 0; pointer-events: none; z-index: 6; }
+.sh-paint { position: absolute; width: 30px; height: 30px; transform: translate(-50%, -50%) rotate(45deg); border: 3px solid #ffd34d;
+  box-shadow: 0 0 6px #ffb020; font-size: 0; }
+.sh-paint:not(:empty) { font-size: 12px; font-weight: 900; color: #ffd34d; text-align: center; line-height: 24px; }
+#sh-say2 { position: fixed; top: calc(env(safe-area-inset-top) + 110px); left: 50%; transform: translateX(-50%); z-index: 7;
+  background: rgba(255,90,170,0.95); color: #fff; padding: 6px 14px; border-radius: 16px; font-size: 14px; font-weight: 700;
+  pointer-events: none; white-space: nowrap; }
+#sh-say2::before { content: '😈 '; }
+#sh-say2[hidden] { display: none; }
+#sh-setup { z-index: 10; }
+.sh-bosslist { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px; max-height: 34vh; overflow-y: auto; }
+.sh-bcard { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px; font-size: 11px; border-radius: 10px; }
+.sh-bcard img, .sh-bico { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; background: rgba(0,0,0,0.3); display: flex;
+  align-items: center; justify-content: center; font-size: 30px; }
+.sh-bcard div:last-child { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sh-bcard.active { border-color: #ff50e0; box-shadow: 0 0 0 2px #ff50e0 inset; }
+#sh-setup .row { justify-content: center; margin-top: 10px; }

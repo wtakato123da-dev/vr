@@ -166,6 +166,14 @@ export const sfx = {
       tone(320, 80, 0.08, 0.3, 'square');
     }
   },
+  lock() {
+    tone(1320, 1320, 0.05, 0.12, 'square');
+    tone(1760, 1760, 0.05, 0.1, 'square', 0.05);
+  },
+  missile() {
+    burst(900, 0.5, 0.4, 0.4);
+    tone(200, 500, 0.35, 0.2, 'sawtooth');
+  },
   empty() {
     tone(1500, 1400, 0.03, 0.15, 'square');
   },
