@@ -272,20 +272,36 @@
   </div>
 </div>
 <div id="sh-wpop" hidden></div>
+<div id="sh-talk" hidden>
+  <div class="sh-talk-box"><div id="sh-talk-name"></div><div id="sh-talk-text"></div><div class="sh-talk-next">▼</div></div>
+  <button id="sh-talk-skip" class="small">スキップ ▶▶</button>
+</div>
 <div id="sh-banner" hidden></div>
 <div id="sh-result" hidden>
-  <div class="sh-r-title">RESULT</div>
+  <div class="sh-r-title" id="sh-r-title">RESULT</div>
   <div class="sh-r-score" id="sh-r-score">0</div>
   <div class="sh-r-row"><span id="sh-r-wave"></span>・撃破 <span id="sh-r-kills"></span></div>
   <div id="sh-r-best"></div>
   <div id="sh-r-gain" class="sh-r-gain"></div>
-  <div class="row"><button id="sh-again" class="accent">もう一回</button><button id="sh-r-shop">🛒ショップ</button><button id="sh-r-setup">設定</button><button id="sh-end">やめる</button></div>
+  <div class="row"><button id="sh-next" class="accent" hidden>次の話へ ▶</button><button id="sh-again">もう一回</button><button id="sh-r-shop">🛒ショップ</button><button id="sh-r-setup">設定</button><button id="sh-end">やめる</button></div>
 </div>
 <div id="sh-setup" class="panel" hidden>
   <div class="panel-head"><span>🔫 ガンアクション</span><button id="sh-setup-close" class="small">✕</button></div>
-  <div class="sub-head">ステージ</div>
-  <div id="sh-stages" class="chip-grid small-chips"></div>
-  <div class="sub-head">ボスに使うモデル</div>
+  <div class="sub-head">モード</div>
+  <div id="sh-mode" class="chip-row">
+    <button class="chip round" data-mode="endless">♾️ エンドレス</button>
+    <button class="chip round" data-mode="story">📖 ストーリー</button>
+  </div>
+  <div id="sh-story-box" hidden>
+    <div class="sub-head">📖 ルミナ細胞ぷるぷる事件</div>
+    <div id="sh-chapters" class="sh-chapters"></div>
+    <div class="prof-row"><span class="muted">主人公の名前</span><input id="sh-hero" maxlength="12" class="sh-hero"></div>
+  </div>
+  <div id="sh-stage-box">
+    <div class="sub-head">ステージ</div>
+    <div id="sh-stages" class="chip-grid small-chips"></div>
+  </div>
+  <div id="sh-boss-head" class="sub-head">ボスに使うモデル</div>
   <div id="sh-bosslist" class="sh-bosslist"></div>
   <div class="hint">選んだモデルが5WAVEごとのボスとして登場し、二丁拳銃や気功弾で攻撃してきます。</div>
   <div id="sh-setup-info" class="sh-setup-info"></div>

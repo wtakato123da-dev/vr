@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { stand, smooth } from './motions.js';
 import { sfx, unlockAudio, isMuted, setMuted } from './sfx.js';
 import { music } from './music.js';
+import { CHAPTERS } from './story.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -96,7 +97,7 @@ const WEAPON_PRICE = { mg: 800, shotgun: 1200, missile: 2000 };
 
 // ---------- pose (read by the motion function every frame) ----------
 const S = {
-  hold: 'one', props: WEAPONS.pistol.props, move: 0, mAng: 0, phase: 0, pitch: 0, psy: 0,
+  hold: 'one', props: WEAPONS.pistol.props, move: 0, mAng: 0, phase: 0, pitch: 0, psy: 0, talkFace: null, talking: false,
   recoil: 0, recoilL: 0, flash: [], flashT: 0, roll: -1, air: 0, reload: 0, dead: -1, cheer: 0,
 };
 
@@ -249,7 +250,9 @@ function shooterPose(P, t) {
     P.face('happy', 0.9 * k);
   }
   if (S.flashT > 0) P.fx.flash = S.flash;
-  P.face('angry', 0.3);
+  if (S.talkFace) P.face(S.talkFace, 0.85);
+  else P.face('angry', 0.3);
+  if (S.talking) P.face('aa', 0.25 + 0.35 * Math.abs(Math.sin(t * 16)));
 }
 
 export const SHOOTER_MOTION = {
@@ -433,7 +436,7 @@ export class Shooter {
     this.rifle = RIFLE; // for tuning
     this.music = music;
     this.save = loadSave();
-    this.opts = { stage: 'random', bossId: null };
+    this.opts = { stage: 'random', bossId: null, mode: 'endless', chapter: 0, hero: 'ミナ' };
     try {
       Object.assign(this.opts, JSON.parse(localStorage.getItem('vrmviewer.shooterOpts') || '{}'));
     } catch {
@@ -479,8 +482,35 @@ export class Shooter {
     };
     add(null, 'ロボットのみ', null);
     for (const r of recs) add(r.id, r.title, r.thumb);
+    this.recTitles = new Map(recs.map((r) => [r.id, r.title]));
+    $('sh-hero').value = this.opts.hero || 'ミナ';
+    this.renderMode();
     this.renderSetupInfo();
     panel.hidden = false;
+  }
+
+  renderMode() {
+    const story = this.opts.mode === 'story';
+    document.querySelectorAll('#sh-mode .chip').forEach((c) => c.classList.toggle('active', c.dataset.mode === this.opts.mode));
+    $('sh-story-box').hidden = !story;
+    $('sh-stage-box').hidden = story;
+    $('sh-boss-head').textContent = story ? '第3話のボスに使うモデル' : 'ボスに使うモデル';
+    const box = $('sh-chapters');
+    box.innerHTML = '';
+    const cleared = this.save.storyCleared || 0;
+    if (this.opts.chapter > cleared) this.opts.chapter = Math.min(cleared, CHAPTERS.length - 1);
+    CHAPTERS.forEach((ch, i) => {
+      const b = document.createElement('button');
+      const locked = i > cleared;
+      b.className = 'sh-ch' + (i === this.opts.chapter ? ' active' : '') + (locked ? ' locked' : '');
+      b.textContent = (locked ? '🔒 ' : i < cleared ? '✅ ' : '▶ ') + ch.title;
+      b.disabled = locked;
+      b.addEventListener('click', () => {
+        this.opts.chapter = i;
+        this.renderMode();
+      });
+      box.append(b);
+    });
   }
 
   renderSetupInfo() {
@@ -560,6 +590,7 @@ export class Shooter {
 
   startFromSetup() {
     $('sh-setup').hidden = true;
+    this.opts.hero = ($('sh-hero').value || '').trim() || 'ミナ';
     try {
       localStorage.setItem('vrmviewer.shooterOpts', JSON.stringify(this.opts));
     } catch {
@@ -615,7 +646,8 @@ export class Shooter {
       root.add(cr);
       this.g.crates.push(cr);
     }
-    c.prepareStage(this.opts.stage);
+    const story = this.opts.mode === 'story' ? CHAPTERS[this.opts.chapter] : null;
+    c.prepareStage(story ? story.stage : this.opts.stage);
     vrm.scene.position.set(0, 0, 0);
     if (c.partnerVrm && c.partnerVrm()) c.partnerVrm().scene.visible = false;
     this.savedFov = c.camera.fov;
@@ -636,9 +668,26 @@ export class Shooter {
     clearTimeout(this._helpT);
     this._helpT = setTimeout(() => (help.hidden = true), 7000);
     this.renderHUD();
-    this.say(pick(LINES.start));
-    this.banner('READY…');
     music.play('battle');
+    $('sh-next').hidden = true;
+    $('sh-r-title').textContent = 'RESULT';
+    if (story) {
+      this.g.story = { ch: this.opts.chapter, wi: -1, preBossDone: false };
+      this.g.waveState = 'talk';
+      help.hidden = true;
+      this.banner(story.title);
+      setTimeout(() => {
+        if (!this.g || !this.g.story) return;
+        this.dialog(story.intro, () => {
+          this.g.waveState = 'intro';
+          this.g.waveT = 1.2;
+          this.say(pick(LINES.start));
+        });
+      }, 900);
+    } else {
+      this.say(pick(LINES.start));
+      this.banner('READY…');
+    }
     $('sh-mute').textContent = isMuted() ? '🔇' : '🔊';
     this.g.waveT = 1.6;
   }
@@ -786,6 +835,25 @@ export class Shooter {
     tap('sh-item', () => this.useItem());
     $('sh-start').addEventListener('click', () => this.startFromSetup());
     tap('sh-psybtn', () => this.usePower());
+    document.querySelectorAll('#sh-mode .chip').forEach((c) =>
+      c.addEventListener('click', () => {
+        this.opts.mode = c.dataset.mode;
+        this.renderMode();
+      })
+    );
+    $('sh-talk').addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      this.talkTap();
+    });
+    $('sh-talk-skip').addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.talkEnd();
+    });
+    $('sh-next').addEventListener('click', () => {
+      this.opts.chapter = Math.min(CHAPTERS.length - 1, this.opts.chapter + 1);
+      this.start();
+    });
     $('sh-psyname').addEventListener('click', () => this.nextPower());
     $('sh-open-shop').addEventListener('click', () => this.openShop());
     $('sh-r-shop').addEventListener('click', () => this.openShop());
@@ -867,7 +935,9 @@ export class Shooter {
     $('sh-lv').textContent = `Lv.${this.save.level}`;
     $('sh-money').textContent = `${this.save.money.toLocaleString()}G`;
     $('sh-score').textContent = g.score.toLocaleString();
-    $('sh-wave').textContent = g.wave ? `WAVE ${g.wave}` : 'READY';
+    $('sh-wave').textContent = g.story
+      ? `第${g.story.ch + 1}話 ${Math.max(0, g.story.wi) + 1}/${CHAPTERS[g.story.ch].waves.length}`
+      : g.wave ? `WAVE ${g.wave}` : 'READY';
     const left = g.enemies.length + g.toSpawn;
     $('sh-left').textContent = g.wave ? `のこり ${left}` : '';
     const w = g.weapon;
@@ -952,6 +1022,152 @@ export class Shooter {
     g.rollT = 0;
     g.reloadT = g.reloadT > 0 ? g.reloadT : 0;
     sfx.dash();
+  }
+
+  // ----- story dialogue -----
+  storyBossName() {
+    return (this.opts.bossId && this.recTitles && this.recTitles.get(this.opts.bossId)) || 'ガードンMk-II';
+  }
+
+  dialog(lines, done) {
+    const g = this.g;
+    if (!g) return;
+    g.talk = { lines, i: -1, done, chars: 0, text: '' };
+    this.input.fire = false;
+    this.input.mx = this.input.my = 0;
+    $('sh-pad').hidden = true;
+    $('sh-cross').hidden = true;
+    $('sh-lockmark').hidden = true;
+    $('sh-arrows').innerHTML = '';
+    $('sh-paints').innerHTML = '';
+    $('sh-talk').hidden = false;
+    this.nextLine();
+  }
+
+  nextLine() {
+    const g = this.g;
+    const T = g.talk;
+    T.i++;
+    if (T.i >= T.lines.length) return this.talkEnd();
+    const [who, face, text] = T.lines[T.i];
+    const boss = this.storyBossName();
+    const me = who === 'ME';
+    const name = me ? this.opts.hero : who.replace('{BOSS}', boss);
+    $('sh-talk-name').textContent = (me ? '' : face + ' ') + name;
+    $('sh-talk').classList.toggle('me', me);
+    T.text = text.replace(/\{ME\}/g, this.opts.hero).replace(/\{BOSS\}/g, boss);
+    T.chars = 0;
+    S.talkFace = me && face !== 'neutral' ? face : null;
+    S.talking = me;
+    $('sh-talk-text').textContent = '';
+    sfx.pop();
+  }
+
+  talkTap() {
+    const T = this.g && this.g.talk;
+    if (!T) return;
+    if (T.chars < T.text.length) T.chars = T.text.length;
+    else this.nextLine();
+  }
+
+  talkEnd() {
+    const g = this.g;
+    if (!g || !g.talk) return;
+    const done = g.talk.done;
+    g.talk = null;
+    S.talkFace = null;
+    S.talking = false;
+    $('sh-talk').hidden = true;
+    if (!g.over) {
+      $('sh-pad').hidden = false;
+      $('sh-cross').hidden = false;
+    }
+    done && done();
+  }
+
+  updateTalk(dt) {
+    const T = this.g.talk;
+    if (T.chars < T.text.length) {
+      T.chars = Math.min(T.text.length, T.chars + dt * 32);
+      $('sh-talk-text').textContent = T.text.slice(0, Math.floor(T.chars));
+      if (T.chars >= T.text.length) S.talking = false;
+    }
+  }
+
+  storyNextWave() {
+    const g = this.g;
+    const st = g.story;
+    const ch = CHAPTERS[st.ch];
+    const wi = st.wi + 1;
+    const def = ch.waves[wi];
+    if (def.boss && !st.preBossDone) {
+      st.preBossDone = true;
+      g.waveState = 'talk';
+      this.dialog(ch.preBoss, () => this.storyNextWave());
+      return;
+    }
+    st.wi = wi;
+    g.wave = st.ch * 2 + wi + 1; // difficulty
+    g.waveState = 'fight';
+    g.toSpawn = def.n;
+    g.spawnT = 0.3;
+    g.storyTypes = def.types;
+    if (def.boss) {
+      if (def.boss === 'model' && this.opts.bossId) this.spawnModelBoss();
+      else {
+        const e = this.spawn(def.boss === 'model' ? 'boss' : def.boss);
+        e.name = def.boss === 'model' ? this.storyBossName() : def.bossName;
+        if (def.hpMul) e.hp = e.maxHp = Math.round(e.maxHp * def.hpMul);
+        if (def.ice && e.parts.body) e.parts.body.material.color.set(0xa8ecff);
+        if (def.cat && e.parts.body) {
+          e.parts.body.material.color.set(0xffb05a);
+          const earM = new THREE.MeshStandardMaterial({ color: 0xff9a40 });
+          for (const x of [-0.55, 0.55]) {
+            const ear = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.6, 4), earM);
+            ear.position.set(x, 1.85, 0.1);
+            ear.rotation.z = -x * 0.5;
+            e.obj.add(ear);
+          }
+        }
+      }
+      this.banner('BOSS!', 'red');
+      music.play('boss');
+      sfx.alarm();
+    } else {
+      this.banner(`WAVE ${wi + 1} / ${ch.waves.length}`);
+      sfx.bell();
+    }
+    this.renderHUD();
+  }
+
+  storyFinish() {
+    const g = this.g;
+    const st = g.story;
+    const ch = CHAPTERS[st.ch];
+    g.waveState = 'done';
+    S.cheer = 1;
+    this.banner('CHAPTER CLEAR!', 'gold');
+    music.jingle('clear', null);
+    setTimeout(() => {
+      if (this.g !== g) return;
+      this.dialog(ch.outro, () => this.chapterClear());
+    }, 1800);
+  }
+
+  chapterClear() {
+    const g = this.g;
+    const st = g.story;
+    const last = st.ch === CHAPTERS.length - 1;
+    this.gain(250 * (st.ch + 1), 400 * (st.ch + 1), null);
+    this.save.storyCleared = Math.max(this.save.storyCleared || 0, st.ch + 1);
+    this.persist();
+    g.cleared = true;
+    $('sh-pad').hidden = true;
+    $('sh-cross').hidden = true;
+    this.showResult();
+    $('sh-r-title').textContent = last ? '🎉 THE END 🎉' : 'CHAPTER CLEAR';
+    $('sh-next').hidden = last;
+    if (last) $('sh-r-best').textContent = 'ぜんぶの話をクリア！ エンドレスモードでさらに腕をみがこう';
   }
 
   // ----- growth -----
@@ -1380,6 +1596,17 @@ export class Shooter {
       this.renderHUD();
     }
 
+    if (g.talk || g.cleared) {
+      if (g.talk) this.updateTalk(dt);
+      S.move = 0;
+      S.flashT = 0;
+      vrm.scene.position.copy(g.pos);
+      vrm.scene.rotation.y = this.ctx.baseRotY() + g.bodyYaw;
+      this.updateFx(dt);
+      this.updateCamera(dt, vrm);
+      c.fx.update(dt);
+      return;
+    }
     this.updateLock(dt);
     this.updatePlayer(dt, vrm);
     this.updatePowers(dt);
@@ -1665,9 +1892,13 @@ export class Shooter {
     if (g.over) return;
     if (g.waveState === 'intro' || g.waveState === 'break') {
       g.waveT -= dt;
-      if (g.waveT <= 0) this.beginWave(g.wave + 1);
+      if (g.waveT <= 0) {
+        if (g.story) this.storyNextWave();
+        else this.beginWave(g.wave + 1);
+      }
       return;
     }
+    if (g.waveState === 'talk' || g.waveState === 'done') return;
     // spawning
     const alive = g.enemies.length;
     const maxAlive = Math.min(8, 2 + g.wave);
@@ -1679,6 +1910,10 @@ export class Shooter {
       this.renderHUD();
     }
     if (g.toSpawn === 0 && alive === 0 && !g.pendingBoss) {
+      if (g.story && g.story.wi >= CHAPTERS[g.story.ch].waves.length - 1) {
+        this.storyFinish();
+        return;
+      }
       g.waveState = 'break';
       g.waveT = 3.2;
       g.hp = Math.min(g.maxHp, g.hp + 20);
@@ -1729,6 +1964,7 @@ export class Shooter {
   }
 
   pickType() {
+    if (this.g.story && this.g.storyTypes) return pick(this.g.storyTypes);
     const w = this.g.wave;
     const pool = ['drone', 'drone'];
     if (w >= 2) pool.push('walker', 'walker');
@@ -2377,7 +2613,7 @@ export class Shooter {
     if (!g.camPos) g.camPos = want.clone();
     g.camPos.lerp(want, 1 - Math.exp(-dt * 14));
     // wave clear / game over: swing round to her face for a moment
-    const showcase = g.over || (g.waveState === 'break' && g.waveT > 0.9);
+    const showcase = g.over || !!g.talk || g.cleared || g.waveState === 'done' || (g.waveState === 'break' && g.waveT > 0.9);
     g.show = clamp01((g.show || 0) + (showcase ? dt * 1.6 : -dt * 3));
     if (g.show > 0) {
       const k = smooth(g.show);
