@@ -482,7 +482,14 @@ body.in-shooter #battle-hud, body.in-shooter #battle-pad { display: none; }
 #sh-knob { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; border-radius: 50%; transform: translate(-50%, -50%);
   background: rgba(255,255,255,0.35); border: 2px solid rgba(255,255,255,0.6); pointer-events: none; }
 .sh-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.sh-top-right { display: flex; align-items: flex-end; gap: 10px; }
 .sh-ammo-box { text-align: right; text-shadow: 0 2px 3px #000; }
+.sh-psy-box { display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: auto; }
+#sh-psybtn { width: 56px; height: 56px; border-radius: 50%; padding: 0; font-size: 22px; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; background: rgba(150,90,255,0.6); border: 2px solid rgba(255,255,255,0.6); touch-action: none; }
+#sh-psybtn span { font-size: 9px; font-weight: 800; }
+#sh-psybtn.off { opacity: 0.45; }
+#sh-psyname { font-size: 10px; color: #d8c0ff; text-shadow: 0 1px 2px #000; white-space: nowrap; }
 #sh-wname { font-size: 11px; color: #ddd; }
 #sh-ammo { font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; }
 #sh-ammo.empty { color: #ff5050; }
@@ -547,3 +554,24 @@ body.in-shooter #battle-hud, body.in-shooter #battle-pad { display: none; }
 .sh-bcard div:last-child { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sh-bcard.active { border-color: #ff50e0; box-shadow: 0 0 0 2px #ff50e0 inset; }
 #sh-setup .row { justify-content: center; margin-top: 10px; }
+
+.sh-psybar { height: 6px; margin-top: 3px; border-radius: 3px; background: rgba(0,0,0,0.5); overflow: hidden; width: 80%; }
+#sh-psy { height: 100%; background: linear-gradient(90deg, #7a5cff, #4cc0ff); transition: width 0.25s; }
+.sh-money { font-size: 11px; color: #ffd34d; font-weight: 800; text-shadow: 0 1px 2px #000; margin-top: 2px; }
+#sh-lv { color: #9fd8ff; }
+.sh-pop.coin { color: #ffe066; font-size: 13px; }
+.sh-pop.low { color: #c9b0ff; font-size: 13px; }
+body.sh-slowmo #sh-hurt { background: radial-gradient(ellipse at center, rgba(80,120,255,0) 50%, rgba(80,120,255,0.45) 100%); opacity: 1 !important; }
+.sh-r-gain { margin: 4px 0 10px; font-weight: 700; color: #9fd8ff; }
+#sh-result .row { flex-wrap: wrap; }
+.sh-setup-info { margin-top: 8px; font-size: 12px; color: #9fd8ff; text-align: center; }
+#sh-shop { z-index: 11; }
+.sh-shop-money { font-weight: 800; color: #ffd34d; margin-bottom: 6px; font-size: 13px; }
+.sh-shop-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; max-height: 46vh; overflow-y: auto; }
+.sh-item-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: rgba(255,255,255,0.05); }
+.sh-item-row .ic { font-size: 22px; }
+.sh-item-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.sh-item-txt b { font-size: 13px; }
+.sh-item-txt small { font-size: 11px; color: var(--muted); }
+.sh-item-row button { min-width: 78px; }
+.sh-item-row button:disabled { opacity: 0.45; }

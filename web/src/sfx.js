@@ -184,6 +184,15 @@ export const sfx = {
       tone(320, 80, 0.08, 0.3, 'square');
     }
   },
+  levelUp() {
+    [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, f, 0.12, 0.14, 'square', i * 0.06));
+    [392, 523, 659].forEach((f) => tone(f, f, 0.7, 0.07, 'triangle', 0.3));
+  },
+  psy() {
+    tone(300, 1200, 0.3, 0.16, 'sine');
+    tone(450, 1800, 0.3, 0.1, 'triangle', 0.03);
+    burst(3000, 1, 0.25, 0.12);
+  },
   lock() {
     tone(1320, 1320, 0.05, 0.12, 'square');
     tone(1760, 1760, 0.05, 0.1, 'square', 0.05);

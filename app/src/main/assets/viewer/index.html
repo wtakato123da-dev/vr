@@ -239,7 +239,8 @@
 <div id="sh-paints"></div>
 <div id="sh-hud" hidden>
   <div class="sh-top">
-    <div class="sh-me"><div id="sh-name" class="hp-name"></div><div class="hp-bar"><div id="sh-hp" class="hp-fill"></div></div></div>
+    <div class="sh-me"><div class="hp-name"><b id="sh-lv">Lv.1</b> <span id="sh-name"></span></div><div class="hp-bar"><div id="sh-hp" class="hp-fill"></div></div>
+      <div class="sh-psybar"><div id="sh-psy"></div></div><div id="sh-money" class="sh-money"></div></div>
     <div class="sh-mid"><div id="sh-wave">READY</div><div id="sh-left"></div></div>
     <div class="sh-sc"><div id="sh-score">0</div><div id="sh-combo"></div></div>
     <button id="sh-mute" class="small">🔊</button><button id="sh-quit" class="small">✕</button>
@@ -250,11 +251,15 @@
 <div id="sh-say2" hidden></div>
 <div id="sh-help" hidden><b>🔫 ガンアクション</b><br>左のスティック：移動　画面をなぞる：視点・ねらい<br>
 <b>撃つ</b>ボタンは押したままなぞると、撃ちながらねらえます<br>🎯ロックオン：自動で敵の方を向く。もう一度で次の敵、2回連続タップで解除。ロック中は横になぞって切替<br>
-マルチミサイルは<b>撃つを長押し</b>で複数ロック→離して発射　💊で回復<br>ウェーブをクリアすると回復＆新しい武器が手に入ります</div>
+マルチミサイルは<b>撃つを長押し</b>で複数ロック→離して発射　💊で回復<br>
+🔮超能力はサイゲージ（青）を使う。名前をタップで切替。倒した敵からお金と経験値！<br>ウェーブをクリアすると回復＆新しい武器が手に入ります</div>
 <div id="sh-pad" hidden>
   <div id="sh-stick"><div id="sh-knob"></div></div>
   <div class="sh-right">
-    <div class="sh-ammo-box"><div id="sh-wname"></div><div id="sh-ammo"></div></div>
+    <div class="sh-top-right">
+      <div class="sh-psy-box"><button id="sh-psybtn">💫<span>超能力</span></button><div id="sh-psyname"></div></div>
+      <div class="sh-ammo-box"><div id="sh-wname"></div><div id="sh-ammo"></div></div>
+    </div>
     <div class="sh-btns">
       <button id="sh-lock">🎯<span>ロック</span></button>
       <button id="sh-item">💊<span>×2</span></button>
@@ -273,7 +278,8 @@
   <div class="sh-r-score" id="sh-r-score">0</div>
   <div class="sh-r-row"><span id="sh-r-wave"></span>・撃破 <span id="sh-r-kills"></span></div>
   <div id="sh-r-best"></div>
-  <div class="row"><button id="sh-again" class="accent">もう一回</button><button id="sh-r-setup">設定を変える</button><button id="sh-end">やめる</button></div>
+  <div id="sh-r-gain" class="sh-r-gain"></div>
+  <div class="row"><button id="sh-again" class="accent">もう一回</button><button id="sh-r-shop">🛒ショップ</button><button id="sh-r-setup">設定</button><button id="sh-end">やめる</button></div>
 </div>
 <div id="sh-setup" class="panel" hidden>
   <div class="panel-head"><span>🔫 ガンアクション</span><button id="sh-setup-close" class="small">✕</button></div>
@@ -282,7 +288,20 @@
   <div class="sub-head">ボスに使うモデル</div>
   <div id="sh-bosslist" class="sh-bosslist"></div>
   <div class="hint">選んだモデルが5WAVEごとのボスとして登場し、二丁拳銃や気功弾で攻撃してきます。</div>
-  <div class="row"><button id="sh-start" class="primary">スタート！</button></div>
+  <div id="sh-setup-info" class="sh-setup-info"></div>
+  <div class="row"><button id="sh-open-shop">🛒 ショップ</button><button id="sh-start" class="primary">スタート！</button></div>
+</div>
+<div id="sh-shop" class="panel" hidden>
+  <div class="panel-head"><span>🛒 ショップ</span><button id="sh-shop-close" class="small">✕</button></div>
+  <div id="sh-shop-money" class="sh-shop-money"></div>
+  <div id="sh-shop-tabs" class="chip-row">
+    <button class="chip round" data-tab="weapon">🔫 武器</button>
+    <button class="chip round" data-tab="up">⬆️ 強化</button>
+    <button class="chip round" data-tab="armor">🦺 防具</button>
+    <button class="chip round" data-tab="psy">🔮 超能力</button>
+  </div>
+  <div id="sh-shop-list" class="sh-shop-list"></div>
+  <div class="hint">お金と経験値は敵を倒すとたまり、ゲームをやめても残ります。レベルが上がると最大体力と攻撃力も少し上がります。</div>
 </div>
 
 <!-- 遊ぶ -->

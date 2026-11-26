@@ -53,9 +53,50 @@ const BOSS_LINES = {
   down: ['うそ…負けちゃった…', '覚えてなさいよ～！', 'きゅう…'],
 };
 
+// ---------- growth: level, money, shop (kept between games) ----------
+const SAVE_KEY = 'vrmviewer.shooterSave';
+const DEFAULT_SAVE = {
+  level: 1, exp: 0, money: 0,
+  up: { dmg: 0, mag: 0, reload: 0, hp: 0, psy: 0, pills: 0 },
+  armor: 0, weapons: [], powers: ['shot'], power: 'shot',
+};
+function loadSave() {
+  try {
+    const v = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+    if (v) return { ...DEFAULT_SAVE, ...v, up: { ...DEFAULT_SAVE.up, ...(v.up || {}) } };
+  } catch {
+    /* ignore */
+  }
+  return JSON.parse(JSON.stringify(DEFAULT_SAVE));
+}
+const expNeed = (lv) => Math.round(120 * Math.pow(lv, 1.45));
+
+export const POWERS = {
+  shot: { name: 'サイキックショット', icon: '💫', cost: 25, desc: '敵をつらぬく光の弾', price: 0 },
+  heal: { name: 'ヒーリング', icon: '💚', cost: 40, desc: '体力を35回復', price: 600 },
+  barrier: { name: 'バリア', icon: '🛡️', cost: 45, desc: '6秒間ダメージを受けない', price: 900 },
+  slow: { name: 'スロウタイム', icon: '⏳', cost: 55, desc: '5秒間、敵と弾がゆっくりに', price: 1200 },
+  burst: { name: 'サイコバースト', icon: '💥', cost: 70, desc: '周りの敵をまとめて吹き飛ばす', price: 1600 },
+};
+const ARMORS = [
+  { name: 'なし', cut: 0, price: 0 },
+  { name: 'ジャケット', cut: 0.1, price: 500 },
+  { name: 'ボディアーマー', cut: 0.2, price: 1500 },
+  { name: 'パワースーツ', cut: 0.32, price: 3500 },
+];
+const UPGRADES = {
+  dmg: { name: '攻撃力アップ', desc: '銃のダメージ +10%', max: 10, price: (lv) => 250 + lv * 200 },
+  mag: { name: '装弾数アップ', desc: '弾の数 +20%', max: 5, price: (lv) => 300 + lv * 250 },
+  reload: { name: 'リロード短縮', desc: 'リロード時間 -10%', max: 5, price: (lv) => 300 + lv * 250 },
+  hp: { name: '最大体力アップ', desc: '最大体力 +15', max: 8, price: (lv) => 400 + lv * 300 },
+  psy: { name: 'サイ能力アップ', desc: 'サイゲージ +20・回復が速くなる', max: 5, price: (lv) => 400 + lv * 300 },
+  pills: { name: '回復薬の持ち込み', desc: 'スタート時の💊 +1', max: 4, price: (lv) => 200 + lv * 200 },
+};
+const WEAPON_PRICE = { mg: 800, shotgun: 1200, missile: 2000 };
+
 // ---------- pose (read by the motion function every frame) ----------
 const S = {
-  hold: 'one', props: WEAPONS.pistol.props, move: 0, mAng: 0, phase: 0, pitch: 0,
+  hold: 'one', props: WEAPONS.pistol.props, move: 0, mAng: 0, phase: 0, pitch: 0, psy: 0,
   recoil: 0, recoilL: 0, flash: [], flashT: 0, roll: -1, air: 0, reload: 0, dead: -1, cheer: 0,
 };
 
@@ -188,6 +229,17 @@ function shooterPose(P, t) {
     P.add('head', 0.05, -0.2, 0.05);
     P.hand('right', 'fist');
     P.hand('left', 'relax');
+  }
+  if (S.psy > 0) {
+    const k = Math.sin(clamp01(S.psy) * Math.PI);
+    P.set('rightUpperArm', -0.15 * k, 1.35 * k, 1.25 * (1 - k));
+    P.set('leftUpperArm', -0.15 * k, -1.35 * k, -1.25 * (1 - k));
+    P.set('rightLowerArm', 0, 0.15, 0);
+    P.set('leftLowerArm', 0, -0.15, 0);
+    P.set('rightHand', 0, 0, 0.9 * k);
+    P.set('leftHand', 0, 0, -0.9 * k);
+    P.hand('both', 'open');
+    P.face('angry', 0.8 * k);
   }
   if (S.cheer > 0) {
     const k = Math.sin(clamp01(S.cheer) * Math.PI);
@@ -380,6 +432,7 @@ export class Shooter {
     this.input = { mx: 0, my: 0, fire: false };
     this.rifle = RIFLE; // for tuning
     this.music = music;
+    this.save = loadSave();
     this.opts = { stage: 'random', bossId: null };
     try {
       Object.assign(this.opts, JSON.parse(localStorage.getItem('vrmviewer.shooterOpts') || '{}'));
@@ -426,7 +479,83 @@ export class Shooter {
     };
     add(null, 'ロボットのみ', null);
     for (const r of recs) add(r.id, r.title, r.thumb);
+    this.renderSetupInfo();
     panel.hidden = false;
+  }
+
+  renderSetupInfo() {
+    const sv = this.save;
+    const pw = POWERS[sv.power];
+    $('sh-setup-info').textContent = `Lv.${sv.level}　💰${sv.money.toLocaleString()}G　超能力：${pw.icon}${pw.name}　防具：${ARMORS[sv.armor].name}`;
+  }
+
+  // ----- shop -----
+  openShop(tab = 'weapon') {
+    this.shopTab = tab;
+    $('sh-shop').hidden = false;
+    this.renderShop();
+  }
+
+  renderShop() {
+    const sv = this.save;
+    $('sh-shop-money').textContent = `💰 ${sv.money.toLocaleString()}G　Lv.${sv.level}（次まで ${expNeed(sv.level) - sv.exp} EXP）`;
+    document.querySelectorAll('#sh-shop-tabs .chip').forEach((c) => c.classList.toggle('active', c.dataset.tab === this.shopTab));
+    const list = $('sh-shop-list');
+    list.innerHTML = '';
+    const row = (icon, name, desc, state, price, onBuy, owned = false) => {
+      const r = document.createElement('div');
+      r.className = 'sh-item-row';
+      r.innerHTML = `<span class="ic">${icon}</span><div class="sh-item-txt"><b></b><small></small></div>`;
+      r.querySelector('b').textContent = name + (state ? `　${state}` : '');
+      r.querySelector('small').textContent = desc;
+      const b = document.createElement('button');
+      b.className = 'small' + (owned ? '' : ' accent');
+      if (owned) {
+        b.textContent = typeof owned === 'string' ? owned : '購入済み';
+        b.disabled = owned === true;
+      } else {
+        b.textContent = `${price.toLocaleString()}G`;
+        b.disabled = sv.money < price;
+      }
+      b.addEventListener('click', () => {
+        if (!owned && sv.money < price) return;
+        if (!owned) sv.money -= price;
+        onBuy();
+        sfx.pickup();
+        this.persist();
+        this.renderShop();
+      });
+      r.append(b);
+      list.append(r);
+    };
+    if (this.shopTab === 'weapon') {
+      for (const id of ['mg', 'shotgun', 'missile']) {
+        const w = WEAPONS[id];
+        const has = sv.weapons.includes(id);
+        row('🔫', w.name, `最初から使える（通常はWAVE${w.unlock}で入手）`, '', WEAPON_PRICE[id], () => sv.weapons.push(id), has);
+      }
+    } else if (this.shopTab === 'up') {
+      for (const [id, u] of Object.entries(UPGRADES)) {
+        const lv = sv.up[id];
+        const max = lv >= u.max;
+        row('⬆️', u.name, u.desc, `Lv.${lv}/${u.max}`, max ? 0 : u.price(lv), () => sv.up[id]++, max ? true : false);
+      }
+    } else if (this.shopTab === 'armor') {
+      ARMORS.forEach((a, i) => {
+        if (i === 0) return;
+        const has = sv.armor >= i;
+        row('🦺', a.name, `受けるダメージ -${Math.round(a.cut * 100)}%`, sv.armor === i ? '装備中' : '', a.price, () => (sv.armor = i), has);
+      });
+    } else if (this.shopTab === 'psy') {
+      for (const [id, pw] of Object.entries(POWERS)) {
+        const has = sv.powers.includes(id);
+        const eq = sv.power === id;
+        row(pw.icon, pw.name, `${pw.desc}（サイ ${pw.cost}）`, eq ? '装備中' : '', pw.price, () => {
+          if (!sv.powers.includes(id)) sv.powers.push(id);
+          sv.power = id;
+        }, has ? (eq ? true : '装備する') : false);
+      }
+    }
   }
 
   startFromSetup() {
@@ -458,8 +587,16 @@ export class Shooter {
       hurtT: 0, shake: 0, over: false, overT: 0, lastLow: 0, sayCd: 0, boss: null, slow: 0,
       lock: null, lockTap: 0, paint: [], paintT: 0, painting: false, missiles: [], puffs: [], corpses: [], items: 2,
       pendingBoss: false, bossCount: 0,
+      maxHp: 100, psy: 0, maxPsy: 100, psyPose: 0, psyShots: [], barrier: 0, barrierObj: null, slowEnemies: 0,
+      gotExp: 0, gotMoney: 0, startLevel: this.save.level,
     };
-    for (const id of WEAPON_ORDER) this.g.ammo[id] = WEAPONS[id].mag;
+    const g0 = this.g;
+    g0.maxHp = g0.hp = this.maxHpOf();
+    g0.maxPsy = this.maxPsyOf();
+    g0.psy = g0.maxPsy * 0.5;
+    g0.items = 2 + this.save.up.pills;
+    for (const id of this.save.weapons) if (!g0.unlocked.includes(id)) g0.unlocked.push(id);
+    for (const id of WEAPON_ORDER) this.g.ammo[id] = this.magOf(WEAPONS[id]);
     this.setWeapon('pistol', true);
     // arena: a ring on the floor and some crates for cover
     const ring = new THREE.Mesh(
@@ -512,6 +649,8 @@ export class Shooter {
     this.cleanup();
     this.active = false;
     music.stop();
+    this.persist();
+    document.body.classList.remove('sh-slowmo');
     const vrm = c.vrm();
     if (vrm) {
       vrm.scene.position.set(0, 0, 0);
@@ -540,6 +679,7 @@ export class Shooter {
     for (const b of g.bullets) this.removeObj(b.obj);
     for (const b of g.puffs) this.removeObj(b.obj);
     for (const e of g.enemies) if (e.partner) e.partner.dispose();
+    for (const ps of g.psyShots) ps.ball.remove();
     for (const k of g.corpses) k.partner.dispose();
     this.ctx.fx.clear();
     this.g = null;
@@ -645,6 +785,20 @@ export class Shooter {
     tap('sh-lock', () => this.toggleLock());
     tap('sh-item', () => this.useItem());
     $('sh-start').addEventListener('click', () => this.startFromSetup());
+    tap('sh-psybtn', () => this.usePower());
+    $('sh-psyname').addEventListener('click', () => this.nextPower());
+    $('sh-open-shop').addEventListener('click', () => this.openShop());
+    $('sh-r-shop').addEventListener('click', () => this.openShop());
+    $('sh-shop-close').addEventListener('click', () => {
+      $('sh-shop').hidden = true;
+      if (!$('sh-setup').hidden) this.renderSetupInfo();
+    });
+    document.querySelectorAll('#sh-shop-tabs .chip').forEach((c) =>
+      c.addEventListener('click', () => {
+        this.shopTab = c.dataset.tab;
+        this.renderShop();
+      })
+    );
     $('sh-setup-close').addEventListener('click', () => ($('sh-setup').hidden = true));
     $('sh-quit').addEventListener('click', () => this.stop());
     $('sh-mute').addEventListener('click', () => {
@@ -703,15 +857,22 @@ export class Shooter {
   renderHUD() {
     const g = this.g;
     if (!g) return;
-    $('sh-hp').style.width = `${Math.max(0, g.hp)}%`;
-    $('sh-hp').classList.toggle('low', g.hp <= 30);
+    $('sh-hp').style.width = `${Math.max(0, (g.hp / g.maxHp) * 100)}%`;
+    $('sh-hp').classList.toggle('low', g.hp <= g.maxHp * 0.3);
+    $('sh-psy').style.width = `${(g.psy / g.maxPsy) * 100}%`;
+    const pw = POWERS[this.save.power];
+    $('sh-psybtn').firstChild.textContent = pw.icon;
+    $('sh-psybtn').classList.toggle('off', g.psy < pw.cost);
+    $('sh-psyname').textContent = `${pw.name}（${pw.cost}）`;
+    $('sh-lv').textContent = `Lv.${this.save.level}`;
+    $('sh-money').textContent = `${this.save.money.toLocaleString()}G`;
     $('sh-score').textContent = g.score.toLocaleString();
     $('sh-wave').textContent = g.wave ? `WAVE ${g.wave}` : 'READY';
     const left = g.enemies.length + g.toSpawn;
     $('sh-left').textContent = g.wave ? `のこり ${left}` : '';
     const w = g.weapon;
     $('sh-wname').textContent = w.name;
-    $('sh-ammo').textContent = g.reloadT > 0 ? 'リロード中…' : `${g.ammo[w.id]} / ${w.mag}`;
+    $('sh-ammo').textContent = g.reloadT > 0 ? 'リロード中…' : `${g.ammo[w.id]} / ${this.magOf(w)}`;
     $('sh-ammo').classList.toggle('empty', g.ammo[w.id] === 0 && g.reloadT <= 0);
     $('sh-combo').textContent = g.combo >= 2 ? `${g.combo} COMBO ×${this.mult().toFixed(1)}` : '';
     $('sh-item').querySelector('span').textContent = `×${g.items}`;
@@ -763,8 +924,8 @@ export class Shooter {
   startReload(manual = false) {
     const g = this.g;
     if (!g || g.over || g.reloadT > 0) return;
-    if (g.ammo[g.weapon.id] >= g.weapon.mag) return;
-    g.reloadT = g.weapon.reload;
+    if (g.ammo[g.weapon.id] >= this.magOf(g.weapon)) return;
+    g.reloadT = this.reloadOf(g.weapon);
     sfx.reload && sfx.reload(0);
     if (!manual && g.sayCd <= 0 && Math.random() < 0.4) this.say(pick(LINES.reload), 1.2);
     this.renderHUD();
@@ -793,12 +954,182 @@ export class Shooter {
     sfx.dash();
   }
 
+  // ----- growth -----
+  persist() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(this.save));
+    } catch {
+      /* ignore */
+    }
+  }
+  magOf(w) {
+    return Math.max(1, Math.round(w.mag * (1 + 0.2 * this.save.up.mag)));
+  }
+  reloadOf(w) {
+    return w.reload * (1 - 0.1 * this.save.up.reload);
+  }
+  dmgMul() {
+    return (1 + 0.1 * this.save.up.dmg) * (1 + 0.02 * (this.save.level - 1));
+  }
+  maxHpOf() {
+    return 100 + 15 * this.save.up.hp + 4 * (this.save.level - 1);
+  }
+  maxPsyOf() {
+    return 100 + 20 * this.save.up.psy;
+  }
+
+  gain(exp, money, pos) {
+    const g = this.g;
+    const sv = this.save;
+    sv.exp += exp;
+    sv.money += money;
+    g.gotExp += exp;
+    g.gotMoney += money;
+    if (pos && money) this.popText(pos.clone().setY(pos.y - 0.3 * g.u), `+${money}G`, 'coin');
+    while (sv.exp >= expNeed(sv.level)) {
+      sv.exp -= expNeed(sv.level);
+      sv.level++;
+      g.maxHp = this.maxHpOf();
+      g.hp = g.maxHp;
+      g.psy = g.maxPsy;
+      this.banner(`LEVEL UP!  Lv.${sv.level}`, 'gold');
+      sfx.levelUp();
+      S.cheer = 1;
+      this.say(pick(['レベルアップ！', '強くなった気がする！', 'まだまだ伸びるよ！']), 1.6);
+      this.persist();
+    }
+    this.renderHUD();
+  }
+
+  // ----- psychic powers -----
+  usePower() {
+    const g = this.g;
+    if (!g || g.over) return;
+    const id = this.save.power;
+    const pw = POWERS[id];
+    if (!pw) return;
+    if (g.psy < pw.cost) {
+      sfx.empty();
+      this.popText(g.pos.clone().setY(g.pos.y + 1.9 * g.u), 'サイが足りない…', 'low');
+      return;
+    }
+    g.psy -= pw.cost;
+    S.psy = 0.001;
+    g.psyPose = 0.6;
+    const u = g.u;
+    const chest = g.pos.clone().setY(g.pos.y + 1.2 * u);
+    sfx.psy();
+    this.ctx.fx.spark(chest, 2, 'guard');
+    if (id === 'shot') {
+      const cp = Math.cos(g.pitch);
+      let dir = new THREE.Vector3(Math.sin(g.yaw) * cp, Math.sin(g.pitch), Math.cos(g.yaw) * cp);
+      if (g.lock) dir = this.targetPoint(g.lock).sub(chest).normalize();
+      const ball = this.ctx.fx.ball(chest.clone().addScaledVector(dir, 0.4 * u), true);
+      g.psyShots.push({ ball, dir, t: 0, hit: new Set() });
+    } else if (id === 'heal') {
+      g.hp = Math.min(g.maxHp, g.hp + 35);
+      this.popText(chest.clone().setY(chest.y + 0.6 * u), '+35 HP', 'heal');
+      for (let i = 0; i < 6; i++) setTimeout(() => this.g === g && this.ctx.fx.spark(chest.clone().add(new THREE.Vector3(rand(-0.4, 0.4), rand(-0.6, 0.6), rand(-0.4, 0.4)).multiplyScalar(u)), 1, 'guard'), i * 70);
+    } else if (id === 'barrier') {
+      g.barrier = 6;
+      if (!g.barrierObj) {
+        const m = new THREE.Mesh(
+          new THREE.SphereGeometry(0.9 * u, 24, 16),
+          new THREE.MeshBasicMaterial({ color: 0x66ccff, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false })
+        );
+        g.root.add(m);
+        g.barrierObj = m;
+      }
+      g.barrierObj.visible = true;
+    } else if (id === 'slow') {
+      g.slowEnemies = 5;
+      document.body.classList.add('sh-slowmo');
+    } else if (id === 'burst') {
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.3 * u, 0.7 * u, 40), new THREE.MeshBasicMaterial({ color: 0xc080ff, transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.copy(g.pos).setY(0.4 * u);
+      g.root.add(ring);
+      g.blasts.push({ obj: ring, t: 0, life: 0.5, burst: true });
+      g.shake = 1;
+      for (const e of g.enemies.slice()) {
+        if (e.dead) continue;
+        const d = Math.hypot(e.obj.position.x - g.pos.x, e.obj.position.z - g.pos.z);
+        if (d < 4.5 * u) {
+          this.damageEnemy(e, 120 * this.dmgMul(), this.targetPoint(e));
+          if (!e.isBoss && !e.dead) {
+            const push = e.obj.position.clone().sub(g.pos).setY(0).normalize().multiplyScalar(2 * u);
+            e.obj.position.add(push);
+          }
+        }
+      }
+      g.bullets = g.bullets.filter((b) => {
+        if (b.obj.position.distanceTo(chest) < 4.5 * u) {
+          this.ctx.scene.remove(b.obj);
+          b.obj.material.dispose();
+          return false;
+        }
+        return true;
+      });
+    }
+    this.say(pw.name + '！', 1.0);
+    this.renderHUD();
+  }
+
+  nextPower() {
+    const own = Object.keys(POWERS).filter((id) => this.save.powers.includes(id));
+    const i = own.indexOf(this.save.power);
+    this.save.power = own[(i + 1) % own.length];
+    this.persist();
+    if (this.g) {
+      this.popText(this.g.pos.clone().setY(this.g.pos.y + 1.9 * this.g.u), POWERS[this.save.power].name);
+      this.renderHUD();
+    }
+  }
+
+  updatePowers(dt) {
+    const g = this.g;
+    const u = g.u;
+    if (!g.over) g.psy = Math.min(g.maxPsy, g.psy + dt * (2.5 + this.save.up.psy * 0.6));
+    if (g.psyPose > 0) {
+      g.psyPose -= dt;
+      S.psy = clamp01(1 - g.psyPose / 0.6);
+      if (g.psyPose <= 0) S.psy = 0;
+    }
+    if (g.barrier > 0) {
+      g.barrier -= dt;
+      g.barrierObj.position.copy(g.pos).setY(g.pos.y + 0.9 * u);
+      g.barrierObj.material.opacity = 0.3 + Math.sin(g.t * 12) * 0.06 + (g.barrier < 1.5 && Math.sin(g.t * 30) > 0 ? -0.1 : 0);
+      if (g.barrier <= 0) g.barrierObj.visible = false;
+    }
+    if (g.slowEnemies > 0) {
+      g.slowEnemies -= dt;
+      if (g.slowEnemies <= 0) document.body.classList.remove('sh-slowmo');
+    }
+    g.psyShots = g.psyShots.filter((ps) => {
+      ps.t += dt;
+      ps.ball.obj.position.addScaledVector(ps.dir, 14 * u * dt);
+      const p = ps.ball.obj.position;
+      for (const e of g.enemies) {
+        if (e.dead || ps.hit.has(e)) continue;
+        if (this.targetPoint(e).distanceTo(p) < e.r * u + 0.35 * u) {
+          ps.hit.add(e);
+          this.damageEnemy(e, 90 * this.dmgMul(), p.clone());
+        }
+      }
+      if (ps.t > 1.6 || p.y < 0) {
+        ps.ball.remove();
+        return false;
+      }
+      return true;
+    });
+  }
+
   // ----- items -----
   useItem() {
     const g = this.g;
-    if (!g || g.over || g.items <= 0 || g.hp >= 100) return;
+    if (!g || g.over || g.items <= 0 || g.hp >= g.maxHp) return;
     g.items--;
-    g.hp = Math.min(100, g.hp + 40);
+    g.hp = Math.min(g.maxHp, g.hp + 40);
     sfx.pickup();
     this.popText(g.pos.clone().setY(g.pos.y + 1.8 * g.u), '+40 HP', 'heal');
     if (g.sayCd <= 0) this.say(pick(LINES.item), 1.2);
@@ -1013,8 +1344,8 @@ export class Shooter {
         for (const e of g.enemies.slice()) {
           if (e.dead) continue;
           const d = this.targetPoint(e).distanceTo(pos);
-          if (e === direct) this.damageEnemy(e, WEAPONS.missile.dmg, pos);
-          else if (d < 1.7 * u + e.r * u) this.damageEnemy(e, 25, pos);
+          if (e === direct) this.damageEnemy(e, WEAPONS.missile.dmg * this.dmgMul(), pos);
+          else if (d < 1.7 * u + e.r * u) this.damageEnemy(e, 25 * this.dmgMul(), pos);
         }
         this.removeObj(m.obj);
       } else keep.push(m);
@@ -1051,10 +1382,13 @@ export class Shooter {
 
     this.updateLock(dt);
     this.updatePlayer(dt, vrm);
+    this.updatePowers(dt);
     this.updateMissiles(dt);
     this.updateWaves(dt);
-    this.updateEnemies(dt);
-    this.updateBullets(dt);
+    const edt = g.slowEnemies > 0 ? dt * 0.3 : dt;
+    this.updateEnemies(edt);
+    this.updateBullets(edt);
+    if (Math.floor(g.t * 4) !== Math.floor((g.t - dt) * 4)) this.renderHUD();
     this.updatePickups(dt);
     this.updateFx(dt);
     this.updateCamera(dt, vrm);
@@ -1154,11 +1488,11 @@ export class Shooter {
     g.cool -= dt;
     if (g.reloadT > 0) {
       g.reloadT -= dt;
-      S.reload = 1 - g.reloadT / g.weapon.reload;
+      S.reload = 1 - g.reloadT / this.reloadOf(g.weapon);
       if (g.reloadT <= 0) {
         g.reloadT = 0;
         S.reload = 0;
-        g.ammo[g.weapon.id] = g.weapon.mag;
+        g.ammo[g.weapon.id] = this.magOf(g.weapon);
         sfx.reload && sfx.reload(1);
         this.renderHUD();
       }
@@ -1243,7 +1577,7 @@ export class Shooter {
       d.normalize();
       const hit = this.raycast(origin, d);
       this.tracer(from, hit.point);
-      if (hit.enemy) this.damageEnemy(hit.enemy, w.dmg, hit.point);
+      if (hit.enemy) this.damageEnemy(hit.enemy, w.dmg * this.dmgMul(), hit.point);
       else if (hit.solid && i % 3 === 0) c.fx.spark(hit.point, 1, 'guard');
     }
     if (g.ammo[w.id] === 0) this.startReload();
@@ -1347,7 +1681,7 @@ export class Shooter {
     if (g.toSpawn === 0 && alive === 0 && !g.pendingBoss) {
       g.waveState = 'break';
       g.waveT = 3.2;
-      g.hp = Math.min(100, g.hp + 20);
+      g.hp = Math.min(g.maxHp, g.hp + 20);
       this.banner('WAVE CLEAR!', 'gold');
       music.jingle('clear', 'battle');
       S.cheer = 1;
@@ -1828,6 +2162,12 @@ export class Shooter {
   hurt(dmg, fromPos) {
     const g = this.g;
     if (g.over) return;
+    if (g.barrier > 0) {
+      this.ctx.fx.spark(g.pos.clone().setY(g.pos.y + 1.1 * g.u), 1, 'guard');
+      sfx.guard();
+      return;
+    }
+    dmg *= 1 - ARMORS[this.save.armor].cut;
     g.hp -= dmg;
     g.hurtT = 0.45;
     g.shake = Math.max(g.shake, 0.6);
@@ -1846,7 +2186,7 @@ export class Shooter {
     if (g.hp <= 0) {
       g.hp = 0;
       this.gameOver();
-    } else if (g.hp <= 30 && g.t - g.lastLow > 8) {
+    } else if (g.hp <= g.maxHp * 0.3 && g.t - g.lastLow > 8) {
       g.lastLow = g.t;
       this.say(pick(LINES.low));
     } else if (g.sayCd <= 0 && Math.random() < 0.35) this.say(pick(LINES.hurt), 1.2);
@@ -1910,6 +2250,8 @@ export class Shooter {
     g.comboT = 3;
     const pts = Math.round(e.score * this.mult());
     g.score += pts;
+    g.psy = Math.min(g.maxPsy, g.psy + (e.isBoss ? 50 : 6));
+    this.gain(Math.round(e.score / 8) + (e.isBoss ? 200 : 0), Math.round((e.score / 10) * (1 + g.wave * 0.05)) + (e.isBoss ? 300 : 0), pos);
     this.popText(pos, `+${pts}`, g.combo >= 3 ? 'big' : '');
     if (g.combo === 5 || g.combo === 10) this.say(pick(LINES.combo), 1.4);
     if (e.isBoss) {
@@ -1990,7 +2332,7 @@ export class Shooter {
           g.items++;
           this.popText(p.obj.position.clone(), '💊 +1', 'heal');
         } else {
-          g.hp = Math.min(100, g.hp + 25);
+          g.hp = Math.min(g.maxHp, g.hp + 25);
           this.popText(p.obj.position.clone(), '+25 HP', 'heal');
         }
         if (g.sayCd <= 0) this.say(pick(LINES.heal), 1.4);
@@ -2013,7 +2355,7 @@ export class Shooter {
           return false;
         }
         it.obj.material.opacity = (list === 'blasts' ? 0.8 : list === 'puffs' ? 0.45 : 0.9) * (1 - k);
-        if (list === 'blasts') it.obj.scale.setScalar(1 + k * 1.6);
+        if (list === 'blasts') it.obj.scale.setScalar(1 + k * (it.burst ? 9 : 1.6));
         if (list === 'puffs') it.obj.scale.setScalar(0.18 * g.u * (1 + k * 2));
         return true;
       });
@@ -2123,6 +2465,9 @@ export class Shooter {
     $('sh-r-wave').textContent = `WAVE ${g.wave}`;
     $('sh-r-kills').textContent = `${g.kills} 体`;
     $('sh-r-best').textContent = isBest ? '🏆 ハイスコア更新！' : `ハイスコア ${Math.max(best, g.score).toLocaleString()}`;
+    const sv = this.save;
+    $('sh-r-gain').textContent = `EXP +${g.gotExp}　💰 +${g.gotMoney}G` + (sv.level > g.startLevel ? `　⬆ Lv.${g.startLevel}→${sv.level}` : '');
+    this.persist();
     $('sh-result').hidden = false;
   }
 }
