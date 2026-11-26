@@ -16,6 +16,19 @@ function ac() {
     master = ctx.createGain();
     master.gain.value = 0.5;
     master.connect(ctx.destination);
+    // a short echo on everything, like the old 16-bit consoles
+    const delay = ctx.createDelay(1);
+    delay.delayTime.value = 0.17;
+    const fb = ctx.createGain();
+    fb.gain.value = 0.3;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 2600;
+    const wet = ctx.createGain();
+    wet.gain.value = 0.28;
+    master.connect(delay);
+    delay.connect(lp).connect(fb).connect(delay);
+    lp.connect(wet).connect(ctx.destination);
   }
   if (ctx.state === 'suspended') ctx.resume();
   return ctx;
@@ -32,6 +45,11 @@ export function setMuted(m) {
 export const isMuted = () => muted;
 export function unlockAudio() {
   ac();
+}
+/** for the music player */
+export function audioOut() {
+  const c = ac();
+  return c ? { ctx: c, out: master } : null;
 }
 
 function noise(dur) {
@@ -145,9 +163,9 @@ export const sfx = {
     tone(500, 900, 0.08, 0.2, 'triangle');
   },
   win() {
-    tone(660, 660, 0.12, 0.2, 'square');
-    tone(880, 880, 0.12, 0.2, 'square', 0.12);
-    tone(1320, 1320, 0.25, 0.2, 'square', 0.24);
+    // C major arpeggio over a chord
+    [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.14, 0.16, 'square', i * 0.08));
+    [523, 659, 784].forEach((f) => tone(f, f, 0.6, 0.07, 'triangle', 0.32));
   },
   lose() {
     tone(500, 300, 0.35, 0.2, 'triangle');
@@ -194,8 +212,10 @@ export const sfx = {
     tone(110, 35, 0.4 + size * 0.1, 0.45);
   },
   pickup() {
-    tone(660, 990, 0.08, 0.2, 'triangle');
-    tone(990, 1320, 0.1, 0.2, 'triangle', 0.08);
+    tone(880, 880, 0.07, 0.15, 'square');
+    tone(1109, 1109, 0.07, 0.15, 'square', 0.06);
+    tone(1319, 1319, 0.16, 0.15, 'square', 0.12);
+    tone(659, 659, 0.3, 0.08, 'triangle', 0.12);
   },
   alarm() {
     for (let i = 0; i < 3; i++) tone(520, 760, 0.22, 0.18, 'sawtooth', i * 0.3);

@@ -3,7 +3,8 @@
 // All sizes are in "u" = the character's hip height / 0.9, so tiny and huge models both work.
 import * as THREE from 'three';
 import { stand, smooth } from './motions.js';
-import { sfx, unlockAudio } from './sfx.js';
+import { sfx, unlockAudio, isMuted, setMuted } from './sfx.js';
+import { music } from './music.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -378,6 +379,7 @@ export class Shooter {
     this.g = null;
     this.input = { mx: 0, my: 0, fire: false };
     this.rifle = RIFLE; // for tuning
+    this.music = music;
     this.opts = { stage: 'random', bossId: null };
     try {
       Object.assign(this.opts, JSON.parse(localStorage.getItem('vrmviewer.shooterOpts') || '{}'));
@@ -499,6 +501,8 @@ export class Shooter {
     this.renderHUD();
     this.say(pick(LINES.start));
     this.banner('READY…');
+    music.play('battle');
+    $('sh-mute').textContent = isMuted() ? '🔇' : '🔊';
     this.g.waveT = 1.6;
   }
 
@@ -507,6 +511,7 @@ export class Shooter {
     const c = this.ctx;
     this.cleanup();
     this.active = false;
+    music.stop();
     const vrm = c.vrm();
     if (vrm) {
       vrm.scene.position.set(0, 0, 0);
@@ -642,6 +647,10 @@ export class Shooter {
     $('sh-start').addEventListener('click', () => this.startFromSetup());
     $('sh-setup-close').addEventListener('click', () => ($('sh-setup').hidden = true));
     $('sh-quit').addEventListener('click', () => this.stop());
+    $('sh-mute').addEventListener('click', () => {
+      setMuted(!isMuted());
+      $('sh-mute').textContent = isMuted() ? '🔇' : '🔊';
+    });
     $('sh-again').addEventListener('click', () => this.start());
     $('sh-r-setup').addEventListener('click', () => {
       this.stop();
@@ -1340,7 +1349,7 @@ export class Shooter {
       g.waveT = 3.2;
       g.hp = Math.min(100, g.hp + 20);
       this.banner('WAVE CLEAR!', 'gold');
-      sfx.win();
+      music.jingle('clear', 'battle');
       S.cheer = 1;
       this.say(pick(LINES.clear));
       // new weapons
@@ -1375,6 +1384,7 @@ export class Shooter {
       if (kind === 'model') this.spawnModelBoss();
       else this.spawn(kind);
       this.banner(`WAVE ${n}  BOSS!`, 'red');
+      music.play('boss');
       sfx.alarm && sfx.alarm();
       setTimeout(() => this.g === g && this.say(pick(LINES.boss)), 900);
     } else {
@@ -1904,6 +1914,7 @@ export class Shooter {
     if (g.combo === 5 || g.combo === 10) this.say(pick(LINES.combo), 1.4);
     if (e.isBoss) {
       g.boss = null;
+      g.toSpawn = 0;
       g.slow = 1.2;
       this.banner('BOSS DOWN!', 'gold');
       this.say(pick(LINES.bossDown));
@@ -2086,6 +2097,7 @@ export class Shooter {
     g.slow = 1.0;
     this.banner('GAME OVER', 'red');
     sfx.ko();
+    music.jingle('over', null);
     this.say(pick(LINES.over), 2.5);
     $('sh-pad').hidden = true;
     $('sh-cross').hidden = true;

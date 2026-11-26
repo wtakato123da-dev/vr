@@ -461,7 +461,7 @@ body.in-shooter #battle-hud, body.in-shooter #battle-pad { display: none; }
 .sh-sc { text-align: right; min-width: 80px; text-shadow: 0 2px 3px #000; }
 #sh-score { font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; }
 #sh-combo { font-size: 12px; font-weight: 800; color: #ffb020; }
-#sh-quit { pointer-events: auto; }
+#sh-quit, #sh-mute { pointer-events: auto; }
 #sh-boss { margin: 6px 30px 0; display: flex; align-items: center; gap: 6px; font-weight: 900; color: #ff50e0; text-shadow: 0 1px 3px #000; font-size: 12px; }
 #sh-boss[hidden] { display: none; }
 #sh-boss .hp-bar { flex: 1; height: 10px; }
