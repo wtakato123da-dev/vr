@@ -58,6 +58,21 @@ function applyDefaults(){
   for(const k in DEFAULT_CATS)if(!D.equipCats[k])D.equipCats[k]=DEFAULT_CATS[k];
   for(const k in DEFAULT_CFG)if(D.config[k]===undefined)D.config[k]=DEFAULT_CFG[k];
   if(D.config.forgeRules!==DEFAULT_CFG.forgeRules)D.config.forgeRules={...DEFAULT_CFG.forgeRules,...D.config.forgeRules};
+  applyMapPatches();
+}
+/* map patches (GAME.patchMap / D.mapPatches): {npcs,chests,triggers,warps,signs,saves,labels,onEnter,musicIf:[...] appended,
+   npc:{id:{...fields merged}}, variants:{npcId:[...] appended}, remove:{npcs:[ids],triggers:[ids],chests:[ids],warps:[ids]}, set:{mapField:value}} */
+function applyMapPatches(){
+  for(const id in D.mapPatches){const m=D.maps[id];const list=D.mapPatches[id]||[];
+    if(!m){console.warn('patchMap: unknown map',id);continue;}
+    for(const p of list){if(p._applied)continue;p._applied=true;
+      for(const k of ['npcs','chests','triggers','warps','signs','saves','labels','onEnter','musicIf'])if(p[k]){m[k]=[...U.arr(m[k]||[]),...p[k]];}
+      for(const nid in p.npc||{}){const n=(m.npcs||[]).find(x=>x.id===nid);if(n)Object.assign(n,p.npc[nid]);else console.warn('patchMap: unknown npc',id,nid);}
+      for(const nid in p.variants||{}){const n=(m.npcs||[]).find(x=>x.id===nid);if(n)n.variants=[...(n.variants||[]),...p.variants[nid]];else console.warn('patchMap: unknown npc',id,nid);}
+      for(const k in p.remove||{}){const ids=U.arr(p.remove[k]);if(m[k])m[k]=m[k].filter(x=>!ids.includes(x.id));}
+      Object.assign(m,p.set||{});
+    }
+  }
 }
 
 /* ---------- state ---------- */
@@ -169,7 +184,7 @@ function slotCount(c){const j=jobDef(c);return j.slots!=null?j.slots:D.config.ab
 function slottable(c){return c.learned.filter(a=>{const d=D.abilities[a];return d&&d.type!=='spell'&&d.slot!==false;});}
 function setSlot(c,i,abId){while(c.slots.length<slotCount(c))c.slots.push(null);if(abId&&c.slots.includes(abId)&&c.slots[i]!==abId)c.slots[c.slots.indexOf(abId)]=null;c.slots[i]=abId||null;dirty();}
 function changeJob(c,j){
-  if(!D.jobs[j])return false;c.job=j;jobState(c,j);
+  if(!D.jobs[j]||(D.jobs[j].only&&!D.jobs[j].only.includes(c.id)))return false;c.job=j;jobState(c,j);
   c.slots=c.slots.slice(0,slotCount(c));
   for(const s of SLOTS){const e=c.equip[s];if(e&&!canEquip(c,e.id,s,true)){S.equips.push(e);c.equip[s]=null;}}
   dirty();const st=stats(c);c.hp=Math.min(c.hp,st.mhp);c.mp=Math.min(c.mp,st.mmp);return true;
@@ -252,7 +267,7 @@ function stats(c){
   const key=c.id;const hit=statCache.get(key);if(hit&&hit.ver===ver&&hit.lv===c.lv&&hit.job===c.job)return hit.st;
   const d=D.chars[c.id]||{base:{},growth:{}};const j=jobDef(c);const base=d.base||{},gr=d.growth||{};
   const st={lv:c.lv};
-  for(const k of STATS){let v=(base[k]||0)+(gr[k]||0)*(c.lv-1);v=v*((j.mods&&j.mods[k]!=null?j.mods[k]:100)/100);st[k]=Math.floor(v);}
+  for(const k of STATS){let v=D.rules.charStat?D.rules.charStat(c,d,k,c.lv,j):(base[k]||0)+(gr[k]||0)*(c.lv-1);v=v*((j.mods&&j.mods[k]!=null?j.mods[k]:100)/100);st[k]=Math.floor(v);}
   st.atk=0;st.atk2=0;st.def=0;st.mdef=0;st.eva=0;st.meva=0;st.hit=95;st.hit2=95;
   const el={weak:new Set(d.weak||[]),resist:new Set(),absorb:new Set(),immune:new Set()},immune=new Set();
   const atkEl=new Set(),atkEl2=new Set(),onHit={},onHit2={};
@@ -309,10 +324,11 @@ function commandsOf(c){
   const j=jobDef(c);const out=[];
   if(!j.noFight)out.push('fight');
   for(const x of j.commands||[])out.push(x);
+  for(const x of (D.chars[c.id]||{}).commands||[])out.push(x);   // character-innate commands (any job)
   for(const a of activeAbilities(c)){const d=D.abilities[a];if(d&&d.type==='command'&&d.command)out.push(d.command);}
   for(const x of equippedGems(c)){const d=gemDef(x.gem.id);if(d&&d.type==='command'&&d.command)out.push(d.command);}
   const gs=equippedGems(c);
-  if(gs.some(x=>{const d=gemDef(x.gem.id);return d&&d.type==='magic';})&&!out.some(k=>(D.commands[k]||{}).kind==='spells'))out.push('magic');
+  if(gs.some(x=>{const d=gemDef(x.gem.id);return d&&d.type==='magic';})&&!out.some(k=>{const cd=D.commands[k]||{};return cd.kind==='spells'&&cd.gemSpells!==false;}))out.push('magic');
   if(gs.some(x=>{const d=gemDef(x.gem.id);return d&&d.type==='summon';}))out.push('summon');
   out.push('item');
   for(const x of D.config.extraCommands||[])out.push(x);
@@ -334,9 +350,10 @@ function skillsForCommand(c,cmdId){
   if(cmd.kind==='summon')return all.filter(s=>s.summon);
   if(cmd.kind==='spells'){
     const cats=cmd.cats;
-    return all.filter(s=>{if(s.summon)return false;const sk=D.skills[s.id];if(s.src==='gem'&&(cmd.gemSpells!==false))return !cats||cats.includes(sk.cat)||cmdId==='magic';return !cats||cats.includes(sk.cat);});
+    return all.filter(s=>{if(s.summon)return false;const sk=D.skills[s.id];if(s.src==='gem'&&cmd.gemSpells===false)return false;if(s.src==='gem')return !cats||cats.includes(sk.cat)||cmdId==='magic';return !cats||cats.includes(sk.cat);});
   }
-  if(cmd.kind==='list')return all.filter(s=>(cmd.cats||[]).includes(D.skills[s.id].cat));
+  if(cmd.kind==='list'){const fixed=(cmd.skills||[]).filter(id=>D.skills[id]&&!all.some(s=>s.id===id)).map(id=>({id,mods:{},src:'cmd'}));
+    return[...fixed,...all.filter(s=>(cmd.cats||[]).includes(D.skills[s.id].cat))];}
   return[];
 }
 function counterSkills(c){const out=[];for(const x of equippedGems(c)){const sm=supportMods(x.equip,x.index);if(sm&&sm.kind==='counter'){const sp=gemSpells(x.gem);const d=gemDef(x.gem.id);if(d&&d.type==='command'&&d.command)out.push({command:d.command});else if(sp.length)out.push({skill:sp[sp.length-1],lv:sm.lv});}}return out;}

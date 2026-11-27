@@ -14,7 +14,8 @@ async function boot(){
   G.initCanvas();
   const P=window.GAME_PACKS||{};const name=packName();G.pack=name;
   const files=Array.isArray(P[name])?P[name]:(P[name]&&P[name].files)||[];
-  for(const f of files){try{await loadScript(f);}catch(e){console.error(e);}}
+  // entries starting with '?' are optional (e.g. art/music files still being made): a missing file only logs an info line
+  for(const f of files){const opt=f[0]==='?';const src=opt?f.slice(1):f;try{await loadScript(src);}catch(e){if(opt)console.info('optional pack file not loaded:',src);else console.error(e);}}
   G.sys.applyDefaults();
   const warn=G.validate();if(warn.length){console.warn(`[content] ${warn.length} warning(s):\n`+warn.join('\n'));}
   const fontReady=document.fonts&&document.fonts.load?Promise.race([document.fonts.load('16px "DotGothic16"'),new Promise(r=>setTimeout(r,2500))]):Promise.resolve();

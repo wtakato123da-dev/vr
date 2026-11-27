@@ -30,9 +30,10 @@ function fieldEffect(sk,t,caster){
   if(sk.hpPct&&t.hp<st.mhp){t.hp=Math.min(st.mhp,t.hp+Math.round(st.mhp*sk.hpPct/100));used=true;}
   if((sk.mpRestore||sk.mpPct)&&t.mp<st.mmp){t.mp=Math.min(st.mmp,t.mp+Math.round(sk.mpRestore||st.mmp*sk.mpPct/100));used=true;}
   for(const s of U.arr(sk.cure))if(t.status[s]){delete t.status[s];used=true;}
+  if(typeof sk.fieldFn==='function'&&sk.fieldFn(t,caster,G))used=true;   // custom per-character effect (e.g. stat fruits)
   return used;
 }
-const fieldUsable=sk=>!!sk&&sk.field!==false&&(sk.heal!=null||sk.hp||sk.hpPct||sk.revive||sk.cure||sk.mpRestore||sk.mpPct||sk.fieldEvent);
+const fieldUsable=sk=>!!sk&&sk.field!==false&&(sk.heal!=null||sk.hp||sk.hpPct||sk.revive||sk.cure||sk.mpRestore||sk.mpPct||sk.fieldEvent||sk.fieldFn);
 /* ---------- character picker (party panel) ---------- */
 function pickChar(o={}){
   const list=o.list||SYS().party();
@@ -222,7 +223,7 @@ function gemScreen(c){
 }
 /* ---------- jobs ---------- */
 function jobScreen(c){
-  const jobs=S().jobs.filter(j=>D.jobs[j]);
+  const jobs=S().jobs.filter(j=>D.jobs[j]&&(!D.jobs[j].only||D.jobs[j].only.includes(c.id)));
   const L=new (T().List)({x:8,y:68,w:190,rows:12,items:jobs.map(j=>({id:j,label:D.jobs[j].name,right:SYS().jobMastered(c,j)?'★':'Lv'+SYS().jobLevel(c,j),color:c.job===j?'#ffe890':'#fff'}))});
   L.sel=Math.max(0,jobs.indexOf(c.job));
   const w={update(){const r=L.update();if(r==='cancel'){G.sfx('ok');close(this);return;}
@@ -463,7 +464,7 @@ async function forge(id){
     if(k==='exit')break;
     if(k==='craft'){await craftScreen(st);continue;}
     let rid=null;
-    if(k==='imbue'){const list=st.imbue.filter(x=>D.recipes[x]);const i=await G.ui.choice({options:[...list.map(x=>D.recipes[x].name+'  '+costText(D.recipes[x])),'やめる'],cancel:list.length});if(i==null)return;if(i>=list.length)continue;rid=list[i];}
+    if(k==='imbue'){const list=st.imbue.filter(x=>D.recipes[x]&&(!D.recipes[x].if||SYS().cond(D.recipes[x].if)));const i=await G.ui.choice({options:[...list.map(x=>D.recipes[x].name+'  '+costText(D.recipes[x])),'やめる'],cancel:list.length});if(i==null)return;if(i>=list.length)continue;rid=list[i];}
     await forgeEquipScreen(st,k,rid);
   }
   if(ep!==G.ev.epoch)return;
@@ -488,7 +489,7 @@ function forgeEquipScreen(st,op,rid){
   return push(w);
 }
 function craftScreen(st){
-  const list=st.craft.filter(x=>D.recipes[x]);
+  const list=st.craft.filter(x=>D.recipes[x]&&(!D.recipes[x].if||SYS().cond(D.recipes[x].if)));
   const L=new (T().List)({x:8,y:68,w:W-16,rows:8,items:list.map(r=>({r,label:SYS().nameOf(D.recipes[r].make)+((D.recipes[r].n||1)>1?'×'+D.recipes[r].n:''),disabled:!SYS().canAfford(D.recipes[r])})),allowDisabled:true});
   const w={update(){const r=L.update();if(r==='cancel'){G.sfx('ok');close(this);return;}
       if(r==='ok'){const it=L.current();if(!it||!SYS().doCraft(it.r))return G.sfx('no');G.sfx('forge');L.items.forEach(x=>x.disabled=!SYS().canAfford(D.recipes[x.r]));}},

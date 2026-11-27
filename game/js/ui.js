@@ -111,9 +111,13 @@ function say(opts){
 function choice(opts){
   if(opts.text!=null)return say({...opts,choice:{options:opts.options,cancel:opts.cancel,sel:opts.sel}});
   const o=opts.options.map(x=>G.sys?G.sys.interp(x):x);
-  const cw=Math.max(140,...o.map(x=>measure(x)+60)),chh=o.length*28+24,x=opts.x??(W-cw)/2,y=opts.y??(H-chh)/2;
-  const w={sel:opts.sel||0,update(){this.sel=nav(this.sel,o.length);if(G.P('ok')){G.sfx('ok');close(this,this.sel);}else if(G.P('cancel')&&opts.cancel!=null&&opts.cancel>=0){G.sfx('ok');close(this,opts.cancel);}},
-    draw(){win(x,y,cw,chh);o.forEach((s,i)=>txt(s,x+40,y+12+i*28));hand(x+10,y+12+this.sel*28);}};
+  // long lists scroll (opts.rows visible rows, default 12)
+  const rows=Math.min(o.length,opts.rows||12);
+  const cw=Math.min(W-16,Math.max(140,...o.map(x=>measure(x)+60))),chh=rows*28+24,x=opts.x!=null?Math.min(opts.x,W-cw-4):(W-cw)/2,y=opts.y!=null?Math.min(opts.y,H-chh-4):(H-chh)/2;
+  const w={sel:opts.sel||0,top:0,update(){this.sel=nav(this.sel,o.length);if(this.sel<this.top)this.top=this.sel;if(this.sel>=this.top+rows)this.top=this.sel-rows+1;
+      if(G.P('ok')){G.sfx('ok');close(this,this.sel);}else if(G.P('cancel')&&opts.cancel!=null&&opts.cancel>=0){G.sfx('ok');close(this,opts.cancel);}},
+    draw(){win(x,y,cw,chh);for(let i=this.top;i<Math.min(o.length,this.top+rows);i++)txt(o[i],x+40,y+12+(i-this.top)*28);hand(x+10,y+12+(this.sel-this.top)*28);
+      if(this.top>0)arrow(x+cw-20,y+6,false);if(this.top+rows<o.length)arrow(x+cw-20,y+chh-14,true);}};
   return push(w);
 }
 /* big centred caption (chapter titles). opts: {text, sub, time, color, bg:true} */

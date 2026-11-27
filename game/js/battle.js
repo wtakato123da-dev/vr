@@ -346,7 +346,8 @@ async function doAttack(a){
   }
   await retreat(u);
 }
-function skillMp(u,sk){let mp=sk.mp||0;if(u.traits&&u.traits.includes('mpHalf'))mp=Math.ceil(mp/2);if(u.traits&&u.traits.includes('mpQuarter'))mp=Math.ceil(mp/4);return mp;}
+function skillMp(u,sk){let mp=sk.mp||0;if(u.traits&&u.traits.includes('mpHalf'))mp=Math.ceil(mp/2);if(u.traits&&u.traits.includes('mpQuarter'))mp=Math.ceil(mp/4);
+  for(const t of u.traits||[]){const m=/^mpSave:(\d+)$/.exec(t);if(m)mp=Math.ceil(mp*(100-+m[1])/100);}return mp;}
 async function doSkill(a){
   const B=BT.B,u=a.src,sk=D.skills[a.skill];if(!sk){console.warn('unknown skill',a.skill);return;}
   const mods=a.mods||{};
@@ -354,6 +355,9 @@ async function doSkill(a){
   if(isMagic&&u.status.silence&&!a.counter){showMsg(u.name+'は 魔法を ふうじられている！',1);await wait(700);return;}
   const mp=skillMp(u,sk);
   if(u.mp<mp&&!a.free){showMsg('MPが たりない',.8);await wait(500);return;}
+  // item cost (e.g. mixing recipes): sk.items={itemId:n}
+  if(sk.items&&u.side==='hero'&&!a.free){for(const k in sk.items)if(SYS().count(k)<sk.items[k]){showMsg('どうぐが たりない',.9);await wait(500);return;}for(const k in sk.items)SYS().take(k,sk.items[k]);}
+  if(sk.once&&u.side==='hero'){B.onceUsed=B.onceUsed||{};const ok=u.id+':'+a.skill;if(B.onceUsed[ok]){showMsg('この戦闘では もう使えない',.9);await wait(500);return;}B.onceUsed[ok]=true;}
   if(!a.free)u.mp-=mp;
   showMsg(sk.name,1.4);
   if(u.side==='hero'){u.tox=-28;setPose(u,sk.type==='physical'?'attack':'cast',1.5);}else{u.flash=.4;}
@@ -388,16 +392,17 @@ async function applyEffect(u,t,sk,o={}){
   if(sk.revive){if(!alive(t)&&!t.status.petrify){delete t.status.ko;t.hp=Math.max(1,Math.floor(t.mhp*sk.revive));t.atb=0;pop(x,y,'復活','#78f878');}else if(sk.target!=='dead'&&!sk.heal&&!sk.hp){pop(x,y,'MISS','#c8d0ff');}if(!sk.heal&&!sk.hp)return res;}
   if(!alive(t)&&!(sk.target==='dead'))return res;
   const hitCh=sk.hit!=null?sk.hit:100;
-  if(sk.power!=null||sk.fixed||sk.gravity||sk.percent){
+  if(sk.power!=null||sk.fixed||sk.gravity||sk.percent||sk.calc){
     if(sk.type==='physical'&&!U.chance(G.rules.physHit(u,t,{hit:hitCh}))){pop(x,y,'MISS','#c8d0ff');return res;}
     let d;
-    if(sk.fixed)d=sk.fixed;
+    if(sk.calc)d=sk.calc(u,t,sk,BT.B);
+    else if(sk.fixed)d=sk.fixed;
     else if(sk.gravity)d=Math.floor(t.hp*sk.gravity/100);
     else if(sk.percent)d=Math.floor(t.mhp*sk.percent/100);
     else if(sk.type==='physical')d=G.rules.physDamage(u,t,{power:(sk.power||100)/100,ignoreDef:sk.ignoreDef,ranged:sk.ranged||sk.ignoreRow,crit:sk.crit&&U.chance(sk.crit)});
     else d=G.rules.magDamage(u,t,sk,{spread:o.spread});
     if((sk.gravity||sk.percent)&&(t.boss||t.immune.includes('gravity'))){pop(x,y,'無効','#c8d0ff');return res;}
-    const m=sk.fixed||sk.gravity||sk.percent?1:elemMult(t,sk.el);
+    const m=(sk.fixed||sk.gravity||sk.percent)&&!sk.calc?1:elemMult(t,sk.el);
     if(m===0){pop(x,y,'無効','#c8d0ff');return res;}
     const hits=sk.hits||1;
     for(let i=0;i<hits;i++){
@@ -423,6 +428,7 @@ async function applyEffect(u,t,sk,o={}){
     if(U.chance(ch)&&addStatus(t,s,u)){const sd=D.statuses[s]||{};pop(x,y-40,sd.name||s,sd.color||'#fff');G.sfx(sd.bad?'status':'buff');}
     else if(sk.power==null&&!sk.heal)pop(x,y-40,'MISS','#c8d0ff');
   }
+  if(typeof sk.effect==='function'){try{await sk.effect(u,t,sk,BT.B,res);}catch(e){console.error('skill effect',e);}}
   return res;
 }
 async function doSteal(u,t,sk){

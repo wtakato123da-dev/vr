@@ -78,7 +78,7 @@ function compile(s){if(!s._c){s.ch.forEach(c=>c.n=seq(c.s));s._c=true;}return s;
 function play(name,force){
   want=name;if(!AC||!name)return;
   if(!force&&song&&song.name===name)return;
-  const s=D.songs[name];if(!s){song=null;return;}
+  const s=D.songs[name]||D.songs[G.resolveAsset('songs',name)];if(!s){song=null;return;}
   compile(s);const t=AC.currentTime+.08;
   song={name,s,chs:s.ch.map(c=>({c,i:0,t}))};
 }

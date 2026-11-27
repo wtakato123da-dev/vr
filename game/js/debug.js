@@ -74,6 +74,15 @@ const API={
   stats(id){const c=S().chars[id];return c?G.sys.stats(c):null;},
   char:id=>S().chars[id],
 };
+/* which referenced sprite/monster/song ids are only shown through a fallback alias (for artists) */
+API.assetReport=()=>{const out={sprites:new Set(),monsters:new Set(),songs:new Set()};
+  const chk=(cat,id)=>{if(id&&!D[cat][id])out[cat].add(id+' -> '+(G.resolveAsset(cat,id)||'MISSING'));};
+  for(const id in D.maps){const m=D.maps[id];chk('songs',m.music);for(const r of m.musicIf||[])chk('songs',r.music);for(const n of m.npcs||[]){chk('sprites',n.sprite);for(const v of n.variants||[])chk('sprites',v.sprite);}}
+  for(const id in D.chars)chk('sprites',D.chars[id].sprite||id);
+  for(const id in D.enemies){const e=D.enemies[id];chk('monsters',e.sprite||id);for(const p of e.phases||[])chk('monsters',p.sprite);}
+  for(const id in D.groups)chk('songs',D.groups[id].music);
+  for(const k of ['titleMusic','battleMusic','bossMusic','victoryMusic','gameoverMusic'])chk('songs',D.config[k]);
+  return{sprites:[...out.sprites].sort(),monsters:[...out.monsters].sort(),songs:[...out.songs].sort()};};
 window.GAMEDEBUG=API;
 
 /* content validator: logs warnings for dangling references */
@@ -82,16 +91,18 @@ G.validate=()=>{
   const ev=(e,where)=>{if(typeof e==='string'&&!D.events[e])w(`${where}: unknown event '${e}'`);};
   for(const id in D.maps){const m=D.maps[id];
     if(!D.tilesets[m.tileset||'town'])w(`map ${id}: unknown tileset ${m.tileset}`);
-    for(const n of m.npcs||[]){if(n.sprite&&!D.sprites[n.sprite])w(`map ${id} npc ${n.id}: unknown sprite ${n.sprite}`);ev(n.talk,`map ${id} npc ${n.id}`);ev(n.touch,`map ${id} npc ${n.id}`);}
+    for(const n of m.npcs||[]){if(n.sprite&&!G.hasAsset('sprites',n.sprite))w(`map ${id} npc ${n.id}: unknown sprite ${n.sprite}`);ev(n.talk,`map ${id} npc ${n.id}`);ev(n.touch,`map ${id} npc ${n.id}`);}
     for(const x of m.warps||[])if(x.to&&!D.maps[x.to])w(`map ${id}: warp to unknown map ${x.to}`);
     for(const t of m.triggers||[])ev(t.event,`map ${id} trigger`);
     for(const c of m.chests||[]){const i=c.item||c.equip||c.gem;if(i&&!D.items[i]&&!D.gems[i])w(`map ${id} chest: unknown item ${i}`);}
+    for(const mu of [m.music,...(m.musicIf||[]).map(r=>r.music)])if(mu&&!G.hasAsset('songs',mu))w(`map ${id}: unknown song ${mu}`);
+    for(const v of (m.npcs||[]).flatMap(n=>n.variants||[]))if(v.sprite&&!G.hasAsset('sprites',v.sprite))w(`map ${id}: variant uses unknown sprite ${v.sprite}`);
     const encs=[m.enc,...((m.zones&&m.zones.key)?Object.values(m.zones.key):[]),...((m.zones&&m.zones.rects)||[])];
     for(const z of encs)if(z&&typeof z.enc==='string'&&!D.encounters[z.enc])w(`map ${id}: unknown encounter table ${z.enc}`);
   }
   for(const id in D.encounters)for(const g of D.encounters[id].groups||[]){const gid=Array.isArray(g)?g[0]:g.g;if(typeof gid==='string'&&!D.groups[gid]&&!D.enemies[gid])w(`encounter ${id}: unknown group ${gid}`);}
   for(const id in D.groups)for(const e of D.groups[id].enemies||[]){const eid=typeof e==='string'?e:e.id;if(!D.enemies[eid])w(`group ${id}: unknown enemy ${eid}`);}
-  for(const id in D.enemies){const e=D.enemies[id];if(!D.monsters[e.sprite||id])w(`enemy ${id}: unknown monster sprite ${e.sprite||id}`);
+  for(const id in D.enemies){const e=D.enemies[id];if(!G.hasAsset('monsters',e.sprite||id))w(`enemy ${id}: unknown monster sprite ${e.sprite||id}`);
     for(const r of [...(e.ai||[]),...(e.counter||[]),...(e.phases||[]).flatMap(p=>p.ai||[])])for(const u of U.arr(r.use))if(u&&!['attack','nothing','wait','flee'].includes(u)&&!D.skills[u])w(`enemy ${id}: unknown skill ${u}`);
     for(const d of [...(e.drops||[]),...(e.steal||[])])if(!D.items[d.item]&&!D.gems[d.item])w(`enemy ${id}: unknown drop/steal ${d.item}`);}
   for(const id in D.shops)for(const s of D.shops[id].stock||[]){const i=typeof s==='string'?s:s.id;if(!D.items[i]&&!D.gems[i])w(`shop ${id}: unknown item ${i}`);}
@@ -99,10 +110,12 @@ G.validate=()=>{
   for(const id in D.abilities){const a=D.abilities[id];if(a.type==='spell')for(const s of U.arr(a.skill||a.skills))if(!D.skills[s])w(`ability ${id}: unknown skill ${s}`);if(a.type==='command'&&!D.commands[a.command])w(`ability ${id}: unknown command ${a.command}`);}
   for(const id in D.commands){const c=D.commands[id];if(c.kind==='skill'&&!D.skills[c.skill])w(`command ${id}: unknown skill ${c.skill}`);}
   for(const id in D.gems){const g=D.gems[id];for(const s of [...(g.spells||[]),...(g.summons||[])].flat())if(!D.skills[s])w(`gem ${id}: unknown skill ${s}`);if(g.type==='command'&&!D.commands[g.command])w(`gem ${id}: unknown command ${g.command}`);}
-  for(const id in D.chars){const c=D.chars[id];if(c.job&&!D.jobs[c.job])w(`char ${id}: unknown job ${c.job}`);if(!D.sprites[c.sprite||id])w(`char ${id}: unknown sprite ${c.sprite||id}`);for(const s in c.equip||{})if(!D.items[c.equip[s]])w(`char ${id}: unknown equip ${c.equip[s]}`);}
+  for(const id in D.chars){const c=D.chars[id];if(c.job&&!D.jobs[c.job])w(`char ${id}: unknown job ${c.job}`);if(!G.hasAsset('sprites',c.sprite||id))w(`char ${id}: unknown sprite ${c.sprite||id}`);for(const s in c.equip||{})if(!D.items[c.equip[s]])w(`char ${id}: unknown equip ${c.equip[s]}`);}
   for(const id in D.items){const it=D.items[id];if((it.type==='weapon'||it.type==='armor')&&!D.equipCats[it.cat])w(`item ${id}: unknown category ${it.cat}`);if(it.use&&!D.skills[it.use])w(`item ${id}: unknown skill ${it.use}`);}
   for(const id in D.recipes){const r=D.recipes[id];if(r.make&&!D.items[r.make]&&!D.gems[r.make])w(`recipe ${id}: unknown item ${r.make}`);for(const m in r.mats||{})if(!D.items[m])w(`recipe ${id}: unknown material ${m}`);}
-  const c=D.config;if(c.startMap&&!D.maps[c.startMap])w(`config.startMap unknown: ${c.startMap}`);ev(c.startEvent,'config.startEvent');
+  for(const id in D.groups){const g=D.groups[id];if(g.music&&!G.hasAsset('songs',g.music))w(`group ${id}: unknown song ${g.music}`);}
+  const c=D.config;for(const k of ['titleMusic','battleMusic','bossMusic','victoryMusic','gameoverMusic'])if(c[k]&&!G.hasAsset('songs',c[k]))w(`config.${k}: unknown song ${c[k]}`);
+  if(c.startMap&&!D.maps[c.startMap])w(`config.startMap unknown: ${c.startMap}`);ev(c.startEvent,'config.startEvent');
   for(const p of c.startParty||[])if(!D.chars[p])w(`config.startParty unknown char ${p}`);
   return out;
 };

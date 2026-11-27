@@ -6,8 +6,22 @@ const G=window.GAME=window.GAME||{};
 const D=G.def=G.def||{};
 const CATS=['maps','tilesets','items','skills','abilities','jobs','chars','enemies','groups','encounters','shops','events',
   'gems','songs','sprites','monsters','equipCats','forge','statuses','elements','commands','vehicles','bgs','credits',
-  'text','config','rules','npcHeads','npcBodies','recipes','portraits','sfx','fx'];
+  'text','config','rules','npcHeads','npcBodies','recipes','portraits','sfx','fx','aliases','mapPatches'];
 for(const k of CATS)D[k]=D[k]||{};
+/* asset fallback: D.aliases[cat][id]='otherId' is used only when D[cat][id] is missing (cat = sprites|monsters|songs|portraits).
+   D.aliases[cat]['*'] is a last-resort default for that category. Lookups also try the id lower/upper-cased. */
+G.resolveAsset=(cat,id)=>{
+  const T=D[cat]||{},A=D.aliases[cat]||{};let cur=id;
+  for(let i=0;i<6&&cur!=null;i++){
+    if(T[cur])return cur;
+    if(typeof cur==='string'){const lo=cur.toLowerCase(),up=cur.toUpperCase();if(T[lo])return lo;if(T[up])return up;}
+    cur=A[cur]!==undefined?A[cur]:(typeof cur==='string'?(A[cur.toLowerCase()]??A[cur.toUpperCase()]):undefined);
+  }
+  return A['*']&&T[A['*']]?A['*']:null;
+};
+G.hasAsset=(cat,id)=>!!G.resolveAsset(cat,id);
+/* map patches: separate files add npcs/triggers/variants to a map without editing it (applied at boot, see ENGINE.md §4.1) */
+G.patchMap=(id,patch)=>{(D.mapPatches[id]=D.mapPatches[id]||[]).push(patch);};
 G.W=512;G.H=448;G.TS=32;
 G.FF='"DotGothic16","Hiragino Kaku Gothic ProN","Yu Gothic",monospace';
 G.F16='16px '+G.FF;

@@ -134,11 +134,12 @@ function staticSet(d){
 const charCache={},monCache={};
 function resolveSpec(id,depth=0){
   let d=D.sprites[id];if(!d)return null;
-  if(d.base&&depth<5){const b=resolveSpec(d.base,depth+1);if(!b)return null;d={...b,...d,pal:{...(b.pal||{}),...(d.pal||{})},type:d.type||b.type};delete d.base;}
+  if(d.base&&depth<5){const b=resolveSpec(G.resolveAsset('sprites',d.base)||d.base,depth+1);if(!b)return null;d={...b,...d,pal:{...(b.pal||{}),...(d.pal||{})},type:d.type||b.type};delete d.base;}
   return d;
 }
 function charSet(id){
   if(charCache[id])return charCache[id];
+  if(!D.sprites[id]){const r=G.resolveAsset('sprites',id);if(r&&r!==id)return charCache[id]=charSet(r);}
   const d=resolveSpec(id);
   if(!d){if(!charCache.__missing)console.warn('unknown sprite',id);charCache.__missing=true;return charSet('__fallback');}
   let s;
@@ -154,9 +155,10 @@ function charSet(id){
 function monster(id){
   if(monCache[id])return monCache[id];
   let d=D.monsters[id];
+  if(!d){const r=G.resolveAsset('monsters',id);if(r&&r!==id)return monCache[id]=monster(r);}
   if(!d){console.warn('unknown monster sprite',id);d=D.monsters.__fallback;}
   let rows=d.rows,pal=d.pal,opt=d.opt;
-  if(d.base){const b=D.monsters[d.base];rows=rows||b.rows;pal={...b.pal,...(d.pal||{})};opt={...(b.opt||{}),...(d.opt||{})};}
+  if(d.base){const b=D.monsters[G.resolveAsset('monsters',d.base)]||D.monsters.__fallback;rows=rows||b.rows;pal={...b.pal,...(d.pal||{})};opt={...(b.opt||{}),...(d.opt||{})};}
   const s=spr(rows,pal,d.scale||2,!!d.mirror,{bias:-.6,sm:3,k:4,...(opt||{})});
   return monCache[id]=s;
 }
