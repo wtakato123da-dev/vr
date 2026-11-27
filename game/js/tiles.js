@@ -200,6 +200,7 @@ G.tiles.invalidate=()=>{for(const k in tsCache)delete tsCache[k];};
 /* ---------- map compilation ---------- */
 const CH=8; // chunk size in tiles
 function padRows(rows,w,h,fill){const out=[];for(let y=0;y<h;y++){const r=(rows&&rows[y])||'';out.push((r+fill.repeat(w)).slice(0,w));}return out;}
+function tileSig(id){const d=D.maps[id];if(!d||!d.tileIf||!G.sys||!G.state)return'';return d.tileIf.map(r=>G.sys.cond(r.if)?'1':'0').join('');}
 function compile(id){
   const d=D.maps[id];if(!d)throw new Error('unknown map '+id);
   const ts=tileset(d.tileset||'town');
@@ -208,6 +209,12 @@ function compile(id){
   const w=d.w||Math.max(1,...rows.map(r=>r.length)),h=d.h||rows.length||1;
   const M={id,def:d,ts,w,h,fill,name:d.name||id};
   M.ground=padRows(rows,w,h,fill);
+  // conditional tile changes (chapter additions): d.tileIf=[{if:cond, tiles:[[x,y,ch],...], rects:[{x,y,w,h,ch}]}]
+  M.tileSig=tileSig(id);
+  if(d.tileIf)d.tileIf.forEach((r,i)=>{if(M.tileSig[i]!=='1')return;
+    const put=(x,y,ch)=>{if(x>=0&&y>=0&&x<w&&y<h)M.ground[y]=M.ground[y].slice(0,x)+ch+M.ground[y].slice(x+1);};
+    for(const[x,y,ch]of r.tiles||[])put(x,y,ch);
+    for(const q of r.rects||[])for(let yy=q.y;yy<q.y+(q.h||1);yy++)for(let xx=q.x;xx<q.x+(q.w||1);xx++)put(xx,yy,q.ch);});
   M.deco=d.deco?padRows(d.deco,w,h,' '):null;
   M.over=d.over?padRows(d.over,w,h,' '):null;
   M.zoneRows=d.zones&&d.zones.rows?padRows(d.zones.rows,w,h,' '):null;
@@ -284,5 +291,5 @@ function drawLayer(ctx,M,layer,camX,camY,t){
 function minimap(M,scale=2){
   return mk(M.w*scale,M.h*scale,g=>{for(let y=0;y<M.h;y++)for(let x=0;x<M.w;x++){g.fillStyle=M.isSolid(x,y)?'#333':'#9c9';g.fillRect(x*scale,y*scale,scale,scale);}});
 }
-Object.assign(G.tiles,{compile,drawLayer,minimap,CH});
+Object.assign(G.tiles,{compile,drawLayer,minimap,CH,tileSig});
 })();

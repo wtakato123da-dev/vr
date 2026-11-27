@@ -332,7 +332,7 @@ E.ev_c1_gama=[
 E.ev_c1_gama_after=[GAMA('ゲコ。楽屋番として、\n役碑は わしが お守りしますぞ。\n南口は 開いておりますでな')];
 E.ev_c1_stele=[{if:'f_c1_gama',then:[{say:'役碑は 静かに 光っている。'}],else:[{say:'大きな石碑だ。\n色とりどりの札が 挟まっている……'}]}];
 GAME.patchMap('gakuya_core',{
-  npc:{gama_boss:{sprite:'c1_gama_field',scale:.5,y:6,talk:'ev_c1_gama_after',if:{var:'chapter',lte:5}},stele:{sprite:'c1_stele',talk:'ev_c1_stele'}},
+  npc:{gama_boss:{sprite:'c1_gama_field',scale:.5,y:5,talk:'ev_c1_gama_after',if:{var:'chapter',lte:5}},stele:{sprite:'c1_stele',talk:'ev_c1_stele'}},
 });
 E.ev_gakuya_core_gama_boss=[{call:'ev_c1_gama_after'}];
 E.ev_gakuya_core_stele=[{call:'ev_c1_stele'}];

@@ -25,9 +25,12 @@ const S=()=>G.state;
 
 /* ---------- map entry ---------- */
 function getMap(id){
+  if(F.mapCache[id]&&F.mapCache[id].tileSig!==G.tiles.tileSig(id))delete F.mapCache[id];
   if(!F.mapCache[id]){const keys=Object.keys(F.mapCache);if(keys.length>=4)delete F.mapCache[keys[0]];F.mapCache[id]=G.tiles.compile(id);}
   return F.mapCache[id];
 }
+/* re-apply map.tileIf after flags changed (event command {remap:true}); keeps the player and entities in place */
+function remap(){if(!F.map)return;const id=F.map.id;delete F.mapCache[id];F.map=getMap(id);}
 function enter(id,x,y,dir,o={}){
   const st=S();
   const M=getMap(id);F.map=M;
@@ -458,5 +461,5 @@ function emote(target,icon,sec=1.1){
 /* player emote ticking (player isn't an entity) */
 const _tick=SCENE.tick;SCENE.tick=function(dt){_tick.call(this,dt);const pe=F.pl.emote;if(pe){pe.t-=dt;if(pe.t<=0){F.pl.emote=null;if(pe.res)pe.res();}}};
 function syncState(){const st=S();if(!st||!F.map)return;st.x=F.pl.x;st.y=F.pl.y;st.dir=F.pl.dir;}
-Object.assign(F,{SCENE,enter,refresh,ent,entAt,passable,moveEnt,panCamera,camFollow,emote,syncState,board,disembark,zoneAt,checkEncounter,runEnterEvents,playMapMusic,getMap,DIRS,BACK,interact,camera});
+Object.assign(F,{SCENE,enter,refresh,ent,entAt,passable,moveEnt,panCamera,camFollow,emote,syncState,board,disembark,zoneAt,checkEncounter,runEnterEvents,playMapMusic,getMap,remap,DIRS,BACK,interact,camera});
 })();

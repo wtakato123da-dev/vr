@@ -168,6 +168,7 @@ reg('shake',async(c)=>{const p=typeof c.shake==='object'?c.shake:{time:c.shake};
 reg('flash',async(c)=>{await G.fx.flash(c.flash===true?'#fff':c.flash,c.time||.3);});
 reg('tint',async(c)=>{await G.fx.tint(c.tint,c.time||0);});
 reg('music',async(c)=>{if(c.map){const st=S();st.vars._musicOverride=c.music?{map:G.field.map.id,music:c.music}:null;}if(c.music)G.audio.play(c.music,c.restart);else G.audio.stop();});
+reg('remap',async()=>{if(G.field.remap)G.field.remap();});
 reg('stopMusic',async()=>{G.audio.stop();});
 reg('restoreMusic',async()=>{S().vars._musicOverride=null;G.field.playMapMusic();});
 reg('sfx',async(c)=>{G.sfx(c.sfx);});

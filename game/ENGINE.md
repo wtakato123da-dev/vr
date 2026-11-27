@@ -594,3 +594,20 @@ world with zones, boat, airship and a portal to a second world, two-floor dungeo
 * Chapter 0 → 1 hand-off: `ch0.js` ends with flag `f_p_done`, var `chapter`=1, party シオリ/ミルカ/ホネスト, player warped
   to `world_main` (31,5) facing down with enter events. Also fixed in `db_jobs.js`: role commands of kind `list` without
   `cats` now default to `cats:[commandId]` (their techniques were not listed in battle).
+* **Chapter 2 engine hooks** (additive; maps without `tileIf` behave exactly as before):
+  * `map.tileIf=[{if:cond, tiles:[[x,y,ch],...], rects:[{x,y,w,h,ch}]}]` — conditional ground-tile changes applied at map
+    compile (water gates, raised stage lifts). `G.tiles.tileSig(id)` gives the current condition signature; `G.field`'s map
+    cache recompiles a map whose signature changed (so warps/loads always see the right layout).
+  * event command `{remap:true}` (and `G.field.remap()`): recompile the current map in place after a flag change (player and
+    entities stay where they are).
+* **Chapter 2 content helpers (`data/main/ch2_art.js`)**: commands `c2_goal c2_day c2_memo c2_deduce c2_meter c2_load
+  c2_party c2_spot` (see the file header); `G.menu.shop` is wrapped to apply chapter-2 price rates (festival day −10 %, a
+  bakery discount flag) — other chapters are unaffected. `D.text.p_saveLines[2|3]` / `p_gameOverLines[2|3]` rows are set.
+* Chapter 1 → 2 hand-off as implemented by `ch2.js`: `ev_c2_start` runs on the turtle, removes the `boat` vehicle and lands
+  the party at `ferry_s` (6,5). The world-map capital warps are closed while var `chapter`==2 (gate trigger instead).
+* Chapter 2 → 3 hand-off: `ch2.js` ends with flags `f_c2_done f_c2_betrayal`, var `chapter`=3, party `shiori milka patty`
+  (`honest` left the roster with `keepEquip:true` — his equipment and its gems are still on him), all members alive (HP ≥ 1),
+  player warped to `castle_b1` (15,4) facing down while the screen is black. Then `{call:'ev_c3_start'}` if that event is
+  defined and non-empty; otherwise it fades in, runs enter events and calls `ev_c3_jail_start` (setting `f_c3_jail`).
+  S-line flags left for chapter 3: `f_s1_2` (+`f_s1_2_bad`), `f_s2_2`, `f_s3_2`, `f_s4_2`/`f_s4_3` (var `c2_inn_nights` =
+  nights paid with the tax), `f_s5_2`, `f_s6_2`, `f_s7_2a`/`f_s7_2`; quests `f_c2_x01_take`/`f_x01`, `f_c2_yukime`.
