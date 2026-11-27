@@ -1,0 +1,67 @@
+name: Android APK
+
+on:
+  push:
+    paths:
+      - 'index.html'
+      - 'sw.js'
+      - 'manifest.webmanifest'
+      - 'icons/**'
+      - 'android/**'
+      - 'capacitor.config.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'scripts/**'
+      - '.github/workflows/android-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Web アプリを Android プロジェクトに反映
+        run: |
+          npm ci
+          npm run sync
+
+      - name: APK をビルド
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: ファイル名を付ける
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk camera-distance.apk
+
+      - name: Actions の成果物としてアップロード
+        uses: actions/upload-artifact@v4
+        with:
+          name: camera-distance-apk
+          path: camera-distance.apk
+
+      - name: リリースページに公開（スマホから直接ダウンロード用）
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ github.ref_name }}
+          name: カメラ距離計 APK (${{ github.ref_name }})
+          prerelease: true
+          files: camera-distance.apk
+          body: |
+            Android 用のテスト版アプリです。スマホでこのページを開き、camera-distance.apk をダウンロードしてインストールしてください。
+            （ビルド元コミット: ${{ github.sha }}）

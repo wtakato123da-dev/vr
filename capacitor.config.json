@@ -1,0 +1,8 @@
+{
+  "appId": "io.github.wtakato123da.distance",
+  "appName": "カメラ距離計",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false
+  }
+}

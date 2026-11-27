@@ -27,3 +27,12 @@ HTTPS で開いたあと、ホーム画面に追加するとアプリとして�
 - **iPhone（Safari）**：共有ボタン →「ホーム画面に追加」
 
 `index.html` などを更新したときは、`sw.js` の `VERSION` を上げるとインストール済みのアプリにも反映されます。
+
+## Android アプリ（APK）
+
+[Capacitor](https://capacitorjs.com/) で Web アプリを Android アプリに包んでいます（`android/` フォルダ）。
+
+- **ダウンロード**：GitHub に push すると GitHub Actions（`.github/workflows/android-apk.yml`）が APK をビルドし、リポジトリの「Releases」に `camera-distance.apk` として公開します。スマホで開いてダウンロード → インストールしてください（「提供元不明のアプリ」の許可が必要です）。
+- **手元でビルド**：Android SDK と Java 21 を入れて `npm ci && npm run apk`
+- **アイコンの作り直し**：`python3 scripts/android-icons.py`
+- アプリ版では WebView の制約で **AR モードは使えません**（サイズ法・傾き法は使えます）。

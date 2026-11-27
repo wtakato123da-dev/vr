@@ -465,7 +465,10 @@
   async function checkAR() {
     let ok = false;
     try { ok = !!(navigator.xr && await navigator.xr.isSessionSupported('immersive-ar')); } catch {}
-    $('arSupport').textContent = ok ? 'この端末は AR 計測に対応しています。' : 'この端末・ブラウザは AR（WebXR）に対応していません。サイズ法か傾き法をお使いください。';
+    const native = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+    $('arSupport').textContent = ok ? 'この端末は AR 計測に対応しています。'
+      : native ? 'アプリ版では AR は使えません。AR を使うには Android の Chrome で Web 版を開いてください。'
+      : 'この端末・ブラウザは AR（WebXR）に対応していません。サイズ法か傾き法をお使いください。';
     $('arStart').disabled = !ok;
   }
 
@@ -622,10 +625,12 @@
   });
 
   // ---------- アプリ化（PWA） ----------
-  if ('serviceWorker' in navigator) {
+  // Capacitor でビルドしたネイティブアプリの中では PWA の仕組みは使わない
+  const isNative = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  if ('serviceWorker' in navigator && !isNative) {
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
   }
-  const standalone = window.matchMedia('(display-mode: fullscreen)').matches
+  const standalone = isNative || window.matchMedia('(display-mode: fullscreen)').matches
     || window.matchMedia('(display-mode: standalone)').matches
     || navigator.standalone === true;
   const bar = $('installBar');
