@@ -68,7 +68,9 @@ D.groups.g_c2_guards={enemies:['c2_guard_a','c2_guard_b','c2_guard_b'],noFlee:tr
 // B05: fire burns the newspaper heap (removes 「新聞の山に隠れる」)
 // B05 「子分を呼ぶ」: one ドブネズミ兵 at a time, at most three enemies on the field (SYSTEMS.md §16 B05)
 D.skills.b_kobun={...D.skills.b_kobun,effect:(u,t,sk,B)=>{if(B.enemies.filter(G.battle.alive).length<3){G.battle.addEnemy('e22',{});}}};
-D.groups.g_c2_b05={...D.groups.gb_b05,events:[
+// tuned for the gear reachable before the capital shops (SYSTEMS.md §17.2: B05 10〜12 turns at Lv14〜15)
+D.enemies.c2_b05={...D.enemies.b05,sprite:'b05',hp:2400,atk:50,def:24};
+D.groups.g_c2_b05={...D.groups.gb_b05,enemies:['c2_b05',{id:'e22'}],events:[
   {when:{cond:{js:()=>{const B=G.battle.B;return!!(B&&B._c2burn);}}},once:false,do:[{js:G=>{G.battle.B._c2burn=false;}},{battleMsg:'新聞の山が 燃え上がった！ 大王が 丸見えだ！',time:1.4}]},
   {when:{enemyHpBelow:50,enemy:0},do:[{say:'チュウウ！ 我がコレクションに\n手を出す者は 許さんぞ！',who:'ドブネズミ大王',face:'c2_rat_field',pos:'top'}]},
 ]};
@@ -109,7 +111,7 @@ D.rules.physDamage=function(a,t,o){let d=_pd.call(this,a,t,o);
   if(o&&o.crit&&a&&a.side==='hero'&&meterOn())meterAdd(1);
   if(isB07(t))d=Math.min(d,Math.max(0,t.hp-1));return d;};
 D.rules.magDamage=function(a,t,sk,o){let d=_md.call(this,a,t,sk,o);
-  if(t&&t.id==='b05'&&t.status.guard&&sk&&U.arr(sk.el).includes('fire')){delete t.status.guard;if(G.battle.B)G.battle.B._c2burn=true;}
+  if(t&&(t.id==='b05'||t.id==='c2_b05')&&t.status.guard&&sk&&U.arr(sk.el).includes('fire')){delete t.status.guard;if(G.battle.B)G.battle.B._c2burn=true;}
   if(isB07(t))d=Math.min(d,Math.max(0,t.hp-1));return d;};
 // meter skill hooks (once per action)
 const wrapFx=(id,fn)=>{const sk=D.skills[id];if(!sk)return;const prev=sk.effect;sk.effect=async(u,t,s,B,res)=>{if(prev)await prev(u,t,s,B,res);
@@ -1030,9 +1032,9 @@ function startC2(stage='start'){
   S.join('shiori',{lv:LV[0]});S.join('milka',{lv:LV[1]});S.join('honest',{lv:LV[1]});
   // end-of-chapter-1 equipment (shop + chest gear of ch1), first-act roles
   const eq=(id,slot,item)=>{try{const c=st.chars[id];const inst=S.give(item,1);const e=Array.isArray(inst)?inst[0]:inst;if(e&&S.canEquip(c,item,slot))S.equip(c,slot,e);}catch(err){}};
-  eq('shiori','weapon','w_iron_sword');eq('shiori','offhand','s_bronze_shield');eq('shiori','head','h_iron_helm');eq('shiori','acc1','a_power_charm');
+  eq('shiori','weapon','w_iron_sword');eq('shiori','offhand','s_buckler');eq('shiori','head','h_wool_hat');eq('shiori','acc1','a_power_charm');
   eq('milka','weapon','w_tinder_rod');eq('milka','head','h_flower_pin');eq('milka','acc1','a_magic_charm');
-  eq('honest','weapon','w_dagger');eq('honest','head','h_wool_hat');eq('honest','acc1','a_leather_band');
+  eq('honest','weapon','w_dagger');eq('honest','offhand','s_buckler');eq('honest','head','h_wool_hat');eq('honest','acc1','a_leather_band');
   for(const j of ['swordsman','guardian','priest','curser','thief'])if(!st.jobs.includes(j))st.jobs.push(j);
   S.give('i_bread',8);S.give('i_bread2',2);S.give('i_ink',3);S.give('i_bell',2);S.give('i_antidote',3);S.give('i_eyedrop',2);
   for(const id of ['k_edict','k_yakufuda1','k_disguise','k_ferry'])S.give(id,1);
