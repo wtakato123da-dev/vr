@@ -1,0 +1,50 @@
+name: AR Race APK
+
+on:
+  push:
+    paths:
+      - 'ar-race/**'
+      - '.github/workflows/ar-race-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: APK をビルド
+        working-directory: ar-race
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: ファイル名を付ける
+        run: cp ar-race/app/build/outputs/apk/debug/app-debug.apk ar-race.apk
+
+      - name: Actions の成果物としてアップロード
+        uses: actions/upload-artifact@v4
+        with:
+          name: ar-race-apk
+          path: ar-race.apk
+
+      - name: リリースページに公開（スマホから直接ダウンロード用）
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ar-race-${{ github.ref_name }}
+          name: ARレース APK (${{ github.ref_name }})
+          prerelease: true
+          files: ar-race.apk
+          body: |
+            AR レースゲームのテスト版です。スマホでこのページを開き、ar-race.apk をダウンロードしてインストールしてください。
+            ARCore 対応の Android 端末が必要です。
+            （ビルド元コミット: ${{ github.sha }}）

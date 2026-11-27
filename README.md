@@ -36,3 +36,7 @@ HTTPS で開いたあと、ホーム画面に追加するとアプリとして�
 - **手元でビルド**：Android SDK と Java 21 を入れて `npm ci && npm run apk`
 - **アイコンの作り直し**：`python3 scripts/android-icons.py`
 - アプリ版の AR モードは ARCore を使ったネイティブ画面（`ArMeasureActivity`）で動きます。ARCore 対応端末が必要です。
+
+## ほかのアプリ
+
+- [ARレース](ar-race/README.md)：床や机の上で遊ぶ AR レースゲーム（`ar-race/`）
