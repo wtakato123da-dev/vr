@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#000000">
 <title>カメラ距離計</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="距離計">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
   :root {
     --accent: #ffcc00;
@@ -83,6 +90,16 @@
     text-align: center; line-height: 1.6; font-size: 15px;
   }
   #msg[hidden] { display: none; }
+
+  #installBar {
+    position: fixed; left: 12px; right: 12px; top: calc(env(safe-area-inset-top) + 140px);
+    display: flex; gap: 8px; align-items: center;
+    padding: 10px 12px; border-radius: 14px; background: rgba(0,0,0,0.8); border: 1px solid var(--border);
+    font-size: 13px; line-height: 1.5;
+  }
+  #installBar[hidden] { display: none; }
+  #installBar span { flex: 1; }
+  #installBar button.btn { padding: 7px 10px; font-size: 14px; }
 
   /* AR overlay */
   #arOverlay { position: fixed; inset: 0; display: none; }
@@ -173,6 +190,12 @@
 </section>
 
 <div id="msg" hidden></div>
+
+<div id="installBar" hidden>
+  <span id="installText">ホーム画面に追加すると、アプリとして使えます。</span>
+  <button class="btn primary" id="installBtn" hidden>追加</button>
+  <button class="btn" id="installClose" aria-label="閉じる">✕</button>
+</div>
 
 <!-- AR 中に表示されるオーバーレイ -->
 <div id="arOverlay">
@@ -597,6 +620,41 @@
     if (mode === 'size') drawSize();
     if (mode === 'tilt') drawTilt();
   });
+
+  // ---------- アプリ化（PWA） ----------
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  }
+  const standalone = window.matchMedia('(display-mode: fullscreen)').matches
+    || window.matchMedia('(display-mode: standalone)').matches
+    || navigator.standalone === true;
+  const bar = $('installBar');
+  let deferredPrompt = null;
+  $('installClose').addEventListener('click', () => { bar.hidden = true; store.set('installDismissed', true); });
+  if (!standalone && !store.get('installDismissed', false)) {
+    window.addEventListener('beforeinstallprompt', (e) => {
+      // Android Chrome など：アプリのインストールボタンを出す
+      e.preventDefault();
+      deferredPrompt = e;
+      $('installText').textContent = 'アプリとしてインストールできます。';
+      $('installBtn').hidden = false;
+      bar.hidden = false;
+    });
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent)
+      || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (ios) {
+      $('installText').textContent = 'Safari の共有ボタン →「ホーム画面に追加」でアプリとして使えます。';
+      bar.hidden = false;
+    }
+  }
+  $('installBtn').addEventListener('click', async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice.catch(() => {});
+    deferredPrompt = null;
+    bar.hidden = true;
+  });
+  window.addEventListener('appinstalled', () => { bar.hidden = true; });
 
   const initial = store.get('mode', 'size');
   setMode(initial === 'ar' ? 'size' : initial);
