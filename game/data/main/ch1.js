@@ -524,7 +524,7 @@ D.skills.c1_uchikomi={...D.skills.b_uchikomi,hit:200,effect:async(u,t,sk,B)=>{
 D.enemies.b04b.ai=[{use:'c1_uchikomi'}];
 /* B03 tuning for the ATB engine (SYSTEMS §17.2: 8–10 turns, ~20% party HP per turn at Lv8–9): slower toad, the red imp
    re-inks him every other turn. */
-Object.assign(D.enemies.b03,{agi:15,atk:28,def:12});Object.assign(D.enemies.b03b,{atk:22,def:12,agi:14});
+Object.assign(D.enemies.b03,{agi:15,atk:30,def:12});Object.assign(D.enemies.b03b,{atk:22,def:12,agi:14});
 D.enemies.b03.ai=[{once:true,use:'b_gofun'},{chance:30,use:'b_shitamuchi'},{if:{turnEvery:3},use:'b_gamaabura'},{use:'attack'}];
 D.enemies.b03b.ai=[{if:{turnEvery:2},use:'b_akaire_gama',target:'allAllies'},{use:'attack'}];
 E.ev_c1_hunters=[
