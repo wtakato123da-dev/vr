@@ -1,0 +1,606 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<title>カメラ距離計</title>
+<style>
+  :root {
+    --accent: #ffcc00;
+    --accent2: #4fd1ff;
+    --panel: rgba(16, 18, 22, 0.88);
+    --text: #f4f4f5;
+    --muted: #a1a1aa;
+    --border: rgba(255, 255, 255, 0.14);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: #000; color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    touch-action: none; overscroll-behavior: none;
+  }
+  #stage { position: fixed; inset: 0; }
+  #video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #111; }
+  #overlay { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .handle { fill: rgba(255, 204, 0, 0.25); stroke: var(--accent); stroke-width: 3; cursor: grab; }
+  .handle-core { fill: var(--accent); pointer-events: none; }
+  .mline { stroke: var(--accent); stroke-width: 3; }
+  .mline-shadow { stroke: rgba(0,0,0,0.6); stroke-width: 6; }
+  .cross { stroke: var(--accent2); stroke-width: 2; }
+  .cross-shadow { stroke: rgba(0,0,0,0.6); stroke-width: 5; }
+  .label-bg { fill: rgba(0,0,0,0.7); }
+  .label { fill: #fff; font-size: 15px; font-weight: 700; }
+
+  header {
+    position: fixed; top: 0; left: 0; right: 0;
+    padding: calc(env(safe-area-inset-top) + 8px) 12px 8px;
+    display: flex; gap: 6px; justify-content: center;
+    background: linear-gradient(rgba(0,0,0,0.65), rgba(0,0,0,0));
+  }
+  .tab {
+    flex: 1; max-width: 140px; padding: 9px 6px; border-radius: 999px;
+    border: 1px solid var(--border); background: rgba(0,0,0,0.45); color: var(--text);
+    font-size: 14px; font-weight: 600;
+  }
+  .tab[aria-selected="true"] { background: var(--accent); color: #000; border-color: var(--accent); }
+
+  #readout {
+    position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 64px);
+    transform: translateX(-50%);
+    padding: 8px 18px; border-radius: 14px; background: rgba(0,0,0,0.65);
+    font-size: 34px; font-weight: 800; font-variant-numeric: tabular-nums; text-align: center;
+    white-space: nowrap; pointer-events: none;
+  }
+  #readout small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
+
+  .panel {
+    position: fixed; left: 0; right: 0; bottom: 0;
+    padding: 12px 16px calc(env(safe-area-inset-bottom) + 12px);
+    background: var(--panel); border-top: 1px solid var(--border);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    max-height: 48vh; overflow-y: auto; touch-action: pan-y;
+  }
+  .panel[hidden] { display: none; }
+  .row { display: flex; gap: 8px; align-items: center; margin: 8px 0; flex-wrap: wrap; }
+  .row label { font-size: 13px; color: var(--muted); min-width: 72px; }
+  input, select, button.btn {
+    font: inherit; font-size: 16px; color: var(--text);
+    background: rgba(255,255,255,0.08); border: 1px solid var(--border); border-radius: 10px;
+    padding: 9px 10px;
+  }
+  input[type=number] { width: 110px; }
+  select { flex: 1; min-width: 0; }
+  button.btn { font-weight: 600; }
+  button.primary { background: var(--accent); color: #000; border-color: var(--accent); }
+  .hint { font-size: 12px; color: var(--muted); line-height: 1.5; margin: 4px 0 0; }
+  .grow { flex: 1; }
+
+  #msg {
+    position: fixed; left: 16px; right: 16px; top: 40%;
+    padding: 16px; border-radius: 14px; background: rgba(0,0,0,0.85);
+    text-align: center; line-height: 1.6; font-size: 15px;
+  }
+  #msg[hidden] { display: none; }
+
+  /* AR overlay */
+  #arOverlay { position: fixed; inset: 0; display: none; }
+  #arOverlay.on { display: block; }
+  #arSvg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #arReadout {
+    position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 20px); transform: translateX(-50%);
+    padding: 8px 18px; border-radius: 14px; background: rgba(0,0,0,0.65);
+    font-size: 30px; font-weight: 800; text-align: center; white-space: nowrap; pointer-events: none;
+  }
+  #arReadout small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
+  #arPanel { display: flex; gap: 8px; justify-content: center; }
+  #arPanel button { flex: 1; max-width: 150px; }
+  .ar-dot { fill: var(--accent); stroke: #000; stroke-width: 2; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <video id="video" playsinline muted autoplay></video>
+  <svg id="overlay"></svg>
+</div>
+
+<header role="tablist">
+  <button class="tab" role="tab" data-mode="size" aria-selected="true">サイズ法</button>
+  <button class="tab" role="tab" data-mode="tilt" aria-selected="false">傾き法</button>
+  <button class="tab" role="tab" data-mode="ar" aria-selected="false">AR</button>
+</header>
+
+<div id="readout">-- <small>&nbsp;</small></div>
+
+<!-- サイズ法 -->
+<section class="panel" id="panel-size">
+  <div class="row">
+    <label for="preset">対象物</label>
+    <select id="preset">
+      <option value="">カスタム（下に入力）</option>
+      <option value="8.56">クレジットカード 横 (8.56cm)</option>
+      <option value="16">一万円札 横 (16.0cm)</option>
+      <option value="21">A4用紙 短辺 (21.0cm)</option>
+      <option value="29.7">A4用紙 長辺 (29.7cm)</option>
+      <option value="200">ドアの高さ (約200cm)</option>
+      <option value="170">大人の身長 (約170cm)</option>
+      <option value="450">乗用車の全長 (約450cm)</option>
+    </select>
+  </div>
+  <div class="row">
+    <label for="realSize">実際の長さ</label>
+    <input id="realSize" type="number" inputmode="decimal" min="0.1" step="0.1" value="21">
+    <span>cm</span>
+  </div>
+  <p class="hint">黄色い2つの丸を、対象物の両端に合わせてください。対象物はカメラに対して正面（傾けない）に置くと正確になります。</p>
+  <div class="row">
+    <button class="btn" id="calibBtn">校正する</button>
+    <span class="hint grow" id="calibInfo"></span>
+  </div>
+  <div class="row" id="calibRow" hidden>
+    <label for="calibDist">今の実距離</label>
+    <input id="calibDist" type="number" inputmode="decimal" min="1" step="1" value="100">
+    <span>cm</span>
+    <button class="btn primary" id="calibApply">適用</button>
+    <button class="btn" id="calibReset">初期値</button>
+    <p class="hint">メジャーで測った距離に対象物を置き、両端に丸を合わせてから「適用」を押すと、お使いのカメラに合わせて精度が上がります。</p>
+  </div>
+</section>
+
+<!-- 傾き法 -->
+<section class="panel" id="panel-tilt" hidden>
+  <div class="row">
+    <label for="camHeight">カメラの高さ</label>
+    <input id="camHeight" type="number" inputmode="decimal" min="10" step="1" value="140">
+    <span>cm（床から）</span>
+  </div>
+  <p class="hint">スマホを縦に持ち、中央の十字を対象物が床に接している点（足元）に合わせます。床からのカメラの高さが正確なほど距離も正確になります。</p>
+  <div class="row">
+    <button class="btn" id="sensorBtn" hidden>センサーを許可</button>
+    <button class="btn primary" id="lockBtn">距離を固定</button>
+    <span class="hint grow" id="tiltInfo"></span>
+  </div>
+</section>
+
+<!-- AR -->
+<section class="panel" id="panel-ar" hidden>
+  <p class="hint" id="arSupport">確認中…</p>
+  <div class="row">
+    <button class="btn primary" id="arStart" disabled>ARを開始</button>
+  </div>
+  <p class="hint">AR（WebXR）は Android の Chrome（ARCore対応端末）で使えます。床や壁などの面を認識し、カメラから面までの距離や、2点間の長さを測れます。</p>
+</section>
+
+<div id="msg" hidden></div>
+
+<!-- AR 中に表示されるオーバーレイ -->
+<div id="arOverlay">
+  <svg id="arSvg"></svg>
+  <div id="arReadout"></div>
+  <section class="panel" id="arPanel">
+    <button class="btn primary" id="arAdd">点を追加</button>
+    <button class="btn" id="arClear">リセット</button>
+    <button class="btn" id="arEnd">終了</button>
+  </section>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- 共通 ----------
+  const $ = (id) => document.getElementById(id);
+  const video = $('video');
+  const svg = $('overlay');
+  const readout = $('readout');
+  const SVGNS = 'http://www.w3.org/2000/svg';
+
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  };
+
+  function fmtDist(cm) {
+    if (!isFinite(cm) || cm <= 0) return '--';
+    if (cm < 100) return cm.toFixed(1) + ' cm';
+    if (cm < 10000) return (cm / 100).toFixed(2) + ' m';
+    return (cm / 100).toFixed(0) + ' m';
+  }
+  function setReadout(main, sub) {
+    readout.innerHTML = '';
+    readout.append(main);
+    const s = document.createElement('small');
+    s.textContent = sub || ' ';
+    readout.append(s);
+  }
+  function showMsg(text) { const m = $('msg'); m.textContent = text; m.hidden = !text; }
+  function el(tag, attrs, parent) {
+    const e = document.createElementNS(SVGNS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.append(e);
+    return e;
+  }
+
+  // ---------- カメラ ----------
+  let stream = null;
+  async function startCamera() {
+    if (stream) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showMsg('このブラウザはカメラに対応していません。HTTPS で開いているか確認してください。');
+      return;
+    }
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+      });
+      video.srcObject = stream;
+      await video.play().catch(() => {});
+      showMsg('');
+    } catch (e) {
+      showMsg('カメラを起動できませんでした（' + e.name + '）。ブラウザの設定でカメラを許可してください。');
+    }
+  }
+  function stopCamera() {
+    if (!stream) return;
+    stream.getTracks().forEach((t) => t.stop());
+    stream = null;
+    video.srcObject = null;
+  }
+
+  // 画面上の長さ(px) → 映像上の長さ(px)。object-fit: cover を考慮
+  function displayToVideoScale() {
+    const vw = video.videoWidth, vh = video.videoHeight;
+    if (!vw || !vh) return null;
+    const W = svg.clientWidth, H = svg.clientHeight;
+    return Math.max(W / vw, H / vh); // 表示px / 映像px
+  }
+
+  // ---------- サイズ法 ----------
+  // 焦点距離 f[px] = K × 映像の長辺[px]。K=0.75 は長辺方向の画角 約67° に相当（一般的なスマホのメインカメラ）
+  const DEFAULT_K = 0.75;
+  let K = store.get('focalK', DEFAULT_K);
+  let calibrated = store.get('calibrated', false);
+  let pts = null; // [{x,y},{x,y}] 表示座標
+  let dragIdx = -1;
+
+  function updateCalibInfo() {
+    const fov = 2 * Math.atan(0.5 / K) * 180 / Math.PI;
+    $('calibInfo').textContent = (calibrated ? '校正済み' : '未校正（推定値）') + ' / 画角 約' + fov.toFixed(0) + '°';
+  }
+
+  function initPts() {
+    const W = svg.clientWidth, H = svg.clientHeight;
+    pts = [{ x: W * 0.3, y: H * 0.45 }, { x: W * 0.7, y: H * 0.45 }];
+  }
+  function clampPts() {
+    const W = svg.clientWidth, H = svg.clientHeight;
+    for (const p of pts) { p.x = Math.min(Math.max(p.x, 0), W); p.y = Math.min(Math.max(p.y, 0), H); }
+  }
+
+  function pixelLenVideo() {
+    const s = displayToVideoScale();
+    if (!s || !pts) return null;
+    return Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) / s;
+  }
+  function videoLongSide() { return Math.max(video.videoWidth, video.videoHeight); }
+
+  function computeSize() {
+    const L = parseFloat($('realSize').value);
+    const l = pixelLenVideo();
+    if (!l || l < 2 || !(L > 0)) return NaN;
+    const f = K * videoLongSide();
+    return f * L / l; // cm
+  }
+
+  function drawSize() {
+    svg.innerHTML = '';
+    if (!pts) initPts();
+    const [a, b] = pts;
+    el('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: 'mline-shadow' }, svg);
+    el('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: 'mline' }, svg);
+    pts.forEach((p, i) => {
+      const h = el('circle', { cx: p.x, cy: p.y, r: 22, class: 'handle', 'data-i': i }, svg);
+      h.addEventListener('pointerdown', onHandleDown);
+      el('circle', { cx: p.x, cy: p.y, r: 3, class: 'handle-core' }, svg);
+    });
+    const d = computeSize();
+    const l = pixelLenVideo();
+    setReadout(fmtDist(d), l ? '線の長さ ' + l.toFixed(0) + ' px' : 'カメラ待機中');
+  }
+
+  function onHandleDown(e) {
+    dragIdx = +e.target.getAttribute('data-i');
+    svg.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  }
+  svg.addEventListener('pointermove', (e) => {
+    if (dragIdx < 0 || mode !== 'size') return;
+    const r = svg.getBoundingClientRect();
+    pts[dragIdx] = { x: e.clientX - r.left, y: e.clientY - r.top };
+    clampPts();
+    drawSize();
+  });
+  const endDrag = () => { dragIdx = -1; };
+  svg.addEventListener('pointerup', endDrag);
+  svg.addEventListener('pointercancel', endDrag);
+
+  $('preset').value = store.get('preset', '21');
+  $('realSize').value = store.get('realSize', 21);
+  $('preset').addEventListener('change', () => {
+    if ($('preset').value) $('realSize').value = $('preset').value;
+    store.set('preset', $('preset').value);
+    store.set('realSize', $('realSize').value);
+    drawSize();
+  });
+  $('realSize').addEventListener('input', () => {
+    $('preset').value = '';
+    store.set('preset', '');
+    store.set('realSize', $('realSize').value);
+    drawSize();
+  });
+  $('calibBtn').addEventListener('click', () => { $('calibRow').hidden = !$('calibRow').hidden; });
+  $('calibApply').addEventListener('click', () => {
+    const D = parseFloat($('calibDist').value);
+    const L = parseFloat($('realSize').value);
+    const l = pixelLenVideo();
+    if (!(D > 0) || !(L > 0) || !l) { alert('距離・長さ・丸の位置を確認してください'); return; }
+    // D = K * long * L / l  →  K = D * l / (L * long)
+    K = D * l / (L * videoLongSide());
+    calibrated = true;
+    store.set('focalK', K); store.set('calibrated', true);
+    updateCalibInfo(); drawSize();
+    $('calibRow').hidden = true;
+  });
+  $('calibReset').addEventListener('click', () => {
+    K = DEFAULT_K; calibrated = false;
+    store.set('focalK', K); store.set('calibrated', false);
+    updateCalibInfo(); drawSize();
+  });
+  updateCalibInfo();
+
+  // ---------- 傾き法 ----------
+  // 縦持ちの場合 DeviceOrientation の beta = カメラ光軸と「真下」とのなす角
+  // 距離 = カメラの高さ × tan(beta)
+  let beta = null;
+  let locked = null; // { dist, h }
+  let orientationOn = false;
+
+  function onOrientation(e) {
+    if (e.beta === null) return;
+    beta = e.beta;
+    if (mode === 'tilt') drawTilt();
+  }
+  async function enableOrientation() {
+    if (orientationOn) return;
+    const DOE = window.DeviceOrientationEvent;
+    if (!DOE) { $('tiltInfo').textContent = '傾きセンサーがありません'; return; }
+    if (typeof DOE.requestPermission === 'function') {
+      // iOS はユーザー操作から許可を求める必要がある
+      try {
+        const r = await DOE.requestPermission();
+        if (r !== 'granted') { $('tiltInfo').textContent = 'センサーが許可されませんでした'; return; }
+      } catch { $('sensorBtn').hidden = false; return; }
+    }
+    window.addEventListener('deviceorientation', onOrientation);
+    orientationOn = true;
+    $('sensorBtn').hidden = true;
+  }
+  $('sensorBtn').addEventListener('click', enableOrientation);
+
+  function tiltDistance() {
+    const h = parseFloat($('camHeight').value);
+    if (beta === null || !(h > 0)) return { d: NaN, h };
+    const b = beta * Math.PI / 180;
+    if (b <= 0 || b >= Math.PI / 2 - 0.005) return { d: Infinity, h };
+    return { d: h * Math.tan(b), h };
+  }
+
+  function drawTilt() {
+    svg.innerHTML = '';
+    const W = svg.clientWidth, H = svg.clientHeight, cx = W / 2, cy = H / 2, s = 26;
+    for (const cls of ['cross-shadow', 'cross']) {
+      el('line', { x1: cx - s, y1: cy, x2: cx + s, y2: cy, class: cls }, svg);
+      el('line', { x1: cx, y1: cy - s, x2: cx, y2: cy + s, class: cls }, svg);
+      el('circle', { cx, cy, r: 8, fill: 'none', class: cls }, svg);
+    }
+    if (beta === null) {
+      setReadout('--', orientationOn ? 'センサー待機中' : 'センサーを許可してください');
+      return;
+    }
+    const portrait = window.innerHeight >= window.innerWidth;
+    const { d, h } = tiltDistance();
+    const elev = beta - 90; // 水平からの仰角（上向きが正）
+    if (locked) {
+      // 固定した距離で、今狙っている点の高さを計算
+      const height = locked.h + locked.dist * Math.tan(elev * Math.PI / 180);
+      setReadout(fmtDist(locked.dist), '狙っている点の高さ ' + (isFinite(height) && height > -1 ? fmtDist(Math.max(height, 0)) : '--'));
+    } else if (d === Infinity) {
+      setReadout('∞', '十字を足元（床）に向けてください');
+    } else {
+      setReadout(fmtDist(d), '傾き ' + beta.toFixed(1) + '°' + (portrait ? '' : '（縦持ちにしてください）'));
+    }
+  }
+
+  $('lockBtn').addEventListener('click', () => {
+    if (locked) { locked = null; $('lockBtn').textContent = '距離を固定'; $('tiltInfo').textContent = ''; }
+    else {
+      const { d, h } = tiltDistance();
+      if (!isFinite(d)) return;
+      locked = { dist: d, h };
+      $('lockBtn').textContent = '固定を解除';
+      $('tiltInfo').textContent = '固定中：十字を対象物の上端に向けると高さが分かります';
+    }
+    drawTilt();
+  });
+  $('camHeight').value = store.get('camHeight', 140);
+  $('camHeight').addEventListener('input', () => { store.set('camHeight', $('camHeight').value); drawTilt(); });
+
+  // ---------- AR (WebXR) ----------
+  let xrSession = null;
+  async function checkAR() {
+    let ok = false;
+    try { ok = !!(navigator.xr && await navigator.xr.isSessionSupported('immersive-ar')); } catch {}
+    $('arSupport').textContent = ok ? 'この端末は AR 計測に対応しています。' : 'この端末・ブラウザは AR（WebXR）に対応していません。サイズ法か傾き法をお使いください。';
+    $('arStart').disabled = !ok;
+  }
+
+  function mulMat4Vec4(m, v) {
+    const o = [0, 0, 0, 0];
+    for (let i = 0; i < 4; i++) o[i] = m[i] * v[0] + m[4 + i] * v[1] + m[8 + i] * v[2] + m[12 + i] * v[3];
+    return o;
+  }
+  const dist3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+
+  async function startAR() {
+    const overlay = $('arOverlay');
+    let session;
+    try {
+      session = await navigator.xr.requestSession('immersive-ar', {
+        requiredFeatures: ['hit-test'],
+        optionalFeatures: ['dom-overlay', 'local-floor'],
+        domOverlay: { root: overlay },
+      });
+    } catch (e) {
+      alert('AR を開始できませんでした: ' + e.message);
+      return;
+    }
+    xrSession = session;
+    stopCamera(); // AR 側がカメラを使うので解放
+    overlay.classList.add('on');
+
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl', { xrCompatible: true, alpha: true });
+    await gl.makeXRCompatible?.();
+    session.updateRenderState({ baseLayer: new XRWebGLLayer(session, gl) });
+
+    const refSpace = await session.requestReferenceSpace('local');
+    const viewerSpace = await session.requestReferenceSpace('viewer');
+    const hitSource = await session.requestHitTestSource({ space: viewerSpace });
+
+    const arSvg = $('arSvg');
+    const ro = $('arReadout');
+
+    let current = null;   // 今の照準位置（ワールド座標）
+    let points = [];      // 追加した点
+
+    const onAdd = () => {
+      if (!current) return;
+      if (points.length >= 2) points = [];
+      points.push({ ...current });
+    };
+    const onClear = () => { points = []; };
+    const onEnd = () => session.end();
+    $('arAdd').addEventListener('click', onAdd);
+    $('arClear').addEventListener('click', onClear);
+    $('arEnd').addEventListener('click', onEnd);
+    // DOM オーバーレイ上のタップが XR の select として二重に扱われないようにする
+    overlay.addEventListener('beforexrselect', (e) => e.preventDefault());
+
+    session.addEventListener('end', () => {
+      hitSource.cancel?.();
+      $('arAdd').removeEventListener('click', onAdd);
+      $('arClear').removeEventListener('click', onClear);
+      $('arEnd').removeEventListener('click', onEnd);
+      overlay.classList.remove('on');
+      xrSession = null;
+      setMode('ar');
+    });
+
+    function onFrame(t, frame) {
+      session.requestAnimationFrame(onFrame);
+      const layer = session.renderState.baseLayer;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+      const pose = frame.getViewerPose(refSpace);
+      if (!pose) return;
+      const view = pose.views[0];
+      const cam = view.transform.position;
+      const hits = frame.getHitTestResults(hitSource);
+      current = null;
+      if (hits.length) {
+        const hp = hits[0].getPose(refSpace);
+        if (hp) current = { x: hp.transform.position.x, y: hp.transform.position.y, z: hp.transform.position.z };
+      }
+
+      // 画面投影
+      const W = arSvg.clientWidth, H = arSvg.clientHeight;
+      const P = view.projectionMatrix, V = view.transform.inverse.matrix;
+      const project = (p) => {
+        const c = mulMat4Vec4(P, mulMat4Vec4(V, [p.x, p.y, p.z, 1]));
+        if (c[3] <= 0) return null;
+        return { x: (c[0] / c[3] + 1) / 2 * W, y: (1 - c[1] / c[3]) / 2 * H };
+      };
+
+      arSvg.innerHTML = '';
+      const cx = W / 2, cy = H / 2, s = 24;
+      const cls = current ? 'cross' : 'cross-shadow';
+      el('line', { x1: cx - s, y1: cy, x2: cx + s, y2: cy, class: cls }, arSvg);
+      el('line', { x1: cx, y1: cy - s, x2: cx, y2: cy + s, class: cls }, arSvg);
+
+      const seq = points.length === 1 && current ? [points[0], current] : points;
+      const sp = seq.map(project);
+      if (sp.length === 2 && sp[0] && sp[1]) {
+        el('line', { x1: sp[0].x, y1: sp[0].y, x2: sp[1].x, y2: sp[1].y, class: 'mline-shadow' }, arSvg);
+        el('line', { x1: sp[0].x, y1: sp[0].y, x2: sp[1].x, y2: sp[1].y, class: 'mline' }, arSvg);
+      }
+      points.forEach((p) => { const q = project(p); if (q) el('circle', { cx: q.x, cy: q.y, r: 8, class: 'ar-dot' }, arSvg); });
+
+      let main, sub;
+      if (seq.length === 2) {
+        main = fmtDist(dist3(seq[0], seq[1]) * 100);
+        sub = points.length === 2 ? '2点間の長さ（もう一度「点を追加」で新規）' : '2点目を狙って「点を追加」';
+      } else if (current) {
+        main = fmtDist(dist3(cam, current) * 100);
+        sub = 'カメラから照準点まで';
+      } else {
+        main = '--';
+        sub = '端末をゆっくり動かして面を認識させてください';
+      }
+      ro.innerHTML = '';
+      ro.append(main);
+      const sm = document.createElement('small');
+      sm.textContent = sub;
+      ro.append(sm);
+    }
+    session.requestAnimationFrame(onFrame);
+  }
+  $('arStart').addEventListener('click', startAR);
+
+  // ---------- モード切替 ----------
+  let mode = 'size';
+  function setMode(m) {
+    mode = m;
+    document.querySelectorAll('.tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.mode === m)));
+    $('panel-size').hidden = m !== 'size';
+    $('panel-tilt').hidden = m !== 'tilt';
+    $('panel-ar').hidden = m !== 'ar';
+    readout.style.display = m === 'ar' ? 'none' : '';
+    svg.innerHTML = '';
+    if (m === 'ar') { checkAR(); return; }
+    startCamera();
+    if (m === 'size') drawSize();
+    if (m === 'tilt') {
+      enableOrientation().then(() => { if (!orientationOn && typeof DeviceOrientationEvent?.requestPermission === 'function') $('sensorBtn').hidden = false; });
+      drawTilt();
+    }
+    store.set('mode', m);
+  }
+  document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => { if (!xrSession) setMode(t.dataset.mode); }));
+
+  video.addEventListener('loadedmetadata', () => { if (mode === 'size') drawSize(); });
+  window.addEventListener('resize', () => {
+    if (pts) clampPts();
+    if (mode === 'size') drawSize();
+    if (mode === 'tilt') drawTilt();
+  });
+
+  const initial = store.get('mode', 'size');
+  setMode(initial === 'ar' ? 'size' : initial);
+})();
+</script>
+</body>
+</html>
