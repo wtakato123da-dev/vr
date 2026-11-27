@@ -17,7 +17,7 @@ window.GAME_PACKS={
     // ---- maps (tilesets first)
     'data/main/tilesets.js','data/main/maps_world.js','data/main/maps_ch0.js','data/main/maps_ch1.js','data/main/maps_capital.js',
     'data/main/maps_castle.js','data/main/maps_east.js','data/main/maps_other.js','data/main/maps_late.js',
-    // ---- events: stubs first, then chapter files (each optional until written)
+    // ---- events: stubs first, then the chapter files (chapter builders fill them)
     'data/main/events_stub.js',
     'data/main/ch0.js','data/main/ch1.js','data/main/ch2.js','data/main/ch3.js','data/main/ch4.js','data/main/ch5.js','data/main/ch6.js','data/main/epilogue.js',
   ],
