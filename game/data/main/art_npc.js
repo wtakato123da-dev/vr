@@ -141,11 +141,11 @@ blobSprite('nyankov',(p,dir,f)=>{const s=f?1:0;
  p.path([[27,8],[31,4]],'k').ell(31.5,6,1.6,2,'l');
  D.sprites.okame={type:'static',rows:p.rows(),pal:{s:'*#7aa86a',S:{g:'s',o:1},h:'*#a8c890',k:'#1a2018',w:'*#d8b080',r:'*#c84a3a',d:'#5a3a20',y:'#ffe890',l:'*#ff7050'},scale:2};REG.push('okame');}
 {const p=A.pix(20,22);p.ell(10,10,9,9,'g');p.ell(10,10,7,7,'a');p.rect(6,9,2,1,'k').rect(12,9,2,1,'k').set(7,8,'k').set(12,8,'k');p.path([[8,13],[10,14],[12,13]],'k');
- D.sprites.testgod={type:'static',rows:p.rows(),pal:{a:'*#ffffff',g:'#fff6c8',k:'#5a5a7a'},scale:2};REG.push('testgod');}
+ D.sprites.testgod={type:'static',rows:p.rows(),pal:{a:'#ffffff',g:'#fff2b0',k:'#5a5a7a'},scale:2};REG.push('testgod');}
 {const p=A.pix(26,30);p.poly([[2,10],[13,13],[24,10],[24,26],[13,29],[2,26]],'b');p.poly([[3,11],[12,13.5],[12,27],[3,25]],'p').poly([[14,13.5],[23,11],[23,25],[14,27]],'p');
  p.on('p',q=>q.stripes('p','P',2,'h'));p.ell(13,6,5,5.5,'m');p.rect(10,5,2,1,'k').rect(15,5,2,1,'k');p.path([[11,9],[13,10],[15,9]],'k');
  p.path([[20,2],[23,0],[25,1],[21,8],[19,12]],'q',2);
- D.sprites.narrator={type:'static',rows:p.rows(),pal:{b:'*#7a3a2a',p:'*#fffaf0',P:'#d8ccb8',m:'*#ffffff',k:'#2a2034',q:'*#e8e8f8',h:'#ccc'},scale:2};REG.push('narrator');}
+ D.sprites.narrator={type:'static',rows:p.rows(),pal:{b:'*#7a3a2a',p:'*#fffaf0',P:'#d8ccb8',m:'#f8f8ff',k:'#2a2034',q:'*#e8e8f8',h:'#ccc'},scale:2};REG.push('narrator');}
 /* chapter-6 white versions */
 npc('king_white','crown','robe',A.whitePal(KINGPAL));
 npc('pokko_white','goblin','tunic',A.partWhite(POKKO,['1','2','e','f','g','h','r','s','t']));

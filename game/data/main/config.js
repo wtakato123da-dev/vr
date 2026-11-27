@@ -128,6 +128,7 @@ Object.assign(D.rules,{
     if(a.status.brave)d*=1.25;if(a.status.weaken)d*=.75;
     if(t.status.exposed)d*=1.2;if(t.status.armorDown)d*=1.3;if(t.status.wall)d*=.75;
     if(tr(a,'powerUp'))d*=1.25;
+    if(tr(t,'physHalf'))d*=.5;
     if(isHero(a)&&tr(a,'lowHpPower')&&a.hp<=a.mhp/4)d*=1.5;
     return d;
   },
