@@ -31,6 +31,8 @@ window.GAME_PACKS={ default:'main', demo:['data/demo.js'], main:['data/main/conf
 ```
 Files load in order after the engine. Pick a pack with `?pack=name` or `#pack=name`. Keep each file < 300 KB; split
 freely (one file per chapter/region/map is fine — every file just adds keys to `GAME.def`).
+An entry starting with `?` (e.g. `'?data/main/art_x.js'`) is optional: if it fails to load boot only logs an info line
+(the browser still prints its own 404 notice).
 
 **Registering content** — always add keys, never replace whole categories:
 ```js
@@ -46,6 +48,12 @@ tilesets) are only filled in when a key is not already defined, so content may o
 
 At boot `GAME.validate()` logs a console **warning** listing dangling references (unknown events, sprites, items,
 skills…). Run `GAMEDEBUG.validate()` to get the list. Keep it empty.
+
+**Asset fallbacks** — `GAME.def.aliases = {sprites:{id:'otherId'}, monsters:{…}, songs:{…}}` is consulted only when an
+id is missing (lookups also try the id lower/upper-cased; `aliases[cat]['*']` is a last resort). Sprites, monster sprites
+(incl. `base:` chains) and songs resolve through it (`GAME.resolveAsset(cat,id)`, `GAME.hasAsset(cat,id)`), so content can
+reference final art/music ids before they exist. The validator accepts alias-resolved ids and also checks map/group/config
+music ids; `GAMEDEBUG.assetReport()` lists every referenced id that is currently shown through a fallback.
 
 IDs: use unique snake_case ids. An id must not exist both in `items` and `gems` (give/take auto-detects the type).
 
@@ -73,6 +81,10 @@ Object.assign(GAME.def.config,{
 });
 ```
 UI strings that can be overridden: `GAME.def.text` keys `savePoint`, `chestEmpty`, `noteAdded`.
+
+Formula hook for character growth: `GAME.def.rules.charStat(char, charDef, stat, lv, jobDef)` returns the base value of a
+stat before the job modifier (default `base + growth*(lv-1)`). Items may define `fieldFn:(char,caster,G)=>bool` for custom
+field use on one character (e.g. permanent stat fruits).
 
 ---------------------------------------------------------------------------------------------------
 ## 3. Art
@@ -172,6 +184,20 @@ D.maps.town={
   the airship lands on the tile.
 * `once:'flag'` sets the flag automatically before running.
 
+### Patching maps from other files — `GAME.patchMap(mapId, patch)`
+Separate files (e.g. one per chapter) add to a map without editing it. Patches are queued and applied once at boot (in file
+order, before validation):
+```js
+GAME.patchMap('town',{
+  npcs:[…], chests:[…], triggers:[…], warps:[…], signs:[…], saves:[…], labels:[…], onEnter:[…], musicIf:[…],  // appended
+  npc:{elder:{x:4,y:9,talk:'elder_ch3'}},          // merge fields into an existing NPC (by id)
+  variants:{elder:[{if:{var:'chapter',gte:3},talk:'elder_ch3'}]},   // append NPC variants
+  remove:{npcs:['kid'],triggers:['t1']},           // remove entries by id
+  set:{music:'sad',tint:'#ffffff30'},              // shallow-set map fields
+});
+```
+(`D.mapPatches[mapId]` holds the queue.) Calling it after boot has no effect.
+
 ### NPCs
 ```js
 {id:'elder', sprite:'elder', x:6, y:12, dir:'down',
@@ -188,6 +214,7 @@ persist) are stored per map in the save file and win over the definition.
 ### Chests
 `{id:'unique_id', x, y, item|equip|gem:'id', n:1, gold:0, event:script, battle:'groupId', look:'chest'|'none', color, if:cond}` —
 opened state persists by `id` (always give an explicit unique id).
+A chest with `event` runs only the event (the item fields are ignored).
 
 ### Save points
 `saves:[{x,y,heal:true}]` — glowing tile; standing on it enables menu save; pressing OK opens the save screen.
@@ -322,6 +349,12 @@ D.abilities.sp_cure={name:'ケアル', type:'spell', skill:'cure'};          // 
 D.abilities.ab_hp={name:'HP+20%', type:'passive', traits:['hp+20'], always:false /*true: active without slotting*/};
 ```
 Ability types: `command`, `spell` (not slotted), `passive`, `reaction`, `support` (passive/reaction/support all just add `traits`).
+Jobs may set `only:['charId',…]` (personal roles: hidden in the job menu for others and refused by changeJob).
+Characters may list `commands:['cmdId']` (character-innate commands, shown on every job, no slot used).
+A `list` command may carry `skills:['id',…]`: those skills are always available through it (in addition to learned skills of
+its `cats`). A `spells` command with `gemSpells:false` never lists gem (語石) spells and does not suppress the generic
+`magic` command, so gem spells stay under `magic` while the role command lists only its own spells.
+Trait `mpSave:N` lowers MP costs by N %.
 JP: each enemy gives `jp` (default 1); JP accrues to the current job and unlocks its abilities in order.
 Battle command list = `fight` + job commands + slotted command abilities + command gems + `magic` (if magic gems and no spells
 command) + `summon` (if summon gems) + `item` + `config.extraCommands`. Default commands: `fight item defend row flee magic summon`.
@@ -370,6 +403,10 @@ custom: `GAME.def.fx.myfx=(ctx,f,p)=>{}` (p = 0..1 progress, f.x/f.y = target ce
 SFX: `cur ok no slash hit crit magic fire ice bolt wind earth water holy dark heal status buff die steal chest enc inn save door
 stairs buy equip levelup join emote quake glitch forge flee boat airship`; custom `GAME.def.sfx.id=({tone,noise,now})=>{}`.
 Gravity/percent skills fail on bosses. Undead (`enemy.undead`) take damage from healing.
+Extra skill keys: `calc:(user,target,skill,battle)=>number` custom damage before elements (replaces power/fixed; `el` still
+applies) · `effect:(user,target,skill,battle,res)=>{}` arbitrary per-target effect after the normal effects (may be async) ·
+`items:{itemId:n}` item cost checked & consumed once per use (heroes) · `once:true` usable once per battle per character.
+Battle helpers for effects: `GAME.battle.addStatus(unit,s)`, `.alive(unit)`, `.addEnemy(id,o)`, `.message(text,sec)`.
 
 ---------------------------------------------------------------------------------------------------
 ## 10. Gems — `GAME.def.gems[id]` (display name from `config.gemName`)
@@ -399,6 +436,8 @@ D.recipes.craftPotion={kind:'craft', make:'potion', n:2, gold:0, mats:{herb:2}};
 Upgrade +1..+N raises atk/def/mdef by `statPct`% of base per level (min +1/level); costs from `config.forgeRules.upgradeCosts[plus]`
 (per-item override `item.forge`). Sockets: `socketCosts[currentCount]` up to `maxSockets`. Link: joins the first two adjacent
 unlinked sockets for `linkCost`. Materials are ordinary items (drop/steal them).
+Recipes accept `if:cond` (hidden from the station until true). Craft `mats` may include equipment (an unequipped instance
+is consumed), e.g. a base weapon for an upgraded one. Long choice lists (imbue) scroll (`G.ui.choice({rows})`, default 12).
 
 ---------------------------------------------------------------------------------------------------
 ## 12. Enemies, groups, encounters

@@ -92,7 +92,7 @@ function boss(id,name,lv,hp,atk,def,mag,mdef,agi,rew,o={}){
 }
 boss('b01','暗黒魔王ヴァルゴルド',99,30000,300,200,300,200,60,[0,0,0,0],{ai:[{if:{turnEvery:3},use:'b_yami_tamaza'},{chance:40,use:'b_nageki'},{use:'b_akiru'}]});
 boss('b02','ハリボテ大魔像',4,380,22,12,18,11,15,[60,8,4,120],{w:'炎',r:'雷',ai:[{if:{turnEvery:2},use:'b_kakiwari'},{use:'b_punch'}],
-  phases:[{hpBelow:50,name:'ハリボテ大魔像（暴走）',stats:{atk:33},say:['ゴ……ゴゴ……！']}]});
+  phases:[{hpBelow:50,sprite:'b02_rage',name:'ハリボテ大魔像（暴走）',stats:{atk:33},say:['ゴ……ゴゴ……！']}]});
 boss('b03','楽屋番ガマ親分',9,1400,38,20,32,19,21,[420,30,10,600],{w:'氷',drops:[{item:'g_volca',rate:0}],
   ai:[{once:true,use:'b_gofun'},{chance:35,use:'b_shitamuchi'},{if:{turnEvery:3},use:'b_gamaabura'},{use:'attack'}],
   phases:[{hpBelow:50,say:['ぐえっ……背中が……！'],event:[{addEnemy:'b03b'}]}]});
@@ -111,7 +111,7 @@ boss('b09','近衛騎士団長ガロン',23,6500,81,43,71,41,36,[5200,80,25,4000
 boss('b10','征服王オーギュスト',24,5000,84,45,73,42,37,[0,0,0,0],{ai:[{chance:30,use:'b_hirefuse'},{chance:25,use:'b_akaichoku'},{use:'b_oushaku'}]});
 boss('b10b','赤字の大蛇',24,9000,84,45,73,42,37,[7000,100,30,6000],{a:'炎氷雷水風地光闇墨',drops:[{item:'i_fruit_str',rate:100}],ai:[{seq:['b_honryuu','b_kakikae','b_tensaku','b_seifuku']}]});
 boss('b11','没モンスター ボツゴン',26,8000,91,48,79,45,40,[6500,90,28,2400],{w:'水',drops:[{item:'g_mosso',rate:100}],ai:[{chance:50,use:'e_rakugaki'},{use:'attack'}],
-  phases:[{hpBelow:66,name:'ボツゴン（案B）',weak:['bolt'],ai:[{use:'b_tsutsuku3'}]},{hpBelow:33,name:'ボツゴン（案C）',weak:['water','bolt'],ai:[{chance:60,use:'b_botsubeam'},{use:'attack'}]}]});
+  phases:[{hpBelow:66,sprite:'b11_b',name:'ボツゴン（案B）',weak:['bolt'],ai:[{use:'b_tsutsuku3'}]},{hpBelow:33,sprite:'b11_c',name:'ボツゴン（案C）',weak:['water','bolt'],ai:[{chance:60,use:'b_botsubeam'},{use:'attack'}]}]});
 boss('b12','セーブデータ・レギオン',29,14000,100,54,87,50,43,[11000,120,35,0],{w:'光',r:'闇',drops:[{item:'k_return_seal',rate:100}],
   ai:[{if:{turnEvery:3},use:'b_saved',target:'self'},{if:{hpBelow:33},chance:40,use:'b_zenshoukyo'},{chance:25,use:'b_summon_ghost'},{use:'b_uwagaki'}],
   phases:[{hpBelow:66,heal:20,say:['ロードしました']},{hpBelow:33,heal:20,say:['ロードしました']}]});
@@ -122,7 +122,7 @@ boss('b14','姫騎士リゼット',33,16000,113,60,98,56,47,[14000,130,40,0],{sp
   phases:[{hpBelow:30,say:['ごめんなさい'],ai:[{chance:50,use:'b_hime'},{use:'attack'}]}]});
 boss('b15','勇者カイト',36,24000,122,65,107,61,51,[20000,150,45,0],{sprite:'b15',w:'闇',a:'光',
   ai:[{if:{hpBelow:60},once:true,use:'b_kaifuku'},{chance:25,use:'b_saitekikai',target:'lowestHp'},{chance:20,use:'b_seinaru'},{use:'b_yuushanoken'}],
-  phases:[{hpBelow:50,say:['……は？ うそだろ'],stats:{agi:66},ai:[{if:{turnEvery:4},use:'b_seikenkaihou'},{chance:35,use:'b_yarinaoshi'},{use:['b_yuushanoken','b_saitekikai']}]}]});
+  phases:[{hpBelow:50,sprite:'b15_broken',say:['……は？ うそだろ'],stats:{agi:66},ai:[{if:{turnEvery:4},use:'b_seikenkaihou'},{chance:35,use:'b_yarinaoshi'},{use:['b_yuushanoken','b_saitekikai']}]}]});
 boss('b16','ネタバレ獣スポイラー',38,22000,128,69,112,64,53,[22000,150,45,0],{w:'墨',drops:[{item:'w_yohaku_sword',rate:100}],
   ai:[{chance:30,use:'b_netabare'},{chance:30,use:'b_ketsumatsu'},{use:'b_sakiyomi'}]});
 boss('b17a','ナレーター',42,26000,141,75,123,70,57,[0,0,0,0],{r:'光闇',ai:[{if:{turnEvery:4},use:'b_katsuai'},{chance:25,use:'b_jinobun'},{chance:20,use:'b_suikou'},{use:'b_arasuji'}]});
@@ -132,7 +132,7 @@ boss('x01','ゴールデンカワウソ',18,5000,66,35,57,33,31,[3000,50,20,5000
 boss('x02','ダイヤモグラ',24,9000,84,135,73,42,37,[6000,80,30,0],{w:'水',drops:[{item:'a_diamond_lamp',rate:100},{item:'seal_final',rate:100}],ai:[{if:{turnEvery:2},use:'b_horisusumu'},{use:'b_dandan'}]});
 boss('x03','霧の女王',34,18000,116,62,101,58,48,[15000,130,40,0],{w:'炎風',drops:[{item:'a_mist_veil',rate:100}],ai:[{chance:25,use:'b_kirigakure'},{chance:30,use:'e_nemuri_all'},{use:'b_ootsunami'}]});
 boss('x04','ボツ魔王ヴァルゴルド（初期案）',60,120000,246,123,216,115,91,[60000,200,100,0],{r:'炎氷雷水風地光闇',im:['poison','sleep','silence','blind','confuse','berserk','stop','petrify','slow','doom','ko'],drops:[{item:'a_maou_draft',rate:100}],
-  ai:[{use:'b_kikakusho'}],phases:[{hpBelow:75,name:'ボツ魔王（ラフ画）',ai:[{use:'b_rafuga'}]},{hpBelow:50,name:'ボツ魔王（設定資料）',ai:[{chance:50,use:'b_settei'},{use:'b_rafuga'}]},{hpBelow:25,name:'ボツ魔王（没）',ai:[{if:{turnEvery:5},use:'b_zenbotsu'},{chance:30,use:'e_botsu'},{use:'b_rafuga'}]}]});
+  ai:[{use:'b_kikakusho'}],phases:[{hpBelow:75,sprite:'x04_2',name:'ボツ魔王（ラフ画）',ai:[{use:'b_rafuga'}]},{hpBelow:50,sprite:'x04_3',name:'ボツ魔王（設定資料）',ai:[{chance:50,use:'b_settei'},{use:'b_rafuga'}]},{hpBelow:25,sprite:'x04_4',name:'ボツ魔王（没）',ai:[{if:{turnEvery:5},use:'b_zenbotsu'},{chance:30,use:'e_botsu'},{use:'b_rafuga'}]}]});
 Object.assign(D.enemies,E);
 
 /* ================= groups ================= */
@@ -147,8 +147,8 @@ tbl('enc_f4',40,'field',[['e18x2+e12',20],['e19x3',20],['e20x2',20],['e21',15],[
 tbl('enc_f5',40,'field',[['e26x3',30],['e28',25],['e20x2',25],['e26x2+e20',20]]);
 tbl('enc_f6',32,'forest',[['e30x4',25],['e31x2',25],['e32',20],['e30x2+e31',20],['e32+e30x2',10]]);
 tbl('enc_f7',40,'field',[['e48x3',35],['e49x2',35],['e48x2+e49',30]]);
-tbl('enc_w5',36,'snow',[['e62x5',30],['e63x2',30],['e48x2+e63',20],['e53',20]]);
-tbl('enc_f8',40,'snow',[['e54x2',30],['e55',20],['e56x2',20],['e54+e56',15],['e53x2',15]]);
+tbl('enc_w5',36,'blank',[['e62x5',30],['e63x2',30],['e48x2+e63',20],['e53',20]]);
+tbl('enc_f8',40,'blank',[['e54x2',30],['e55',20],['e56x2',20],['e54+e56',15],['e53x2',15]]);
 tbl('enc_d1',28,'castle',[['e01',30],['e02x2',30],['e01x2',25],['e05',15]],'bgm23');
 tbl('enc_d2',28,'cave',[['e06',15],['e07x2',25],['e08x3',25],['e09',15],['e07+e08',20]]);
 tbl('enc_d3',28,'dungeon',[['e22x5',25],['e23x2',25],['e24',20],['e25x2',15],['e22x3+e24',15]]);
@@ -156,9 +156,9 @@ tbl('enc_d4',28,'cave',[['e26x3',20],['e27x2',25],['e28',20],['e29x2',20],['e27+
 tbl('enc_d5',28,'dungeon',[['e33x3',25],['e34x2',25],['e35',20],['e36',15],['e33x2+e35',15]]);
 tbl('enc_d6',28,'castle',[['e37x3',25],['e38x2',20],['e39',20],['e40',15],['e37x2+e40',20]]);
 tbl('enc_d7',28,'castle',[['e50',20],['e51x2',20],['e52x2',20],['e53',20],['e50+e52',20]]);
-tbl('enc_d8',28,'void',[['e57x6',30],['e58x2',25],['e59',20],['e58+e59',25]]);
-tbl('enc_o1',36,'otherworld',[['e41x4',25],['e42x2',25],['e43',20],['e44',15],['e41x2+e42',15]]);
-tbl('enc_o2',28,'otherworld',[['e45x2',30],['e47',25],['e45+e47',25],['e46',10],['e42x2+e45',10]]);
+tbl('enc_d8',28,'endroll',[['e57x6',30],['e58x2',25],['e59',20],['e58+e59',25]]);
+tbl('enc_o1',36,'graph',[['e41x4',25],['e42x2',25],['e43',20],['e44',15],['e41x2+e42',15]]);
+tbl('enc_o2',28,'graph',[['e45x2',30],['e47',25],['e45+e47',25],['e46',10],['e42x2+e45',10]]);
 tbl('enc_o3',28,'void',[['e60',40],['e61',30],['e60+e61',30]]);
 /* white revisits (chapter 6) */
 tbl('enc_d1_w',28,'castle',[['e01_wx2',50],['e02_wx2',30],['e05_w',20]]);
@@ -170,24 +170,24 @@ tbl('enc_sea',0,'sea',[['e15x2',1]]);
 /* boss groups */
 Object.assign(GR,{
   gb_b01:{enemies:['b01'],boss:true,noFlee:true,music:'bgm03',bg:'castle'},
-  gb_b02:{enemies:['b02'],boss:true,noFlee:true,music:'bgm25',bg:'castle'},
+  gb_b02:{enemies:['b02'],boss:true,noFlee:true,music:'bgm25',bg:'theater'},
   gb_b03:{enemies:['b03'],boss:true,noFlee:true,music:'bgm25',bg:'cave'},
   gb_b04:{enemies:['b04','b04b'],boss:true,noFlee:true,music:'bgm25',bg:'town'},
   gb_b05:{enemies:['b05',{id:'e22'}],boss:true,noFlee:true,music:'bgm25',bg:'dungeon'},
-  gb_b06:{enemies:['b06'],boss:true,noFlee:true,music:'bgm25',bg:'castle'},
-  gb_b07:{enemies:['b07'],boss:true,noFlee:true,music:'bgm26',bg:'town'},
+  gb_b06:{enemies:['b06'],boss:true,noFlee:true,music:'bgm25',bg:'theater'},
+  gb_b07:{enemies:['b07'],boss:true,noFlee:true,music:'bgm26',bg:'theater'},
   gb_b08:{enemies:['b08','b08b'],boss:true,noFlee:true,music:'bgm25',bg:'dungeon'},
   gb_b09:{enemies:['b09','e38','e38'],boss:true,noFlee:true,music:'bgm25',bg:'castle'},
   gb_b10:{enemies:['b10'],boss:true,noFlee:true,music:'bgm27',bg:'castle'},
   gb_b10b:{enemies:['b10b'],boss:true,noFlee:true,music:'bgm27',bg:'castle'},
-  gb_b11:{enemies:['b11'],boss:true,noFlee:true,music:'bgm25',bg:'otherworld'},
-  gb_b12:{enemies:['b12'],boss:true,noFlee:true,music:'bgm25',bg:'otherworld'},
+  gb_b11:{enemies:['b11'],boss:true,noFlee:true,music:'bgm25',bg:'graph'},
+  gb_b12:{enemies:['b12'],boss:true,noFlee:true,music:'bgm25',bg:'graph'},
   gb_b13:{enemies:['b13'],boss:true,noFlee:true,music:'bgm25',bg:'castle'},
   gb_b14:{enemies:['b14'],boss:true,noFlee:true,music:'bgm25',bg:'castle'},
   gb_b15:{enemies:['b15'],boss:true,noFlee:true,music:'bgm26',bg:'castle'},
   gb_b16:{enemies:['b16'],boss:true,noFlee:true,music:'bgm25',bg:'void'},
   gb_b17a:{enemies:['b17a'],boss:true,noFlee:true,music:'bgm28',bg:'void'},
-  gb_b17b:{enemies:['b17b'],boss:true,noFlee:true,music:'bgm29',bg:'void'},
+  gb_b17b:{enemies:['b17b'],boss:true,noFlee:true,music:'bgm29',bg:'endroll'},
   gb_b17c:{enemies:['b17c'],boss:true,noFlee:true,music:'bgm29',bg:'void'},
   gb_x01:{enemies:['x01'],boss:true,music:'bgm25',bg:'field'},
   gb_x02:{enemies:['x02'],boss:true,noFlee:true,music:'bgm25',bg:'cave'},

@@ -8,9 +8,9 @@ window.GAME_PACKS={
     // ---- engine-facing config & formulas
     'data/main/config.js',
     // ---- art & music (artist / composer; ids in data/main/ASSET_IDS.md)
-    '?data/main/art_lib.js','?data/main/art_party.js','?data/main/art_npc.js',
-    '?data/main/art_enemy1.js','?data/main/art_enemy2.js','?data/main/art_enemy3.js',
-    '?data/main/art_boss1.js','?data/main/art_boss2.js','?data/main/art_tiles.js','?data/main/music_main.js',
+    'data/main/art_lib.js','data/main/art_party.js','data/main/art_npc.js','data/main/art_portraits.js',
+    'data/main/art_enemy1.js','data/main/art_enemy2.js','data/main/art_enemy3.js',
+    'data/main/art_boss1.js','data/main/art_boss2.js','data/main/art_tiles.js','data/main/music_main.js',
     // ---- database
     'data/main/db_skills.js','data/main/db_jobs.js','data/main/db_items.js','data/main/db_gems.js','data/main/db_chars.js',
     'data/main/db_enemies.js','data/main/db_shops.js',

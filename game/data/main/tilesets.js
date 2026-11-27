@@ -105,7 +105,7 @@ def('ts_grande',{base:'castle',tiles:{
   'r':{draw:(g,x,y,c)=>{g.fillStyle='#d8d8e4';g.fillRect(x,y,32,32);const l=c.at(c.tx-1,c.ty)!=='r',r=c.at(c.tx+1,c.ty)!=='r';g.fillStyle='#2848a8';g.fillRect(x+(l?4:0),y,32-(l?4:0)-(r?4:0),32);g.fillStyle='#f0c050';if(l)g.fillRect(x+4,y,2,32);if(r)g.fillRect(x+26,y,2,32);}},
   '#':{solid:true,draw:(g,x,y)=>brick(g,x,y,'#a8a8bc','#8a8aa0','#c8c8dc')},
   'D':{solid:true,draw:(g,x,y)=>{g.fillStyle='#e8dcc0';g.fillRect(x,y,32,32);g.fillStyle='#3a2010';g.fillRect(x+1,y+1,30,30);g.fillStyle='#7a4a24';g.fillRect(x+3,y+3,26,26);for(let r=0;r<3;r++){for(let i=0;i<6;i++){g.fillStyle=['#c83838','#3858c8','#38a848','#d8b838','#8a48b8','#d87838'][(i+r)%6];g.fillRect(x+4+i*4,y+4+r*9,3,7);}g.fillStyle='#3a2010';g.fillRect(x+3,y+11+r*9,26,2);}}},
-  'j':{solid:true,draw:(g,x,y)=>{g.fillStyle='#5a5a6a';g.fillRect(x,y,32,32);for(let i=0;i<32;i+=6){g.fillStyle='#2a2a34';g.fillRect(x+i,y,3,32);}}},
+  'j':{solid:true,counter:true,draw:(g,x,y)=>{g.fillStyle='#5a5a6a';g.fillRect(x,y,32,32);for(let i=0;i<32;i+=6){g.fillStyle='#2a2a34';g.fillRect(x+i,y,3,32);}}},
   'b':{solid:true,draw:(g,x,y)=>{g.fillStyle='#d8d8e4';g.fillRect(x,y,32,32);g.fillStyle='#3a2010';g.fillRect(x+3,y+1,26,30);g.fillStyle='#f4f0e8';g.fillRect(x+5,y+3,22,8);g.fillStyle='#4a78c8';g.fillRect(x+5,y+12,22,17);}},
   'u':{solid:true,draw:(g,x,y)=>{g.fillStyle='#d8d8e4';g.fillRect(x,y,32,32);g.fillStyle='#3a2010';g.fillRect(x+2,y+6,28,20);g.fillStyle='#c89058';g.fillRect(x+4,y+8,24,12);g.fillStyle='#f4f0e8';g.fillRect(x+8,y+10,10,6);}},
 }});
@@ -140,11 +140,49 @@ D.tilesets.ts_unimpl.tiles['.']={draw:(g,x,y)=>{for(let j=0;j<2;j++)for(let i=0;
 D.tilesets.ts_unimpl.tiles['=']={solid:true,draw:D.tilesets.ts_unimpl.tiles['.'].draw};  // invisible wall
 D.tilesets.ts_scene={bg:'#000',fill:'x',tiles:{'x':{solid:true,draw:(g,x,y)=>{g.fillStyle='#000';g.fillRect(x,y,32,32);}},'.':{draw:(g,x,y)=>{g.fillStyle='#000';g.fillRect(x,y,32,32);}}}};
 
+/* ---------- adopt the artist's tilesets (art_tiles.js, ids in ASSET_IDS.md) when present ----------
+   Map files keep the ts_* ids; each ts_* becomes {base: artist set} and only re-maps the few characters this pack uses
+   differently (e.g. our 'q' seat -> artist 'a'). Without art_tiles.js the placeholder sets above are used. */
+const has=id=>!!D.tilesets[id];
+const res=(set,ch)=>{try{const t=T.tileset(set).tiles[ch];return t&&t.draw?t:null;}catch(e){return null;}};
+const pick=(set,ch,flags)=>{const t=res(set,ch);return t?{draw:t.draw,anim:t.anim,...(flags||{})}:null;};
+function adopt(mine,base,map,keep){
+  if(!has(base))return;const old=(D.tilesets[mine]&&D.tilesets[mine].tiles)||{};const tiles={};
+  for(const ch of keep||[])if(old[ch])tiles[ch]=old[ch];
+  for(const ch in map){const[src,flags]=[].concat(map[ch]);const t=pick(base,src,flags);if(t)tiles[ch]=t;}
+  D.tilesets[mine]={base,tiles};
+}
+adopt('tsw_main','world_main',{},['G','Y','O','Z']);
+adopt('tsw_white','world_blank',{},[]);if(has('world_blank'))Object.assign(D.tilesets.tsw_white.tiles,worldExtra({...WP,...WHITE}));
+if(has('world_blank'))D.tilesets.tsw_c5={base:'tsw_main',tiles:Object.fromEntries([['a','.'],['b','T'],['e','n'],['f','s'],['g','w'],['j',':'],['u','^']].map(([k,v])=>{const t=res('world_blank',v);return[k,{draw:t.draw,anim:t.anim,solid:k==='u',land:k!=='u'}];}))};
+if(has('world_other')){const O=D.tilesets.tsw_other.tiles;const a=pick('world_other','.',{land:true});if(a)O[',']=a;const q=pick('world_other','s',{land:true});if(q)O['?']=q;const c=pick('world_other','^',{solid:true});if(c)O['^']=c;}
+adopt('ts_yarare','yarare',{},['q','m']);
+adopt('ts_mitra','mitra',{q:'P',j:['l',{solid:true}]},['o']);
+adopt('ts_capital','capital',{n:['G',{solid:true}],m:['M',{solid:true}]},['q']);
+adopt('ts_botsu','botsu',{q:['M',{solid:true}]},['m']);
+adopt('ts_demon','theater',{q:['a',{solid:true}],z:['C',{solid:true}],n:'f',m:['h',{solid:true}]},['Q']);
+adopt('ts_theater','theater',{q:['a',{solid:true}],z:['C',{solid:true}],n:'f',m:['h',{solid:true}]},['Q']);
+adopt('ts_grande','royal',{j:['j',{solid:true,counter:true}]},['b','u']);
+if(D.tilesets.ts_grande.tiles.j)D.tilesets.ts_grande.tiles.j.counter=true;
+adopt('ts_gakuya','backstage',{m:['h',{solid:true}]},['n','o']);
+adopt('ts_sewer','sewer',{},[]);
+adopt('ts_mine','mine',{n:'t'},[]);
+if(has('temple')){const S=D.tilesets.ts_shrine.tiles;for(const[k,v,f]of[['D','D',{solid:true}],['P','P',{solid:true}],['o','i',{noEnc:true}],['T','W',{solid:true}]]){const t=pick('temple',v,f);if(t)S[k]=t;}}
+for(const[i,src]of[['','tower'],['2','tower_2'],['3','tower_3'],['4','tower_4']]){const id='ts_tower'+i;if(id!=='ts_tower'&&!D.tilesets[id])D.tilesets[id]={base:'ts_tower',tiles:{}};
+  if(has(src)){const f=pick(src,'.'),w=pick(src,'#',{solid:true});if(i===''){if(f)D.tilesets.ts_tower.tiles['.']=f;if(w)D.tilesets.ts_tower.tiles['#']=w;}else{if(f)D.tilesets[id].tiles['.']=f;if(w)D.tilesets[id].tiles['#']=w;}}}
+if(has('endroll')){const E=D.tilesets.ts_endroll.tiles;const a=pick('endroll','.'),b=pick('endroll','*'),n=pick('endroll','b',{solid:false});if(a)E['.']=a;if(b)E.o=b;if(n)E.n=n;}
+if(has('graveyard')){const S=pick('graveyard','S',{solid:true}),f=pick('graveyard','.');if(S)D.tilesets.ts_grave.tiles.q=S;if(f)D.tilesets.ts_grave.tiles['.']=f;}
+def('ts_airship',has('airship_deck')?{base:'airship_deck',tiles:Object.fromEntries([['n','_'],['z','C'],['q','a'],['T','H'],['m','m']].map(([k,v])=>[k,pick('airship_deck',v,k==='n'?{}:{solid:true})]).filter(x=>x[1]))}:{base:'ts_demon',tiles:{}});
+if(D.tilesets.ts_airship.base==='airship_deck'){D.tilesets.ts_airship.tiles['#']=pick('airship_deck','r',{solid:true});D.tilesets.ts_airship.tiles.x=pick('airship_deck','~',{solid:true});}
+def('ts_japan',{base:has('japan')?'japan':'town',tiles:{}});
+
 /* ---------- placeholder sprites and aliases (only used while an id is missing) ---------- */
 Object.assign(D.sprites,{
   ph_slime:{type:'static',monster:'slime',scale:1},ph_bat:{type:'static',monster:'bat',scale:1},ph_imp:{type:'static',monster:'imp',scale:1},
   ph_cat:{base:'elder',pal:{n:'#9a9aa0',o:'#7a7a80',p:'#5a5a60',q:'#3a3a40',e:'#8a8a90',f:'#6a6a70',g:'#4a4a50',h:'#2a2a30'}},
   ph_dwarf:{base:'shop',pal:{e:'#8a5a2a',f:'#6a4220',g:'#4a2a10',h:'#2a1808'}},
+  obj_bars:{type:'static',scale:2,pal:{a:'*#8a8aa0',k:'#2a2a34'},rows:["k..k..k..k..k..k",...Array(10).fill("a..a..a..a..a..a"),"kkkkkkkkkkkkkkkk"]},
+  obj_grate:{type:'static',scale:2,pal:{a:'*#6a6a70',k:'#1a1a20'},rows:["kkkkkkkkkkkkkk","kakakakakakakk","kakakakakakakk","kakakakakakakk","kkkkkkkkkkkkkk"]},
   ph_white:{base:'boy',pal:{n:'#f0f0f0',o:'#d0d0d0',p:'#b0b0b0',q:'#909090',e:'#ffffff',f:'#e0e0e0',g:'#c0c0c0',h:'#a0a0a0',r:'#e0e0e0',s:'#c0c0c0',t:'#a0a0a0',w:'#d0d0d0',x:'#a0a0a0'}},
 });
 Object.assign(D.aliases.sprites,{
