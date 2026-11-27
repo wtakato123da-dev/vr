@@ -1,6 +1,6 @@
 // オフラインでも起動できるようにアプリ本体をキャッシュする
 // ファイルを更新したら VERSION を上げる
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = 'distance-' + VERSION;
 const ASSETS = [
   './',

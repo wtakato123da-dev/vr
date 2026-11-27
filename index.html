@@ -101,6 +101,36 @@
   #installBar span { flex: 1; }
   #installBar button.btn { padding: 7px 10px; font-size: 14px; }
 
+  .help-btn {
+    flex: 0 0 40px; height: 40px; border-radius: 50%;
+    border: 1px solid var(--border); background: rgba(0,0,0,0.45); color: var(--text);
+    font-size: 18px; font-weight: 800;
+  }
+
+  /* 手順ガイド */
+  #guide {
+    position: fixed; left: 12px; right: 12px; top: calc(env(safe-area-inset-top) + 128px);
+    max-width: 480px; margin: 0 auto;
+    padding: 14px 16px 12px; border-radius: 16px;
+    background: rgba(16,18,22,0.94); border: 1px solid var(--accent);
+    box-shadow: 0 8px 30px rgba(0,0,0,0.5); touch-action: pan-y;
+  }
+  #guide[hidden] { display: none; }
+  #guideStep { font-size: 12px; font-weight: 700; color: var(--accent); }
+  #guideTitle { font-size: 18px; margin: 4px 0 6px; }
+  #guideBody { font-size: 14px; line-height: 1.65; margin: 0; color: #e4e4e7; }
+  .guide-dots { display: flex; gap: 6px; justify-content: center; margin: 12px 0 8px; }
+  .guide-dots span { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,0.25); }
+  .guide-dots span.on { background: var(--accent); }
+  .guide-nav { display: flex; gap: 8px; }
+  .guide-nav button { flex: 1; }
+  #guideClose {
+    position: absolute; top: 8px; right: 8px; width: 34px; height: 34px;
+    border: 0; background: none; color: var(--muted); font-size: 18px;
+  }
+  .guide-focus { outline: 3px solid var(--accent) !important; outline-offset: 3px; animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { outline-color: rgba(255,204,0,0.25); } }
+
   /* AR overlay */
   #arOverlay { position: fixed; inset: 0; display: none; }
   #arOverlay.on { display: block; }
@@ -126,6 +156,7 @@
   <button class="tab" role="tab" data-mode="size" aria-selected="true">サイズ法</button>
   <button class="tab" role="tab" data-mode="tilt" aria-selected="false">傾き法</button>
   <button class="tab" role="tab" data-mode="ar" aria-selected="false">AR</button>
+  <button class="help-btn" id="helpBtn" aria-label="使い方">？</button>
 </header>
 
 <div id="readout">-- <small>&nbsp;</small></div>
@@ -186,10 +217,22 @@
   <div class="row">
     <button class="btn primary" id="arStart" disabled>ARを開始</button>
   </div>
-  <p class="hint">AR（WebXR）は Android の Chrome（ARCore対応端末）で使えます。床や壁などの面を認識し、カメラから面までの距離や、2点間の長さを測れます。</p>
+  <p class="hint" id="arNote">床や壁などの面を認識し、カメラから面までの距離や、2点間の長さを測れます。Web 版は Android の Chrome（ARCore 対応端末）で使えます。</p>
 </section>
 
 <div id="msg" hidden></div>
+
+<div id="guide" hidden role="dialog" aria-live="polite">
+  <button id="guideClose" aria-label="閉じる">✕</button>
+  <div id="guideStep"></div>
+  <h2 id="guideTitle"></h2>
+  <p id="guideBody"></p>
+  <div class="guide-dots" id="guideDots"></div>
+  <div class="guide-nav">
+    <button class="btn" id="guidePrev">戻る</button>
+    <button class="btn primary" id="guideNext">次へ</button>
+  </div>
+</div>
 
 <div id="installBar" hidden>
   <span id="installText">ホーム画面に追加すると、アプリとして使えます。</span>
@@ -462,12 +505,31 @@
 
   // ---------- AR (WebXR) ----------
   let xrSession = null;
+  const isNativeApp = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  // アプリ版：ネイティブの ARCore 計測画面（ArMeasurePlugin）を呼ぶ
+  const arPlugin = (method, opts) => window.Capacitor.nativePromise('ArMeasure', method, opts || {});
+
   async function checkAR() {
+    if (isNativeApp()) {
+      $('arNote').textContent = '床や壁などの面を認識し、カメラから面までの距離や、2点間の長さを測れます（ARCore 対応の Android 端末）。';
+      let r = null;
+      for (let i = 0; i < 15; i++) {
+        try { r = await arPlugin('isAvailable'); } catch { r = null; break; }
+        if (!r.transient) break;
+        await new Promise((res) => setTimeout(res, 300));
+      }
+      // 判定できなかった（UNKNOWN_*）場合も、開始時に ARCore 側で確認させる
+      const ok = !!r && (r.supported || String(r.status).startsWith('UNKNOWN'));
+      $('arSupport').textContent = !r ? 'AR 機能を確認できませんでした。'
+        : !ok ? 'この端末は AR（ARCore）に対応していません。サイズ法か傾き法をお使いください。'
+        : r.installed ? 'この端末は AR 計測に対応しています。'
+        : 'この端末は AR 計測に対応しています。初回は「Google Play 開発者サービス (AR)」のインストールを求められます。';
+      $('arStart').disabled = !ok;
+      return;
+    }
     let ok = false;
     try { ok = !!(navigator.xr && await navigator.xr.isSessionSupported('immersive-ar')); } catch {}
-    const native = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
     $('arSupport').textContent = ok ? 'この端末は AR 計測に対応しています。'
-      : native ? 'アプリ版では AR は使えません。AR を使うには Android の Chrome で Web 版を開いてください。'
       : 'この端末・ブラウザは AR（WebXR）に対応していません。サイズ法か傾き法をお使いください。';
     $('arStart').disabled = !ok;
   }
@@ -480,6 +542,11 @@
   const dist3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
   async function startAR() {
+    if (isNativeApp()) {
+      stopCamera();
+      try { await arPlugin('start'); } catch (e) { alert('AR を開始できませんでした: ' + (e && e.message)); }
+      return;
+    }
     const overlay = $('arOverlay');
     let session;
     try {
@@ -596,6 +663,70 @@
   }
   $('arStart').addEventListener('click', startAR);
 
+  // ---------- 手順ガイド ----------
+  const GUIDES = {
+    size: [
+      { t: '対象物を選ぶ', b: '大きさが分かっている物（A4用紙・カード・ドアなど）を選びます。リストにない物は「実際の長さ」に cm で入力してください。', el: 'preset' },
+      { t: '物を写す', b: 'スマホを構えて、その物が画面に大きめに写るようにします。物はカメラに対して正面に向けてください（斜めだと誤差が出ます）。' },
+      { t: '丸を両端に合わせる', b: '画面の黄色い丸2つを指でドラッグして、物の両端（左端と右端、または上端と下端）にぴったり合わせます。' },
+      { t: '距離を読む', b: '上に表示されている数字が、カメラから物までの距離です。', el: 'readout' },
+      { t: '最初に一度「校正」を', b: '精度を上げるには、メジャーで測った距離（例：1m）に物を置き、丸を合わせて「校正する」→ 実際の距離を入れて「適用」。設定は保存されます。', el: 'calibBtn' },
+    ],
+    tilt: [
+      { t: 'カメラの高さを入れる', b: '床からスマホのカメラまでの高さを cm で入力します。目の高さで構えるなら「身長 − 15〜20cm」が目安です。', el: 'camHeight' },
+      { t: '縦向きで構える', b: 'スマホを縦向きにして、目の高さで構えます。センサーの許可を求められたら「許可」してください。' },
+      { t: '足元に十字を合わせる', b: '画面中央の青い十字を、物が床に接している点（人なら足元）に合わせます。' },
+      { t: '距離を読む', b: '上に表示されている数字が距離です。床が平らな場所で使ってください。', el: 'readout' },
+      { t: '高さも測れます（任意）', b: '「距離を固定」を押してから、十字を物のてっぺんに向けると、その高さが表示されます。もう一度押すと解除されます。', el: 'lockBtn' },
+    ],
+    ar: [
+      { t: 'AR を開始する', b: '「ARを開始」を押します。初回は「Google Play 開発者サービス (AR)」のインストールやカメラの許可を求められることがあります。', el: 'arStart' },
+      { t: '周りを認識させる', b: 'スマホをゆっくり左右に動かして、床・机・壁を認識させます。明るく模様のある場所が得意です（白い壁やガラスは苦手）。' },
+      { t: '距離を測る', b: '中央の十字が青くなったら、その場所までの距離が上に表示されます。' },
+      { t: '2点間の長さを測る', b: '始点に十字を合わせて「点を追加」→ 終点に十字を動かして、もう一度「点を追加」。2点間の長さが表示されます。' },
+      { t: '終わるとき', b: '「終了」で元の画面に戻ります。AR 画面の下にも、次にやることが表示されます。' },
+    ],
+  };
+  let guideMode = null, guideIdx = 0, focused = null;
+
+  function renderGuide() {
+    const steps = GUIDES[guideMode];
+    const s = steps[guideIdx];
+    $('guideStep').textContent = '手順 ' + (guideIdx + 1) + ' / ' + steps.length;
+    $('guideTitle').textContent = s.t;
+    $('guideBody').textContent = s.b;
+    $('guideDots').innerHTML = steps.map((_, i) => '<span class="' + (i === guideIdx ? 'on' : '') + '"></span>').join('');
+    $('guidePrev').disabled = guideIdx === 0;
+    $('guideNext').textContent = guideIdx === steps.length - 1 ? 'はじめる' : '次へ';
+    if (focused) focused.classList.remove('guide-focus');
+    focused = s.el ? $(s.el) : null;
+    if (focused) focused.classList.add('guide-focus');
+  }
+  function openGuide(m) {
+    guideMode = m; guideIdx = 0;
+    $('guide').hidden = false;
+    $('installBar').dataset.wasShown = String(!$('installBar').hidden);
+    $('installBar').hidden = true;
+    renderGuide();
+  }
+  function closeGuide() {
+    $('guide').hidden = true;
+    if (focused) focused.classList.remove('guide-focus');
+    focused = null;
+    store.set('guideSeen_' + guideMode, true);
+    if ($('installBar').dataset.wasShown === 'true') $('installBar').hidden = false;
+  }
+  function maybeAutoGuide(m) {
+    if (!store.get('guideSeen_' + m, false)) openGuide(m);
+    else if (!$('guide').hidden && guideMode !== m) closeGuide();
+  }
+  $('helpBtn').addEventListener('click', () => { if (!xrSession) openGuide(mode); });
+  $('guideClose').addEventListener('click', closeGuide);
+  $('guidePrev').addEventListener('click', () => { if (guideIdx > 0) { guideIdx--; renderGuide(); } });
+  $('guideNext').addEventListener('click', () => {
+    if (guideIdx < GUIDES[guideMode].length - 1) { guideIdx++; renderGuide(); } else closeGuide();
+  });
+
   // ---------- モード切替 ----------
   let mode = 'size';
   function setMode(m) {
@@ -606,7 +737,7 @@
     $('panel-ar').hidden = m !== 'ar';
     readout.style.display = m === 'ar' ? 'none' : '';
     svg.innerHTML = '';
-    if (m === 'ar') { checkAR(); return; }
+    if (m === 'ar') { stopCamera(); checkAR(); maybeAutoGuide(m); return; }
     startCamera();
     if (m === 'size') drawSize();
     if (m === 'tilt') {
@@ -614,6 +745,7 @@
       drawTilt();
     }
     store.set('mode', m);
+    maybeAutoGuide(m);
   }
   document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => { if (!xrSession) setMode(t.dataset.mode); }));
 
@@ -643,7 +775,7 @@
       deferredPrompt = e;
       $('installText').textContent = 'アプリとしてインストールできます。';
       $('installBtn').hidden = false;
-      bar.hidden = false;
+      if ($('guide').hidden) bar.hidden = false; else bar.dataset.wasShown = 'true';
     });
     const ios = /iPhone|iPad|iPod/.test(navigator.userAgent)
       || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
