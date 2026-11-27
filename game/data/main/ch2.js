@@ -66,6 +66,8 @@ D.enemies.c2_guard_b={...D.enemies.e12,name:'王国公報の用心棒',sprite:'e
 D.skills.c2_shinbun_tataki={name:'丸めた公報で殴る',type:'physical',power:130,target:'enemy',fx:'slash'};
 D.groups.g_c2_guards={enemies:['c2_guard_a','c2_guard_b','c2_guard_b'],noFlee:true,bg:'field',music:'battle_main'};
 // B05: fire burns the newspaper heap (removes 「新聞の山に隠れる」)
+// B05 「子分を呼ぶ」: one ドブネズミ兵 at a time, at most three enemies on the field (SYSTEMS.md §16 B05)
+D.skills.b_kobun={...D.skills.b_kobun,effect:(u,t,sk,B)=>{if(B.enemies.filter(G.battle.alive).length<3){G.battle.addEnemy('e22',{});}}};
 D.groups.g_c2_b05={...D.groups.gb_b05,events:[
   {when:{cond:{js:()=>{const B=G.battle.B;return!!(B&&B._c2burn);}}},once:false,do:[{js:G=>{G.battle.B._c2burn=false;}},{battleMsg:'新聞の山が 燃え上がった！ 大王が 丸見えだ！',time:1.4}]},
   {when:{enemyHpBelow:50,enemy:0},do:[{say:'チュウウ！ 我がコレクションに\n手を出す者は 許さんぞ！',who:'ドブネズミ大王',face:'c2_rat_field',pos:'top'}]},

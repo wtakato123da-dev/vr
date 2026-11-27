@@ -13,7 +13,7 @@ const G=GAME,D=G.def,U=G.U;
 const E=D.events;
 /* ---------------- speech helpers ---------------- */
 const sh=(t,f)=>({say:t,who:'@shiori',face:f});
-const th=(t)=>({say:t,who:'@shiori',color:'#c4c8d8'});              // inner voice (grey)
+const th=(t)=>({say:t,who:'@shiori',color:'#b8b8cc'});              // inner voice (grey)
 const mi=(t,f)=>({say:t,who:'@milka',face:f});
 const ho=(t,f)=>({say:t,who:'@honest',face:f});
 const N=(who,face)=>(t,f)=>({say:t,who,face:f||face});
