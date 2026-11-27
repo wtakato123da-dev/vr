@@ -4,7 +4,7 @@
 (()=>{
 'use strict';
 const G=window.GAME,D=G.def;
-let AC=null,MG=null,muted=false,song=null,want=null,NB=null;
+let AC=null,MG=null,muted=false,song=null,want=null,NB=null,rate=1;
 const NI={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
 function nf(n){const m=/^([A-G])(#|b)?(\d)$/.exec(n);if(!m)return 0;const midi=(+m[3]+1)*12+NI[m[1]]+(m[2]==='#'?1:m[2]==='b'?-1:0);return 440*Math.pow(2,(midi-69)/12);}
 function seq(s){return s.trim().split(/\s+/).filter(t=>t&&t!=='|').map(t=>{const[a,b]=t.split(':');return{f:a==='R'?0:nf(a),d:+b||1};});}
@@ -84,19 +84,22 @@ function play(name,force){
 }
 function stop(){song=null;want=null;}
 setInterval(()=>{
-  if(!AC||!song)return;const n=AC.currentTime,u=60/song.s.bpm/2;
+  if(!AC||!song)return;const n=AC.currentTime,u=60/song.s.bpm/2/rate;
   for(const ch of song.chs){
     if(ch.done)continue;if(ch.t<n-.3)ch.t=n;
     let guard=0;
     while(ch.t<n+.2&&guard++<64){
       if(ch.i>=ch.c.n.length){if(!song.s.loop){ch.done=true;break;}ch.i=0;}
       const no=ch.c.n[ch.i++],d=no.d*u;
-      if(no.f){if(ch.c.w==='noise')noise(Math.min(d,.12),ch.c.v*3,no.f,ch.t);else tone(no.f,ch.t,d*.92,ch.c.w,ch.c.v);}
+      if(no.f){if(ch.c.w==='noise')noise(Math.min(d,.12),ch.c.v*3,no.f*rate,ch.t);else tone(no.f*rate,ch.t,d*.92,ch.c.w,ch.c.v);}
       ch.t+=d;
     }
   }
 },30);
-G.audio={init,play,stop,sfx,tone,noise,
+/* playback rate (tape-speed effect: tempo and pitch together). 1 = normal; content may tween it, e.g. 1 -> .5 */
+function setRate(r){rate=Math.max(.1,+r||1);}
+G.audio={init,play,stop,sfx,tone,noise,setRate,
+  get rate(){return rate;},
   get current(){return want;},
   get muted(){return muted;},
   toggleMute(){muted=!muted;if(MG)MG.gain.value=vol();init();},

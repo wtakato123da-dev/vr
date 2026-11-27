@@ -45,7 +45,7 @@ function pickChar(o={}){
 /* ---------- main menu ---------- */
 const MAIN=[['item','どうぐ'],['skill','まほう'],['equip','そうび'],['gem',null],['job','ジョブ'],['ability','アビリティ'],['status','ステータス'],['order','ならびかえ'],['notes','きろく'],['config','コンフィグ'],['save','セーブ']];
 function mainItems(){return MAIN.filter(([k])=>{
-  if(k==='gem'&&D.config.noGems)return false;if(k==='job'&&(D.config.noJobs||!S().jobs.length))return false;if(k==='ability'&&D.config.noJobs)return false;if(k==='notes'&&!S().notes.length)return false;return true;});}
+  if(k==='gem'&&D.config.noGems)return false;if(k==='job'&&(D.config.noJobs||!S().jobs.length))return false;if(k==='ability'&&D.config.noJobs)return false;if(k==='notes'&&!S().notes.length)return false;return true;}).map(([k,l])=>[k,G.T('menu_'+k,l)]);}
 function canSave(){const M=G.field.map;return !!(G.field.onSave||(M&&M.def.save)||D.config.saveAnywhere||(G.debug&&G.debug.on));}
 function drawPartyPanel(){
   T().win(8,8,360,H-16);
@@ -228,7 +228,7 @@ function jobScreen(c){
   L.sel=Math.max(0,jobs.indexOf(c.job));
   const w={update(){const r=L.update();if(r==='cancel'){G.sfx('ok');close(this);return;}
       if(r==='ok'){const it=L.current();if(!it)return;if(it.id===c.job)return G.sfx('no');SYS().changeJob(c,it.id);G.sfx('equip');L.items.forEach(x=>x.color=x.id===c.job?'#ffe890':'#fff');}},
-    draw(){T().win(8,8,W-16,56);T().txt(c.name,28,24);T().txt('いまのジョブ：'+(SYS().jobDef(c).name||''),140,24,'#c8d0ff');
+    draw(){T().win(8,8,W-16,56);T().txt(c.name,28,24);T().txt(G.T('menu_curJob','いまのジョブ：')+(SYS().jobDef(c).name||''),140,24,'#c8d0ff');
       L.draw(true);const it=L.current();T().win(202,68,W-210,H-76);if(!it)return;const j=D.jobs[it.id];
       T().txt(j.name,220,82,'#ffe890');T().fit(j.desc||'',220,108,270,'#e0e4ff',13);
       const mods=Object.entries(j.mods||{}).filter(([k,v])=>v!==100).map(([k,v])=>`${STATN[k]||k}${v>100?'↑':'↓'}`).join(' ');T().fit(mods,220,130,270,'#a8b0e0',12);
@@ -359,6 +359,7 @@ function saveMenu(mode='save'){
         if(has){const r=await G.ui.choice({options:['上書きする','やめる'],cancel:1});if(r!==0)continue;}
         const ok=SYS().save(n);G.sfx(ok?'save':'no');
         await G.ui.say({text:ok?'記録しました。':'記録できませんでした。（ブラウザの保存領域が使えません）'});
+        if(ok&&typeof D.config.afterSave==='function'){try{await D.config.afterSave(n);}catch(e){console.error(e);}}
         close(w,ok?n:null);
       }else{
         if(!SYS().slotData(n)&&!SYS().slotHeader(n)){G.sfx('no');continue;}

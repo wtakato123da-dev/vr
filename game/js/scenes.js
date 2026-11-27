@@ -72,7 +72,7 @@ async function loadSlot(n){
 function toTitle(){
   G.ev.abort();G.ui.clearAll();G.fx.reset();G.fx.setFade(1);
   if(G.battle.B)G.battle.B=null;
-  G.setScene(TITLE);G.audio.play(D.config.titleMusic||'title',true);G.fx.fade(0,.5);
+  G.setScene(D.config.titleScene||TITLE);G.audio.play(D.config.titleMusic||'title',true);G.fx.fade(0,.5);
 }
 /* ---------- game over (real) ---------- */
 function gameOverWidget(o){
@@ -91,7 +91,8 @@ async function gameOver(){
   G.setScene(BLANK);G.fx.setFade(0);
   const last=G.sys.lastSlot();const hasLast=last&&G.sys.slotData(last);
   const opts=hasLast?['さいごの記録から','タイトルへ']:['タイトルへ'];
-  const r=await G.ui.push(gameOverWidget({options:opts}));
+  const go=typeof D.config.gameOverInfo==='function'?(D.config.gameOverInfo()||{}):{};
+  const r=await G.ui.push(gameOverWidget({options:opts,text:go.text,sub:go.sub,color:go.color}));
   if(hasLast&&r===0){await loadSlot(last);}
   else toTitle();
 }

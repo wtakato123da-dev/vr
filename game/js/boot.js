@@ -21,7 +21,7 @@ async function boot(){
   const fontReady=document.fonts&&document.fonts.load?Promise.race([document.fonts.load('16px "DotGothic16"'),new Promise(r=>setTimeout(r,2500))]):Promise.resolve();
   await fontReady.catch(()=>{});
   G.fx.setFade(1);
-  G.setScene(G.scenes.TITLE);
+  G.setScene(G.def.config.titleScene||G.scenes.TITLE);
   G.audio.play(G.def.config.titleMusic||'title');
   G.startLoop();
   G.fx.fade(0,.5);

@@ -557,3 +557,40 @@ keyboard events (`z`, `x`, arrows) and the hooks above, and read the canvas with
 
 The `data/demo.js` pack is a compact working example of every feature (town with shops/inn/forge/NPC behaviours/meta NPC,
 world with zones, boat, airship and a portal to a second world, two-floor dungeon with a multi-phase boss + guest ally).
+
+---------------------------------------------------------------------------------------------------
+## Chapter additions
+* **Menu labels via `GAME.def.text`** (chapter 1): the field-menu entries read `text['menu_'+key]` before their default
+  (`menu_item menu_skill menu_equip menu_gem menu_job menu_ability menu_status menu_order menu_notes menu_config menu_save`),
+  and the role screen header reads `text.menu_curJob` (default 'いまのジョブ：'). ch1.js sets `menu_job:'ロール'`,
+  `menu_curJob:'いまのロール：'`.
+* Chapter 1 → 2 hand-off (content convention, no engine change): `ch1.js` ends with var `chapter`=2, flag `f_c1_done`, the
+  party riding the boat (渡し亀) on `world_main` at (33,23) heading south, then `{call:'ev_c2_start'}` if that event is defined
+  and non-empty; otherwise it lands the party at `ferry_s` (6,5).
+* **Prologue (chapter 0) engine hooks** — all additive, default behaviour unchanged when unused:
+  * `G.audio.setRate(r)` / `G.audio.rate`: playback rate of the current song (tempo and pitch together, tape-speed effect;
+    1 = normal). Content tweens it (e.g. 1 → .5) and must set it back to 1.
+  * `config.titleScene`: scene object used instead of the built-in title by `boot.js` and `G.scenes.toTitle()`.
+    `ch0_art.js` sets it: fake logo + fake title while no main-story save exists, the mid title afterwards. Once
+    `G.sys.readMeta().trueTitle` is set **and** `config.trueTitleScene` exists, that scene is used (chapter 6 / epilogue).
+  * `config.afterSave(slot)` (async): called by the save menu after a successful save (ch0 uses it for the
+    protagonist's save line, M08, table `text.p_saveLines[chapter]`, and to drop the fake-save slot label).
+  * `config.gameOverInfo()` → `{text, sub, color}` for the real game-over screen (ch0: M09 line, table
+    `text.p_gameOverLines[chapter]`; later chapters may add rows to both tables).
+* **Prologue content helpers (`data/main/ch0_art.js`, `GAME.ch0`)**, usable by every chapter:
+  * event command `{narr:'text\nline'|[pages], y, red:true, auto:sec}` — the gold-framed centred narration window
+    (〈完〉's voice; `red` for the red variant).
+  * event command `{cine:{zoom, zx, zy, eyelid, close, closeA, crack, curtain, spot, letter, red, glow, slash}, time, wait}`
+    tweens the cinematic overlay (layer `under`: above the map, below fades and windows). `zoom` magnifies the screen
+    around (`zx`,`zy`); `eyelid` 1 = closed; `close` = portrait id drawn as a big close-up with `closeA`; `curtain` 1 =
+    stage curtain down; `spot` with `GAME.ch0.cine.spots=[{x,y,r}]` (screen px or functions) = spotlight darkness;
+    `crack` = glass-crack overlay; `red` = red flash. `GAME.ch0.resetCine()` clears everything.
+  * `GAME.ch0.cover(col,a)` / `uncover(sec)` / `coverFade(col,sec)`: a full-screen colour sheet on layer `over` that hides
+    scene changes (battle end, warps) while dialogue windows pushed later still show above it.
+  * `GAME.ch0.tip(text)` tutorial box, `GAME.ch0.bossGauge({name,max,value:fn})` battle HP gauge,
+    `GAME.ch0.cutLine(who,a,b)` (a line shown for a blink, then rewritten), `GAME.ch0.slam()` mid-title slam (M07),
+    `GAME.ch0.drawMidTitle(ctx,t)`.
+  * Custom SFX: `p_jingle p_buzzer p_shakin p_flip p_pon p_jaan p_steps p_crack p_break p_crow p_curtain p_lift p_type p_rewind`.
+* Chapter 0 → 1 hand-off: `ch0.js` ends with flag `f_p_done`, var `chapter`=1, party シオリ/ミルカ/ホネスト, player warped
+  to `world_main` (31,5) facing down with enter events. Also fixed in `db_jobs.js`: role commands of kind `list` without
+  `cats` now default to `cats:[commandId]` (their techniques were not listed in battle).

@@ -13,7 +13,7 @@ const mods=a=>{const k=['hp','mp','str','mag','vit','spr','agi','luck'];const o=
 /* a: [abilityId, jp, def]  def: {s:'skillId'|[...]} spell-type / {p:[traits]} passive / {r:[traits]} reaction / {c:'cmd'} command */
 function job(id,o){
   const cmdId=o.cmd.id;
-  CMD[cmdId]={name:o.cmd.name,kind:o.cmd.kind||'list',cats:o.cmd.cats,skills:o.cmd.skills,gemSpells:false};
+  CMD[cmdId]={name:o.cmd.name,kind:o.cmd.kind||'list',cats:o.cmd.cats||[cmdId],skills:o.cmd.skills,gemSpells:false};  // role techniques carry cat = command id (db_skills add())
   const cab='cmd_'+cmdId;
   if(!AB[cab])AB[cab]={name:o.cmd.name,type:'command',command:cmdId,desc:`コマンド「${o.cmd.name}」（${o.name}で覚えた技）を 他のロールでも使える`};
   const list=[{id:cab,jp:0}];
