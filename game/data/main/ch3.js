@@ -1049,6 +1049,7 @@ function startC3(stage='start'){
     eq('lisette','offhand','s_knight_shield');eq('shiori','head','h_silk_hat');}
   if(k>=11){F('f_c3_storm1','f_c3_2f_storm','f_c3_kingroom');eq('shiori','weapon','w_thunder_sword');eq('milka','weapon','w_court_rod');S.give('g_mimic',1);S.give('a_gale_cape',1);
     for(const id of ['trs_thunder','trs_mimic','trs_court','trs_seal','roof_cape'])st.opened[id]=true;}
+  if(k>=10)S.setLevel(st.chars.lisette,Math.max(20,LV-1));
   if(k>=12){F('f_c3_garon');eq('lisette','head','h_knight_helm',{plus:2});}
   for(const c of S.roster())S.healChar(c);
   const POS=[['castle_b1',15,4,'down'],['castle_b1',15,9,'down'],['castle_1f',5,24,'up'],['castle_2f',28,20,'left'],['forest_path',12,22,'up'],

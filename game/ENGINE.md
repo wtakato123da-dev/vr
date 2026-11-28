@@ -613,6 +613,23 @@ world with zones, boat, airship and a portal to a second world, two-floor dungeo
   S-line flags left for chapter 3: `f_s1_2` (+`f_s1_2_bad`), `f_s2_2`, `f_s3_2`, `f_s4_2`/`f_s4_3` (var `c2_inn_nights` =
   nights paid with the tax), `f_s5_2`, `f_s6_2`, `f_s7_2a`/`f_s7_2`; quests `f_c2_x01_take`/`f_x01`, `f_c2_yukime`.
 
+* **Chapter 3 engine hooks** (additive; nothing changes when unused):
+  * `G.field.tickHooks` — array of `fn(dt)` called every field-scene tick (errors are caught and logged). ch3 uses it for
+    the jail / patrol "line of sight" watchers.
+  * `D.config.extraSaveSlot(mode)` — optional function returning a header object (`{slotLabel, leader, lv, place,
+    playtime, time, party, text, color, msg, pick}`) or null. When it returns a header the save/load list shows a 4th,
+    display-only row (rows shrink to 94 px). Choosing it plays `no` and shows `msg`; if the header has `pick:async(mode)`
+    that is called instead (return a slot number / `true` to close the menu). ch3_art.js sets it (M12 fake slot, shown
+    while flag `f_c3_done` and var `chapter` 3–5, or on the title via meta key `c3FakeSlot`); later chapters may wrap it
+    or set flag `f_c3_noFakeSlot` / clear the meta key.
+* **Chapter 3 content helpers (`data/main/ch3_art.js`, `GAME.ch3`)**: commands `c3_goal c3_page c3_flash c3_botsu c3_fakego`
+  (see the file header), `GAME.ch3.white()/unwhite()` full-screen white sheet. ch3.js registers `{faceAll:dir}`.
+* Chapter 3 → 4 hand-off (`ch3.js`): flags `f_c3_done f_c3_conqueror f_c3_king f_c3_king_awake`, var `chapter`=4, roster
+  `shiori milka patty honest lisette` (all HP ≥ 1, party = the player's last formation), screen black, the chapter-4 title
+  card already shown. Then `{call:'ev_c4_start'}` if defined and non-empty; otherwise warp to `world_other` (6,4), fade in
+  and call `ev_c4_fall_point` if defined. S-line flags set in ch3: `f_s1_3 f_s2_3 f_s3_3a f_s3_3 f_s4_3b f_s5_3 f_s6_3 f_s7_3
+  f_s8_3`; side: `f_c3_marina f_c3_x02_take f_x02 f_c3_x02_paid`.
+
 ## Art additions
 * **Explicit-frame heroes** (`js/sprites.js` `heroSet`, additive; old `F/S/B`+overlay heroes unchanged): a `type:'hero'`
   sprite may carry `frames:{front:[stand,stepA,stepB],side:[...],back:[...]}` (full 16x24 rows; 3 frames → walk order
