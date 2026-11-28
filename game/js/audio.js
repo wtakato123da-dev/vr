@@ -34,7 +34,7 @@ function masterOn(){return !(muted||(G.state&&G.state.config&&G.state.config.sou
            file tracks ──────────────────── track gain ─────────── MUS          ├─ MASTER ─ lowpass ─ compressor ─ out
            sound effects ───────────────────────────────────────── SFX(se vol) ─┘
    ================================================================================================ */
-const MASTER_BASE=.9;
+const MASTER_BASE=1.3;
 function buildGraph(ctx){
   const X={ctx,waves:{},voices:0};
   X.MUS=ctx.createGain();X.SFX=ctx.createGain();X.MASTER=ctx.createGain();

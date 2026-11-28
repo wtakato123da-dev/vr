@@ -325,6 +325,7 @@ function configScreen(){
     ['サウンド',()=>st.config.sound!==false?'オン':'オフ',d=>{st.config.sound=st.config.sound===false;G.audio.refreshVolume();}],
     ['ダッシュ',()=>st.config.run==='auto'?'つねに走る':'Shift/X長押し',d=>{st.config.run=st.config.run==='auto'?'hold':'auto';}],
   ];
+  if(G.musicUI)rows.push(['音楽設定',()=>'▶',d=>{if(d>0)G.musicUI.open();}]);  // js/music_ui.js
   const w={sel:0,update(){this.sel=T().nav(this.sel,rows.length);
       if(G.P('left')){rows[this.sel][2](-1);G.sfx('cur');}if(G.P('right')||G.P('ok')){rows[this.sel][2](1);G.sfx('cur');}
       if(G.P('cancel')){G.sfx('ok');close(this);}},

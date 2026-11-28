@@ -9,7 +9,8 @@ objects into the global `GAME.def`. This document is the complete contract for c
 ```
 index.html          shell (no doctype/html/head/body — wrapped at publish time), canvas 512x448, touch pad, script tags
 js/core.js          GAME namespace, GAME.def registry, utils (GAME.U), input, timers, screen FX, main loop, localStorage wrapper
-js/audio.js         WebAudio chiptune sequencer, sound effects, built-in songs
+js/audio.js         WebAudio music engine (SNES-style synth sequencer + audio-file tracks), sound effects, built-in songs
+js/music_ui.js      music settings screen (volumes, preview, assign local audio files; IndexedDB)
 js/sprites.js       sprite pipeline (rows+palette -> shaded canvases n/w/d), field/battle sprite builders, lazy caches
 js/art.js           built-in art library: heroes rei/mira/gaz, NPC heads/bodies + presets, monsters slime/bat/toad/imp/hound/wyrm
 js/tiles.js         tile painter library, built-in tilesets, map compile, chunked prerender
@@ -669,3 +670,32 @@ All existing tile specs keep working unchanged (`draw`, `px`, `frames`, `lib`, `
   Wall tiles in town/castle/cave render a FACE when the tile below is not a wall, otherwise the wall TOP.
 * Performance: chunks are still prerendered and cached (LRU 240); animated chunks use 4 frames at 3 fps (water/torches);
   idle frames pre-render one missing chunk/frame around the view, so walking never renders more than a few chunks at once.
+
+---------------------------------------------------------------------------------------------------
+## Audio additions
+* **Synth upgrade** (song format unchanged, old songs still work): per-channel optional `inst` (instrument preset),
+  `pan` (-1..1) and `fx` (echo/reverb send multiplier); song-level `echo:{time,fb,wet,rev}`. Presets (`G.audio.INST`):
+  `lead square pulse pulse12 arp pluck flute ocarina musicbox bell celesta glock xylo harp piano epiano pizz strings tremolo
+  pad choir organ brass horn reed guitar tribass bass slapbass cello tuba timpani drums raw`. Each has an ADSR envelope,
+  optional detuned voices (chorus), lowpass with envelope/key tracking, FM, delayed vibrato. Without `inst` a default is
+  chosen from `w`, volume and register; `inst:'raw'` keeps the plain old oscillator. `v` keeps its old meaning (loudness of
+  the legacy wave). Drum channels (`w:'noise'`): C3 kick, D6 snare, C8 hat, G7 open hat, G4 tom, A7 crash, E7 rim (other
+  pitches: low = kick, mid = snare, high = hat). Global chain: SNES-like feedback echo + small convolution hall, master
+  lowpass + compressor. Lookahead scheduler (25 ms tick, 0.22 s ahead, 1.6 s when the tab is hidden); every note's nodes are
+  disconnected when it ends (`G.audio.stats().voices`).
+* **Songs from files.** `D.songs[id]={file:'music/x.ogg', loop:true, loopStart, loopEnd}` (seconds; may keep `ch` as a
+  synth fallback). Source priority when a song is played: player assignment > `song.file` > `music/` folder (`music/index.json`,
+  see `music/README.md`) > synth. Aliases share files (assigning `field_main` also covers `bgm07`). Files load async, decoded
+  into an AudioBuffer (seamless loop points; `LOOPSTART/LOOPLENGTH/LOOPEND` tags honoured), very long files stream through an
+  `<audio>` element. A file that fails to load falls back to the synth silently. Crossfade 0.7 s into/out of file tracks.
+  `config.musicFolder` = folder path (default `'music/'`) or `false` to never fetch it.
+* API (all old calls unchanged: `init play stop sfx tone noise setRate rate current muted toggleMute refreshVolume`):
+  `play(id, force, {builtin, fade, preview})`, `stop(fadeSec)`, `getVolume('bgm'|'se')` / `setVolume(k, 0..10)` (device-wide,
+  localStorage), `setUserTrack(id, blob|null, {name})`, `userTracks()`, `sourceOf(id)` → `{kind:'user'|'def'|'folder'|'synth'|'none', label}`,
+  `nowPlaying()`, `matchFile(fileName)` → song id, `renderOffline(id,{seconds,sampleRate,bgm})` → Promise<AudioBuffer> (QA).
+* **Music settings screen** (`js/music_ui.js`, `G.musicUI.open()`): field menu コンフィグ → 音楽設定, and a ♪ button under the
+  canvas on the title scene. BGM / SE volume, track list (names from `D.songNames[id]`, number from the `bgmNN` alias;
+  packs without names list all songs), per track: preview built-in / preview file / choose file / clear; bulk assign of
+  many files matched by file name (`<id>`, `bgmNN`, leading number, track name, or an id contained in the name); clear all.
+  Assigned files are stored in IndexedDB `jrpg_music/tracks` (falls back to session-only when unavailable).
+
