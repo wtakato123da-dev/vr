@@ -634,3 +634,10 @@ world with zones, boat, airship and a portal to a second world, two-floor dungeo
 * **Battle hero layout** (`js/battle.js` `heroXY`, additive): `config.battleHeroLayout={y0,y1,sp}` places the party slots
   from y0 down to at most y1 with spacing ≤ sp (default layout unchanged when absent). The main pack sets
   `{y0:160,y1:292,sp:56}` in `art_party.js` so the larger sprites stand on the ground line.
+* **Reference-style townsfolk** (`js/sprites.js`, additive): if `GAME.def.npcStyle` exists, every `type:'npc'` sprite is
+  composed from its frame templates (`heads[head][F|S|B]`, `bodies[body][F|S|B][walk 0-2]`, `cut`, fixed `pal` with `0` =
+  outline) using the same palette letters as before; `small:n` (children, dwarves, goblins) removes n torso rows;
+  `classic:true` keeps the old 16x24 part sprites. `G.gfx.npcRows(spec,dir,frame)` returns the composed rows.
+  The main pack sets it in `art_npc.js` (26 head styles, 4 bodies); NPC portraits are regenerated from the same sprites
+  (`GAME.art2.npcPortraits()`, called at the end of `art_portraits.js`). All party members and their variants use the
+  explicit-frame hero format (`HERO_DATA` in `art_party.js`, run-length rows decoded by `GAME.art2.unrle`).

@@ -209,4 +209,5 @@ for(const id of ['shiori','mirka','honest']){const SUF=['','_smile','_angry','_s
     mirka:['mirka_disguise','mirka_half','mirka_star','mirka_laugh','mirka_white','mirka_disguise_white','mirka_star_white','mirka_laugh_white'],
     honest:['honest_tea','honest_rattle','honest_white','honest_tea_white','honest_rattle_white']}[id];
   for(const a of al)for(const s of SUF)if(D.portraits[id+s]&&D.portraits[a+s])D.portraits[a+s]=D.portraits[id+s];}
+A.npcPortraits&&A.npcPortraits();
 })();

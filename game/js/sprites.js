@@ -107,7 +107,19 @@ function heroSet(d){
 /* townsfolk: head (rows 0-11) + body (rows 12-23) from GAME.def.npcHeads / npcBodies */
 const NSTEP={F:{10:"...wwx....wxx...",11:"..wwwx.........."},S:{9:"...rrs...stt....",10:"..wwx.....wxx...",11:".wwwx.....wxxx.."},B:{10:"...wwx....wxx...",11:"..wwwx.........."}};
 const NSTEP_R={F:{11:"..wwwx......x..."},S:{11:".wwx......wxx..."},B:{11:"..wwwx......x..."}};
+/* art additions: when GAME.def.npcStyle (frame templates: heads[head][F|S|B] rows, bodies[body][F|S|B][3 walk frames],
+   cut[dir] = neck row, pal = fixed colours) is present, part-system townsfolk are built from it (bigger reference-style
+   frames); `small:n` drops n torso rows (children, dwarves); `classic:true` keeps the old 16x24 parts. */
+function npcRows(d,dk,i){
+  const T=D.npcStyle;const hd=T.heads[d.head]||T.heads.short,bd=T.bodies[d.body]||T.bodies.tunic;if(!hd||!bd)return null;
+  let body=bd[dk][i];const sm=d.small||0;
+  if(sm){const cut=T.cut[dk]+(i?1:0);body=[...Array(sm)].map(()=>'.'.repeat(body[0].length)).concat(body.filter((r,y)=>!(y>cut+1&&y<=cut+1+sm)));}
+  return comp(body[0].length,body.length,body,[hd[dk],0,(i?1:0)+sm]);
+}
 function npcSet(d){
+  if(D.npcStyle&&!d.classic&&npcRows(d,'F',0)){const pal={...SK,...D.npcStyle.pal,...d.pal};
+    const mk=dk=>[0,1,0,2].map(i=>spr(npcRows(d,dk,i),pal,2,false,{ol:false}));
+    const set={front:mk('F'),side:mk('S'),back:mk('B')};set.bt=fallbackBt(set,npcRows(d,'S',0),pal);return set;}
   const pal={...SK,...d.pal};
   const head=D.npcHeads[d.head]||D.npcHeads.short,body=D.npcBodies[d.body]||D.npcBodies.tunic;
   if(!head||!body)throw new Error('npc sprite: unknown head/body '+d.head+'/'+d.body);
@@ -184,7 +196,7 @@ function drawChar(ctx,id,dir,frame,x,y,opts={}){
   if(flip){ctx.save();ctx.translate(dx+iw,dy);ctx.scale(-1,1);ctx.drawImage(img,0,0,iw,ih);ctx.restore();}else ctx.drawImage(img,dx,dy,iw,ih);
   if(opts.alpha!=null)ctx.globalAlpha=1;
 }
-G.gfx={ramp,mix:_mix,spr,flat,variants,ov,comp,OV,rotL,battleSet,heroSet,npcSet,charSet,monster,drawChar,clearCache,SK,BW,BH,
+G.gfx={ramp,mix:_mix,spr,flat,variants,ov,comp,OV,rotL,battleSet,heroSet,npcSet,npcRows,charSet,monster,drawChar,clearCache,SK,BW,BH,
   disc(g,cx,cy,r,c){g.fillStyle=c;for(let y=-r;y<=r;y+=2)for(let x=-r;x<=r;x+=2)if(x*x+y*y<=r*r)g.fillRect(cx+x,cy+y,2,2);},
 };
 /* fallback art (a plain hooded figure / a blob) so missing ids never crash */

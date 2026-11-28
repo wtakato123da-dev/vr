@@ -159,4 +159,7 @@ A.MOUTHS={
  fang:[".kkkkk.","..W...."],
  wavy:[".k.k.k.","k.k.k.k"],
 };
+
+/* run-length decoded rows (art pass 3 data): '`'+base36 n = n transparent pixels; '|' separates rows; rows padded to w */
+A.unrle=(s,w)=>s.split('|').map(r=>r.replace(/`([0-9a-z])/g,(m,c)=>'.'.repeat(parseInt(c,36))).padEnd(w,'.'));
 })();
