@@ -79,14 +79,14 @@ D.enemies.c3_jailer={...D.enemies.e37,name:'看守',sprite:'e37',lv:18,hp:420,at
 D.enemies.c3_hired={...D.enemies.e37,name:'用心棒',sprite:'e37',lv:22,hp:700,atk:80,def:36,exp:260,gold:400,jp:4,ap:3,drops:[{item:'i_bread2',rate:40}],steal:[{item:'m_taxseal',rate:40}],
   ai:[{chance:30,use:'c3_kanegane'},{use:'attack'}]};
 D.skills.c3_kanegane={name:'金貨袋ぶん回し',type:'physical',power:140,target:'enemy',fx:'slash'};
-D.enemies.c3_imp={...D.enemies.e38,name:'赤字インプ',sprite:'e38',ai:[{chance:30,use:'e_akaire_p'},{use:'attack'}]};
+D.enemies.c3_imp={...D.enemies.e38,name:'赤字インプ',sprite:'e38',atk:80,ai:[{chance:30,use:'e_akaire_p'},{use:'attack'}]};
 D.groups.g_c3_jailers={enemies:['c3_jailer','c3_jailer'],bg:'castle',music:'battle_main'};
 D.groups.g_c3_patrol={enemies:['e37','e37'],bg:'castle',music:'battle_main',lv:19};
 D.groups.g_c3_hired={enemies:['c3_hired','c3_hired'],noFlee:true,bg:'town',music:'battle_main'};
 D.groups.g_c3_storm={enemies:['e37','c3_imp','c3_imp'],noFlee:true,bg:'castle',music:'battle_main'};
 /* B08 栞の番人ブックエンド — killing one starts a two-turn countdown; the other re-shelves (revives at 50 %) its partner */
-D.enemies.c3_b08r={...D.enemies.b08,sprite:'b08',hp:3800};
-D.enemies.c3_b08l={...D.enemies.b08b,sprite:'b08b',hp:3600};
+D.enemies.c3_b08r={...D.enemies.b08,sprite:'b08',hp:2000,atk:60};
+D.enemies.c3_b08l={...D.enemies.b08b,sprite:'b08b',hp:1900,atk:58,mag:52};
 const b08Tick=()=>{const B=G.battle.B;if(!B)return false;const s=B._c3=B._c3||{};const dead=B.enemies.filter(e=>!G.battle.alive(e)),live=B.enemies.filter(G.battle.alive);
   if(dead.length===1&&live.length===1){if(s.pend==null)return true;if(B.turn>=s.pend+2)return true;}else if(s.pend!=null&&live.length===2)s.pend=null;return false;};
 D.groups.g_c3_b08={enemies:['c3_b08r','c3_b08l'],boss:true,noFlee:true,music:'boss_main',bg:'dungeon',events:[
@@ -101,7 +101,7 @@ D.skills.c3_senpuu={name:'大剣旋風',type:'physical',power:120,target:'enemie
 D.skills.c3_chuugi={name:'忠義の構え',target:'self',fx:'buff',effect:async(u)=>{u.status.c3_loyal={t:60};await G.battle.message('ガロンは 剣を 構えた！（物理攻撃に 必ず 反撃する）',1.6);}};
 D.skills.c3_ikkatsu={name:'団長の一喝',target:'enemies',fx:'debuff',screen:'quake',effect:(u,t)=>{delete t.status.haste;delete u.status.c3_loyal;}};
 D.skills.c3_gouken={name:'剛剣',type:'physical',power:150,target:'enemy',fx:'slash'};
-D.enemies.c3_b09={...D.enemies.b09,sprite:'b09',hp:6000,drops:[],ai:[{seq:['c3_senpuu','c3_chuugi','c3_ikkatsu','c3_gouken']}],
+D.enemies.c3_b09={...D.enemies.b09,sprite:'b09',hp:4300,atk:66,drops:[],ai:[{seq:['c3_senpuu','c3_chuugi','c3_ikkatsu','c3_gouken']}],
   counter:[{if:{hit:'physical',selfStatus:'c3_loyal'},use:'attack',target:'attacker',say:'甘い！'}]};
 const ktTick=()=>{const B=G.battle.B;if(!B)return false;const g=B.enemies.find(e=>e.id==='c3_b09');if(!g||!G.battle.alive(g))return false;
   if(!B.enemies.some(e=>e.id==='c3_imp'&&G.battle.alive(e)))return false;return(B._c3kt||0)<Math.floor(B.turn)&&(g._c3kt||0)<3;};
@@ -112,8 +112,8 @@ D.groups.g_c3_b09={enemies:['c3_b09','c3_imp','c3_imp'],boss:true,noFlee:true,mu
   {when:{enemyHpBelow:50,enemy:0},do:[{say:'我は……勇者の剣……\n……書いて、ある……！',who:'ガロン',face:'garon_red',pos:'top'}]},
 ]};
 /* B10 征服王オーギュスト → 赤字の大蛇 (transform on KO; the page item is handed out at the change) */
-D.enemies.c3_b10={...D.enemies.b10,sprite:'b10',hp:4600};
-D.enemies.c3_b10b={...D.enemies.b10b,sprite:'b10b',hp:8000,drops:[{item:'i_fruit_str',rate:100}]};
+D.enemies.c3_b10={...D.enemies.b10,sprite:'b10',hp:2200,atk:70};
+D.enemies.c3_b10b={...D.enemies.b10b,sprite:'b10b',hp:4200,atk:70,mag:60,drops:[{item:'i_fruit_str',rate:100}]};
 D.groups.g_c3_b10={enemies:['c3_b10'],boss:true,noFlee:true,music:'conqueror',bg:'castle',events:[
   {when:{enemyHpBelow:40,enemy:0},do:[{say:'従え……戦え……\n世界を、我が手に……',who:'征服王',face:'king_red',pos:'top'}]},
   {when:{enemyDead:0},do:[
@@ -1011,8 +1011,7 @@ function startC3(stage='start'){
   eq('milka','weapon','w_ink_rod');eq('milka','head','h_flower_pin');eq('milka','body','b_sage_robe');eq('milka','acc1','a_magic_charm');
   eq('honest','weapon','w_thief_knife');eq('honest','offhand','s_leather_buckler');eq('honest','head','h_feather_hat');eq('honest','body','b_tailcoat');eq('honest','acc1','a_leather_band');
   eq('patty','weapon','w_dip_pen');eq('patty','head','h_witch_hat');eq('patty','body','b_reporter_coat');eq('patty','offhand','s_leather_buckler');
-  const sock=(id,slot,gid)=>{try{const c=st.chars[id];const g=S.give(gid,1);const gg=Array.isArray(g)?g[0]:g;if(c.equip[slot]&&S.sockets(c.equip[slot])>0)S.socketGem(c,slot,0,gg);if(gg)gg.ap=150;}catch(e){}};
-  sock('milka','weapon','g_fire');sock('honest','weapon','g_heal');sock('shiori','weapon','g_ice');sock('patty','weapon','g_bolt');
+  const sock=(id,slot,gid)=>{try{const c=st.chars[id];const g=S.give(gid,1);const gg=Array.isArray(g)?g[0]:g;if(gg)gg.ap=150;for(const sl of [slot,'body','head','offhand','weapon']){const e=c.equip[sl];if(e&&S.sockets(e)>0&&!(e.gems||[]).some(Boolean)){S.socketGem(c,sl,0,gg);break;}}}catch(e){}};
   for(const j of ['swordsman','guardian','priest','curser','thief','monk','hunter','bard','alchemist'])if(!st.jobs.includes(j))st.jobs.push(j);
   S.give('i_bread',8);S.give('i_bread2',4);S.give('i_ink',4);S.give('i_bell',3);S.give('i_antidote',3);S.give('i_eyedrop',2);S.give('i_candy',2);S.give('i_salt',2);
   for(const id of ['k_edict','k_yakufuda1','k_yakufuda2','k_disguise','k_ferry','k_memo'])S.give(id,1);
@@ -1051,6 +1050,8 @@ function startC3(stage='start'){
     for(const id of ['trs_thunder','trs_mimic','trs_court','trs_seal','roof_cape'])st.opened[id]=true;}
   if(k>=10)S.setLevel(st.chars.lisette,Math.max(20,LV-1));
   if(k>=12){F('f_c3_garon');eq('lisette','head','h_knight_helm',{plus:2});}
+  for(const e of st.equips)for(let i=0;i<(e.gems||[]).length;i++)if(e.gems[i]){st.gems.push(e.gems[i]);e.gems[i]=null;}
+  sock('milka','weapon','g_fire');sock('honest','weapon','g_heal');sock('shiori','weapon','g_ice');sock('patty','weapon','g_bolt');if(k>=4)sock('lisette','weapon','g_heal');
   for(const c of S.roster())S.healChar(c);
   const POS=[['castle_b1',15,4,'down'],['castle_b1',15,9,'down'],['castle_1f',5,24,'up'],['castle_2f',28,20,'left'],['forest_path',12,22,'up'],
     ['shrine_1f',14,21,'up'],['shrine_2f',15,24,'up'],['shrine_3f',9,16,'up'],['forest_path',12,18,'down'],['capital',18,26,'up'],['castle_1f',19,27,'up'],
