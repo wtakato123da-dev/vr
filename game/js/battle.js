@@ -119,7 +119,8 @@ function layoutEnemies(B,grp){
     if(g.x!=null){e.x=g.x;e.y=g.y;}else if(n===1&&e.boss){e.x=160;e.y=150;}else{e.x=sl[i][0];e.y=sl[i][1];}
     e.bx=e.x;e.by=e.y;});
 }
-function heroXY(i,u){const B=BT.B;const n=B.heroes.length;const sp=n>4?50:62,y0=n>4?100:110;const back=(u.row==='back')!==!!B.backAttack;return[392+i*18+(back?28:0),y0+i*sp];}
+function heroXY(i,u){const B=BT.B;const n=B.heroes.length;const HL=D.config.battleHeroLayout;let sp=n>4?50:62,y0=n>4?100:110;
+  if(HL){y0=HL.y0;sp=n>1?Math.min(HL.sp,(HL.y1-HL.y0)/(n-1)):0;}const back=(u.row==='back')!==!!B.backAttack;return[392+i*18+(back?28:0),y0+i*sp];}
 function heroPos(u){const i=BT.B.heroes.indexOf(u);const[x,y]=heroXY(i,u);return[x+u.ox+16,y-20];}
 function unitPos(u){return u.side==='hero'?heroPos(u):[u.x,u.y];}
 

@@ -631,3 +631,6 @@ world with zones, boat, airship and a portal to a second world, two-floor dungeo
   field frames and 60x42 battle poses built from a supplied reference sheet; `mirka` and `honest` share that skeleton (same sizes, `poseAnchor` [30,41]).
   The data is generated (`TRIO` in `art_party.js`); portraits for the three come from the same art via
   `GAME.art2.trioPortraits()` (called from `art_portraits.js`).
+* **Battle hero layout** (`js/battle.js` `heroXY`, additive): `config.battleHeroLayout={y0,y1,sp}` places the party slots
+  from y0 down to at most y1 with spacing ≤ sp (default layout unchanged when absent). The main pack sets
+  `{y0:160,y1:292,sp:56}` in `art_party.js` so the larger sprites stand on the ground line.
