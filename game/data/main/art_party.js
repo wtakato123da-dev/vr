@@ -985,6 +985,361 @@ variant('kaito_lv99','kaito',{pal:{x:'#fff6c0',w:'#f0c040',i:'#8a9cff',f:'#5a8cf
  npc('kaito_uniform','armor',{a:'#5a5a6c',b:'#3c3c4c',c:'#2a2a38',d:'#1a1a24',e:'#4a4a5c',f:'#34343e',g:'#24242e',h:'#16161e',u:'#ffe080',v:'#b89030',r:'#3a3a48',s:'#2a2a36',t:'#1c1c26',w:'#6a4a30',x:'#3a2818'});
  npc('kaito_casual','tunic',{e:'#9ad0a8',f:'#5aa874',g:'#3a7a52',h:'#1e4a30',u:'#f4f4f4',v:'#c0c0c8',r:'#6a8ac8',s:'#46609c',t:'#2c3e6c',w:'#f4f4f4',x:'#9a9aa8'});}
 
+D.sprites.honest_v1=D.sprites.honest;
+/* ======================================================================================================
+   Starting trio, redrawn (art pass 2): hand-placed flat shading (light from the upper left, shadows shifted toward
+   violet, highlights toward warm yellow), hand-drawn coloured outlines (engine outline off: opt {ol:false}).
+   Each character = parts (head per direction + body) composed into full frames; walk steps bob the body 1 px.
+   Format: type 'hero' with `frames` + `poses` (see ENGINE.md "Art additions").
+   ====================================================================================================== */
+const C16=(...a)=>G.gfx.comp(16,24,...a),C28=(...a)=>G.gfx.comp(28,26,...a);
+/* walk frame: the stand frame dropped 1 px (bob), with new feet rows */
+const bob=(fr,feet)=>{const s=['................',...fr.slice(0,23)];for(const k in feet)s[k]=feet[k];return s;};
+const P2=G.gfx.OV;
+function hero2(id,o){
+  const spec={type:'hero',pal:{...SK,...o.pal},opt:{ol:false},F:o.front[0],S:o.side[0],B:o.back[0],
+    frames:{front:o.front,side:o.side,back:o.back},poses:o.poses,parts:o.parts||{},battle:{side:o.side[0]}};
+  D.sprites[id]=spec;REG.push(id);return spec;}
+
+/* ---------- 1. SHIORI — mass-produced soldier: big round leather kettle helm whose brim shades the eyes (two dots
+   glint in the shadow), rosy cheeks, cream quilted gambeson, belt, brown boots, red bookmark ribbon streaming. ---------- */
+const SHI2_PAL={A:'#fff0b8',B:'#e8b468',C:'#bc7a44',D:'#6e3a34',E:'#fff6dc',F:'#d8b88c',H:'#3a3050',
+ 1:'#fff2e2',2:'#ffd8b8',3:'#f0a890',4:'#b4646a',5:'#c88478',6:'#6a2c48',R:'#ff9488',k:'#7a2a3a',
+ a:'#fffaea',b:'#f0dfb4',c:'#c8a77c',d:'#7a5848',n:'#9a5c3c',o:'#5e3430',
+ r:'#ff7484',s:'#e0344c',t:'#981c44',p:'#a49cb4',q:'#625a7a',v:'#b0744a',x:'#74442e',z:'#40242a',G:'#f0c050',W:'#f4f6ff',V:'#9aa4c8'};
+const SHI2_HELM=[
+"................",
+".....DDDDDD.....",
+"...DDAAABBBDD...",
+"..DAAABBBBBBCD..",
+"..DAABBBBBBBCD..",
+".DAABBBBBBBBCCD.",
+".DABBBBBBBBBCCD.",
+".DBBBBBBBBBCCCD.",
+"DEEFEEEEEEFEEFFD",
+"DDFFFFFFFFFFFFDD"];
+const SHI2_HF=[...SHI2_HELM,
+"..H5555555555H..",
+"..H2262222622H..",
+"..4R22222222R4..",
+"...4222k32223...",
+"....44333344...."];
+const SHI2_BF=[
+".............s..",
+"...dbaabbbbcdsr.",
+"..dbaabbcbbbcdst",
+".dbaabbbcbbbccd.",
+".d2dbbbbcbbbd3d.",
+"..dnnnnGGnnnod..",
+"...dbbbcbbbcd...",
+"...qppq..qppq...",
+"...xvvx..xvvx...",
+"..zxxxz..zxxxz.."];
+const SHI2_HS=[
+"................",
+"......DDDDDD....",
+"....DDAAABBBDD..",
+"...DAAABBBBBBCD.",
+"...DAABBBBBBBCD.",
+"..DAABBBBBBBBCCD",
+"..DABBBBBBBBBCCD",
+"..DBBBBBBBBBBCCD",
+"DEEEFEEEEEEFEFFD",
+"DDFFFFFFFFFFFFDD",
+"..555555HHHHD...",
+".22622222HHH....",
+".1R2222HHH......",
+"..k22234H.......",
+"...43334........"];
+const SHI2_BS=[
+"..........ss....",
+"....dbbbbcdrsst.",
+"....dabbbcd..st.",
+"....dab2bcd.....",
+"....da23bcd.....",
+"....dnnGnod.....",
+"....dbbbccd.....",
+"....qpp.pq......",
+"....xvvxvx......",
+"...zxxxxxxz....."];
+const SHI2_HB=[...SHI2_HELM,
+"..DCCCCCCCCCCD..",
+"...HHHHHHHHHH...",
+"....HHHHHHHH...."];
+const SHI2_BB=[
+"....ddsrrscd....",
+"...dbbsrrsccd...",
+"..dbabbsrcbccd..",
+".dbabbbrscbcbcd.",
+".d3dbbbsrbbcd3d.",
+"..dnnnnsnnnod...",
+"...dbbbrsbcbd...",
+"...qppq.tqppq...",
+"...xvvx..xvvx...",
+"..zxxxz..zxxxz.."];
+function shioriSet(o={}){
+  const HF=o.HF||SHI2_HF,HS=o.HS||SHI2_HS,HB=o.HB||SHI2_HB,BF=o.BF||SHI2_BF,BS=o.BS||SHI2_BS,BB=o.BB||SHI2_BB;
+  const F0=C16([BF,0,14],[HF,0,0]),S0=C16([BS,0,14],[HS,0,0]),B0=C16([BB,0,14],[HB,0,0]);
+  const fFeet=[{21:"...qppq..qppq...",22:"..zxvvx..qppq...",23:"...zzz...xvvx..."},{21:"...qppq..qppq...",22:"...qppq..xvvxz..",23:"...xvvx...zzz..."}];
+  const front=[F0,bob(F0,fFeet[0]),bob(F0,fFeet[1])],back=[B0,bob(B0,fFeet[0]),bob(B0,fFeet[1])];
+  const side=[S0,bob(S0,{21:"...qpp...pq.....",22:"..zxvx...xvx....",23:".zxxxz...zxxz..."}),bob(S0,{21:"....qppqq.......",22:"....xvvxx.......",23:"...zxxxxz......."})];
+  // battle (28x26, body at x10,y2; faces left)
+  const HSh=G.gfx.ov(HS,{11:".22222222HHH....",12:".1R2k22HHH......",13:"..222234H.......",14:"...4kk4........."});
+  const HSv=G.gfx.ov(HS,{13:"..kk2234H......."});
+  const sw=(x,y,dir)=>dir==='down'?P2([x+1,y,'G'],[x,y+1,'GxG'],[x+1,y+2,'W'],[x,y+3,'WV'],[x,y+4,'W'],[x-1,y+5,'WV'],[x-1,y+6,'V']):null;
+  const stand=C28([S0,10,2],P2([15,18,'xG'],[14,19,'GxG'],[13,20,'WV'],[12,21,'WV'],[11,22,'WV'],[10,23,'WV'],[9,24,'V']));
+  const step=C28([side[1],10,2],P2([15,19,'xG'],[14,20,'GxG'],[13,21,'WV'],[12,22,'WV'],[11,23,'WV'],[10,24,'V']));
+  const BSa=G.gfx.ov(BS,{2:"....dabbbcd..st.",3:"..22dbbbbcd.....",4:"....dabbbcd....."});
+  const attack=C28([BSa,8,17],[HS,8,3],P2([0,19,'VVVVVWW'],[0,20,'.WWWWWV'],[7,18,'G'],[7,19,'x'],[7,20,'G'],[8,19,'..']),P2([9,19,'2']));
+  const BSc=G.gfx.ov(BS,{2:"....dabbbcd..st.",3:"....dbbbbcd.....",4:"....dabbbcd....."});
+  const cast=C28([BSc,10,16],[HS,10,2],P2([12,0,'W'],[11,1,'WV'],[11,2,'WV'],[11,3,'WV'],[11,4,'WV'],[11,5,'WV'],[11,6,'WV'],[10,7,'GxG'],[11,8,'x'],[11,9,'2'],[11,10,'2'],[12,11,'b'],[13,12,'b'],[13,13,'b'],[14,14,'b'],
+    [6,1,'G'],[16,3,'G'],[8,5,'a']));
+  const hurt=C28([S0,12,3],[HSh,12,3],P2([17,20,'xG'],[16,21,'GxG'],[15,22,'WV'],[14,23,'WV'],[13,24,'V']),P2([25,4,'W'],[24,5,'VW']));
+  const kneelB=["....dbbbbcdrsst.","...2dabbbcd..st.","....dabbbccd....","...dnnGnoqqp....","..qppppqxvvx....",".zxxxxxzxxxxz..."];
+  const kneel=C28([kneelB,10,20],[HS,10,6],P2([13,21,'xG'],[12,22,'GxG'],[11,23,'WV'],[10,24,'WV'],[9,25,'V']));
+  const ko=C28(P2(
+    [3,15,'.DDDDDD'],[1,16,'.DDAAABBDD'],[0,17,'.DAABBBBBCDD'],[0,18,'DABBBBBBBBCD..ss'],[0,19,'DBBBBBBBBBCDdbbbbcdrsst'],[0,20,'DEEFEEEEEEDdbaabbbbbcddqpp'],
+    [0,21,'DDFFFFFFFFDdbbbbbbbbcdqppqx'],[1,22,'.DD555DDDzdnnGnnnod.xvvxz'],[3,23,'.4k3...aa.WWWWWWWV...zz'],[13,24,'..']));
+  const victory=C28([BSc,10,16],[HSv,10,2],P2([12,9,'2'],[12,10,'22'],[13,11,'bb'],[14,12,'bb'],[14,13,'b'],[14,14,'b']),P2([15,20,'xG'],[14,21,'GxG'],[13,22,'WV'],[12,23,'WV'],[11,24,'V']));
+  const victory2=C28([BSc,10,16],[HSv,10,2],P2([11,10,'2'],[12,9,'2'],[12,10,'2'],[13,11,'bb'],[14,12,'bb'],[14,13,'b'],[14,14,'b']),P2([7,4,'G'],[19,1,'y']),P2([15,20,'xG'],[14,21,'GxG'],[13,22,'WV'],[12,23,'WV'],[11,24,'V']));
+  const item=C28([BSa,10,16],[HS,10,2],P2([11,18,'2']));
+  const defend=C28([S0,11,2],P2([12,13,'W'],[12,14,'WV'],[12,15,'WV'],[12,16,'WV'],[12,17,'WV'],[12,18,'WV'],[11,19,'GxG'],[12,20,'x'],[13,20,'2']));
+  return{front,side,back,poses:{stand,step,attack,cast,kneel,ko,hurt,victory,victory2,item,defend}};
+}
+hero2('shiori',{pal:SHI2_PAL,...shioriSet()});
+
+/* ---------- 2. MIRKA — tiny demon queen: long silver hair, curled black horns, big gold eyes, one fang,
+   oversized crimson cape dragging on the ground, gold clasp, black dress. Weapon: little black-gold sceptre. ---------- */
+const MIR2_PAL={K:'#2c2240',J:'#4e4268',I:'#8a7aa8',D:'#5c5898',C:'#9c9ad0',B:'#d4d4f0',A:'#fbfaff',
+ 1:'#fff4e8',2:'#ffdcc4',3:'#f4b0a0',4:'#c0707a',k:'#3a1630',w:'#ffffff',y:'#ffd648',Y:'#d08420',b:'#ff9a9c',m:'#a03050',
+ r:'#ff6870',s:'#d8304c',t:'#9c1c44',u:'#5c1238',g:'#fff0a0',G:'#e0a030',e:'#6a6090',f:'#443c64',h:'#2a2440',v:'#c8a0ff',V:'#8a5ae0'};
+const MIR2_HORNS=[
+".KK..........KK.",
+"KIK..........KIK",
+"KIK..........KJK",
+"KIJK..DDDD..KJJK",
+".KJJKDBAABBKJJK."];
+const MIR2_HF=[...MIR2_HORNS,
+"..DBAAABBBBBCD..",
+".DBBAABBBBBBCCD.",
+".DBBBBBBBBBBCCD.",
+"DBBBCBBBBCBBCCBD",
+"DBBB2BBCCBB2BCBD",
+"DBC2kkk22kkk2CBD",
+"DBC2kwY22wYk2CBD",
+"DBC2kyY22yYk2CBD",
+"DCBb2yy22yy2bBCD",
+"DCB2222mm2223BCD",
+".DCB4333w334BCD.",
+"DC............CD",
+"DC............CD",
+".D............D."];
+const MIR2_BF=[
+"..usrsgGGgsttu..",
+"..usrsefffsttu..",
+".usrs2efff2sttu.",
+".usrsseffhssttu.",
+".usrsseffhssttu.",
+"usrrsseffhsstttu",
+"usrrss.hh.sstttu",
+"uuuuuu.hh.uuuuuu"];
+const MIR2_HS=[
+"....KK..........",
+"...KIK..........",
+"...KIK..........",
+"...KIJK...DD....",
+"....KJJKDBBBDD..",
+"....DDBBAABBBBD.",
+"...DBBAAABBBBBCD",
+"..DBBAABBBBBBBCD",
+"..DBBBBBBBBBBCCD",
+".DBBBBBBBBCBBCCD",
+".DB2BB2BBCBBBCCD",
+".2kkk22DCBBBBCCD",
+".2wYk22DCBBBBCCD",
+".2yYk22DCBBBBCCD",
+".1yy2b2DCBBBCCCD",
+".4m222DCBBBBCCD.",
+"..4w3.DCBBBCCD..",
+".......DCBBCD...",
+"........DCCD....",
+".........DD....."];
+const MIR2_BS=[
+"...ffGgrsstu....",
+"...eff2rssttu...",
+"...efffursssttu.",
+"...efffursssttu.",
+"...efffurssssttu",
+"..effhursssstttu",
+"...hh.ursssstttu",
+"..hhh.uuuuuuuuuu"];
+const MIR2_HB=[...MIR2_HORNS,
+"..DBAAABBBBBCD..",
+".DBBAABBBBBBCCD.",
+".DBBBBBBBBBBCCD.",
+"DBBBBBBBBBBBBCBD",
+"DBBBBBBBBBBBCCBD",
+"DBCBBBBBBBBBCCBD",
+"DBCBBBBBBBBCBCBD",
+"DCBCBBBBBBCBCBCD",
+"DCBCBBBBBBCBCBCD",
+"DCBCBBBBBCBCBCCD",
+".DCBBBBBBCBCBCD.",
+"..DCBBBBCBCBCD..",
+"...DCBBCBCBCD...",
+"....DCCCCCCD....",
+".....DDDDDD....."];
+const MIR2_BB=[
+"..usrssssstttu..",
+"..usrssssstttu..",
+".usrrssssssttu..",
+".usrrssssssttu..",
+".usrrsssssstttu.",
+"usrrsssssssstttu",
+"usrrsssssssstttu",
+"uuuuuuuuuuuuuuuu"];
+function mirkaSet(o={}){
+  const HF=o.HF||MIR2_HF,HS=o.HS||MIR2_HS,HB=o.HB||MIR2_HB,BF=o.BF||MIR2_BF,BS=o.BS||MIR2_BS,BB=o.BB||MIR2_BB;
+  const F0=C16([BF,0,16],[HF,0,0]),S0=C16([BS,0,16],[HS,0,0]),B0=C16([BB,0,16],[HB,0,0]);
+  const front=[F0,bob(F0,{22:"usrrsshh..sstttu",23:"uuuuuhh...uuuuuu"}),bob(F0,{22:"usrrss..hhsstttu",23:"uuuuuu...hhuuuuu"})];
+  const side=[S0,bob(S0,{22:"..hh..ursssstttu",23:".hhh..uuuuuuuuuu"}),bob(S0,{22:"....hhursssstttu",23:"...hhhuuuuuuuuuu"})];
+  const back=[B0,bob(B0,{22:"usrrsssssssstttu",23:"uuuuuuuuuuuuuuu."}),bob(B0,{22:"usrrsssssssstttu",23:".uuuuuuuuuuuuuuu"})];
+  const HSh=G.gfx.ov(HS,{11:".2k2222DCBBBBCCD",12:".22k222DCBBBBCCD",13:".2k2222DCBBBBCCD",15:".4mm22DCBBBBCCD."});
+  const HSv=G.gfx.ov(HS,{11:".2222222DCBBBBCCD".slice(0,16),12:".2kkk22DCBBBBCCD",13:".k222k2DCBBBBCCD",14:".1222b2DCBBBCCCD",15:".4mm22DCBBBBCCD.",16:"..4mw3DCBBBCCD.."});
+  const scep=(x,y)=>P2([x,y,'.g.'],[x,y+1,'gsG'],[x,y+2,'.G.'],[x+1,y+3,'J'],[x+1,y+4,'J'],[x+1,y+5,'K'],[x+1,y+6,'K'],[x+1,y+7,'K']);
+  const stand=C28([S0,10,2],scep(10,14),P2([10,19,'.22']));
+  const step=C28([side[1],10,2],scep(10,15),P2([10,20,'.22']));
+  const attack=C28([S0,8,2],P2([2,18,'.g'],[0,19,'vgsGKKKJJ22f'],[2,20,'.g'],[0,17,'V'],[0,21,'V']));
+  const cast=C28([S0,10,2],P2([9,0,'.g.'],[9,1,'gsG'],[9,2,'.G.'],[10,3,'J'],[10,4,'J'],[10,5,'K'],[10,6,'K'],[10,7,'2'],[10,8,'2'],[10,9,'f'],[11,10,'f'],[7,0,'v'],[13,1,'V'],[6,3,'V'],[12,5,'v']));
+  const hurt=C28([C16([BS,0,16],[HSh,0,0]),12,3],P2([24,6,'w'],[25,7,'w']));
+  const kneelB=["...ff2rssttu....","..efffursssttu..","..hhffurssssttu.",".hhh.uuuuuuuuuuu"];
+  const kneel=C28([kneelB,10,22],[HS,10,4],scep(9,15),P2([10,21,'22']));
+  const ko=C28(P2([1,16,'..KKK'],[0,17,'.KIJJK'],[0,18,'.KJKIJKDDDD'],[0,19,'..KKJDBBAABBDD'],[0,20,'..DBBAABBBBBBCDrsssst'],[0,21,'.DBBABBBBBBBBCDurssssttu'],
+    [0,22,'DBBBBBBBBBBBCCDursssssttu'],[0,23,'DCBBBBBBBBCCDDuuursssstttu'],[1,24,'DDCCCCCDDD..hhuuuuuuuuuu'],[2,25,'..DDDDD.......']));
+  const capeFlare=P2([24,17,'tu'],[24,18,'sttu'],[24,19,'ssttu'],[24,20,'sssttu'],[25,21,'sstt'],[26,22,'tu']);
+  const victory=C28([C16([BS,0,16],[HSv,0,0]),10,2],capeFlare,P2([9,17,'22'],[10,18,'2ff'],[11,19,'ff']));
+  const victory2=C28([C16([BS,0,16],[HSv,0,0]),10,1],capeFlare,P2([9,16,'22'],[10,17,'2ff'],[11,18,'ff']),P2([6,12,'y'],[5,14,'w']));
+  const item=C28([S0,10,2],P2([9,18,'22f']));
+  const defend=C28([S0,11,2],P2([8,12,'.g.'],[8,13,'gsG'],[8,14,'.G.'],[9,15,'J'],[9,16,'J'],[9,17,'2'],[10,18,'2f']));
+  return{front,side,back,poses:{stand,step,attack,cast,kneel,ko,hurt,victory,victory2,item,defend}};
+}
+hero2('mirka',{pal:MIR2_PAL,...mirkaSet()});
+
+/* ---------- 3. HONEST — tall skeleton butler: big round skull, glowing pin-point eyes, gold monocle on his right
+   socket (chain to the waistcoat), white shirt + red bow tie, tailcoat, white gloves. Weapon: silver teapot. ---------- */
+const HON2_PAL={A:'#ffffff',B:'#f2ead8',C:'#d0c0a4',D:'#7c6a6c',k:'#2a2038',g:'#9ff4ff',G:'#ffd860',H:'#b08430',
+ e:'#6e6ea4',f:'#44446e',h:'#262644',w:'#ffffff',S:'#c8cce4',R:'#e8344c',T:'#a01c3c',x:'#2e2e4c',
+ i:'#ffffff',j:'#d4d8ea',l:'#9a9eba',m:'#5e6284',n:'#d88a3a',o:'#eef6ff'};
+const HON2_HF=[
+".....DDDDDD.....",
+"...DDAAABBBDD...",
+"..DAABBBBBBBCD..",
+".DAABBBBBBBBBCD.",
+".DABBBBBBBBBBCD.",
+"DABGGGBBBBBBBCCD",
+"DBGkkkGBBBkkkCCD",
+"DBGkgkGBBkkgkCCD",
+"DBGkkkGBBkkkkCCD",
+".DBGGGBkkBBBCCD.",
+"..DBHBBBBBBBCD..",
+"...DHkBkBkBCD...",
+"....HDCCCCCD...."];
+const HON2_BF=[
+".....hwRRwh.....",
+"...hfewRRwffh...",
+"..hfeewSSwfffh..",
+"..hfehwSSwhfxh..",
+"..hfehfwwfhfxh..",
+"..wSh.effh.hSw..",
+"..SS.feffhh.SS..",
+".....ef..fh.....",
+".....ef..fh.....",
+".....ef..fh.....",
+"....hhh..hhh...."];
+const HON2_HS=[
+".....DDDDDD.....",
+"...DDAAABBBDD...",
+"..DAABBBBBBBCD..",
+".DAABBBBBBBBBCD.",
+".DABBBBBBBBBBCD.",
+"DGGGBBBBBBBBBCCD",
+"GkkkGBBBBBBBCCCD",
+"GkgkGBBBBBBCCCD.",
+"GkkkGBBBBBBCCD..",
+".GGGBBBBBBCCD...",
+"..kBBBBBCCDD....",
+"..DkBkBCDD......",
+"...DCCCD........"];
+const HON2_BS=[
+"......hwfh......",
+".....RwSefh.....",
+".....wSeffh.....",
+".....wSefffh....",
+".....Sefxffhh...",
+".....hfwSfhhhh..",
+".....hfSSfhhh...",
+"......effh..h...",
+"......effh......",
+"......effh......",
+".....hhhhh......"];
+const HON2_HB=[
+".....DDDDDD.....",
+"...DDAAABBBDD...",
+"..DAABBBBBBBCD..",
+".DAABBBBBBBBBCD.",
+".DABBBBBBBBBBCD.",
+"DABBBBBBBBBBBCCD",
+"DBBBBBBBBBBBBCCD",
+"DBBBBBBBBBBBBCCD",
+"DBBBBBBBBBBBCCCD",
+".DBBBBBBBBBCCCD.",
+"..DCBBBBBBCCD...",
+"...DDCCCCCDD....",
+".....DCCD......."];
+const HON2_BB=[
+".....hfffh......",
+"...hfeffffffh...",
+"..hfeefffffffh..",
+"..hfeefffffxxh..",
+"..hfeefffffxxh..",
+"..wSheffffhhSw..",
+"..SS.effffh.SS..",
+".....efhefh.....",
+".....ef..fh.....",
+".....ef..fh.....",
+"....hhh..hhh...."];
+function honestSet(o={}){
+  const HF=o.HF||HON2_HF,HS=o.HS||HON2_HS,HB=o.HB||HON2_HB,BF=o.BF||HON2_BF,BS=o.BS||HON2_BS,BB=o.BB||HON2_BB;
+  const F0=C16([BF,0,13],[HF,0,0]),S0=C16([BS,0,13],[HS,0,0]),B0=C16([BB,0,13],[HB,0,0]);
+  const ff=[{21:".....ef..fh.....",22:"....hhh..fh.....",23:".........hhh...."},{21:".....ef..fh.....",22:".....ef.hhh.....",23:"....hhh........."}];
+  const front=[F0,bob(F0,ff[0]),bob(F0,ff[1])],back=[B0,bob(B0,ff[0]),bob(B0,ff[1])];
+  const side=[S0,bob(S0,{20:".....ef.fh......",21:"....ef...fh.....",22:"...hhh....fh....",23:"..........hhh..."}),bob(S0,{20:"......effh......",21:"......effh......",22:".....hhhfh......",23:"......hhhh......"})];
+  const pot=(x,y)=>P2([x+2,y,'.ll'],[x,y+1,'l.ijjl'],[x+1,y+2,'iijjlm'],[x+2,y+3,'jjlm'],[x+3,y+4,'mm']);
+  const stand=C28([S0,10,2],pot(10,17),P2([16,18,'wS']));
+  const step=C28([side[1],10,2],pot(10,18),P2([16,19,'wS']));
+  const attack=C28([S0,8,2],P2([0,12,'o'],[1,13,'o.o'],[4,15,'.ll'],[2,16,'l.ijjl'],[3,17,'iijjlwS'],[4,18,'jjlm'],[5,19,'mm'],[1,17,'n'],[0,18,'n'],[0,19,'nn'],[1,20,'n']));
+  const cast=C28([S0,10,2],P2([9,0,'o.o'],[10,1,'o'],[11,2,'.ll'],[9,3,'l.ijjl'],[10,4,'iijjlm'],[11,5,'jjlm'],[12,6,'wS'],[13,7,'S'],[14,8,'e'],[14,9,'e'],[15,10,'e']));
+  const HSh=G.gfx.ov(HS,{7:"GkkkGBBBBBBCCCD.",10:"..kBBBBBCCDD....",11:"..DkBkBCDD......",12:"..kkk...........",13:"..DkBkBCDD......"});
+  const hurt=C28([BS,12,16],[HS,13,1],P2([12,12,'.'],[24,2,'B'],[26,4,'B']),P2([11,13,'DkBkB']));
+  const kneelB=[".....RwSefh.....","....SwSeffhh....","...wSefxffhhh...","....hfeeffhh....","...effffffhh....","..hhhh.hhhhh...."];
+  const kneel=C28([kneelB,10,20],[HS,10,7],pot(8,20));
+  const ko=C28(P2([0,17,'...DDDD'],[0,18,'.DAABBCD'],[0,19,'DGGGBBBCD'],[0,20,'GkgkGBBCD..hhhhh'],[0,21,'.GGGBBCD.hfeffffhh.CBC'],[1,22,'.DkBkD.wSeffffffhhBC.CB'],
+    [3,23,'.....SSfffffffhhh.BC'],[6,24,'.BCB..hhhhhh..CB']));
+  const bowH=HS.map(r=>r);
+  const victory=C28([BS,10,15],[HS,6,4],P2([16,17,'wS']),pot(19,17));
+  const victory2=C28([S0,10,2],pot(10,17),P2([16,18,'wS']),P2([7,6,'o'],[6,4,'o'],[8,2,'o']));
+  const item=C28([S0,10,2],P2([9,18,'wS']));
+  const defend=C28([S0,11,2],P2([10,15,'wS'],[10,16,'SS']));
+  return{front,side,back,poses:{stand,step,attack,cast,kneel,ko,hurt,victory,victory2,item,defend}};
+}
+hero2('honest',{pal:HON2_PAL,...honestSet()});
+
+/* variants that are pure palette / strip changes follow the redrawn trio; overlay-based variants keep the previous art */
+{const mapH=(b,fn)=>({...b,F:fn(b.F),S:fn(b.S),B:fn(b.B),frames:{front:b.frames.front.map(fn),side:b.frames.side.map(fn),back:b.frames.back.map(fn)},
+   poses:Object.fromEntries(Object.entries(b.poses).map(([k,v])=>[k,fn(v)]))});
+ D.sprites.shiori_noribbon=mapH(D.sprites.shiori,r=>strip(r,'rst'));
+ D.sprites.shiori_gold={...D.sprites.shiori,pal:{...D.sprites.shiori.pal,r:'#ffe68a',s:'#e8243c',t:'#c08a1c'}};}
+
 /* ======================================================================================================
    Chapter-6 white line-art versions of every party sprite: `<id>_white`
    ====================================================================================================== */

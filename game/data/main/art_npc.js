@@ -61,7 +61,7 @@ npc('tr_goblin','goblin','tunic',{...SKIN_GREEN,a:'#c8c8d4',b:'#9a9aaa',c:'#6a6a
 npc('tr_orc','goblin','armor',{1:'#c8b890',2:'#a89060',3:'#7a6438',4:'#4a3a1e',a:'#8a8a9a',b:'#6a6a7a',c:'#4a4a5a',d:'#2a2a3a',y:'#ff6040',...cl('#8a6a4a','#6a4a30','#4a321e','#2c1c10'),u:'#c0a070',v:'#806040',...LEG_BR,...SH_BR});
 npc('tr_mummy','mummy','robe',{a:'#fffaf0',b:'#e8dcc4',c:'#bcac90',d:'#847458',y:'#ffe080',...cl('#fffaf0','#e8dcc4','#bcac90','#847458'),u:'#d8c8a8',v:'#a89878',...SH_BR});
 npc('tr_zombie','mummy','tunic',{1:'#c8e0b0',2:'#98b880',3:'#6a8858',4:'#405834',a:'#f0ead8',b:'#d0c8b0',c:'#a09880',d:'#6a6450',y:'#ff6a6a',...cl('#8a9a7a','#6a7a5a','#4a5a3e','#2c3a24'),u:'#f0ead8',v:'#b0a890',...legs('#6a6a7a','#4a4a5a','#2e2e3e'),...SH_BR});
-{const b=D.sprites.honest;D.sprites.tr_skeleton={...b,pal:{...b.pal,y:'#ece0c8',u:'#ece0c8',e:'#a88a6a',f:'#7a5e44',g:'#54402c',h:'#30241a',r:'#8a6a4a',s:'#d8c8a8',t:'#a89878',w:'#ece0c8',x:'#c4b292'}};REG.push('tr_skeleton');}
+{const b=D.sprites.honest_v1||D.sprites.honest;D.sprites.tr_skeleton={...b,pal:{...b.pal,y:'#ece0c8',u:'#ece0c8',e:'#a88a6a',f:'#7a5e44',g:'#54402c',h:'#30241a',r:'#8a6a4a',s:'#d8c8a8',t:'#a89878',w:'#ece0c8',x:'#c4b292'}};REG.push('tr_skeleton');}
 /* blob-shaped troupe members are drawn with the toolkit */
 function blobSprite(id,draw,pal,w=16,h=24){
   const mk=dir=>{const p=A.pix(w,h);draw(p,dir,0);return p.rows();},mk2=dir=>{const p=A.pix(w,h);draw(p,dir,1);return p.rows();};

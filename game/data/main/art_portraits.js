@@ -159,3 +159,94 @@ one('narrator',{pal:{s:R('#ffffff'),c:R('#7a3a2a'),E:'#1a1424',e:'#1a1424',L:'#1
 /* generic white-world fallbacks for named NPCs */
 for(const k of Object.keys(D.portraits)){if(D.sprites[k+'_white']&&!D.portraits[k+'_white'])D.portraits[k+'_white']=D.portraits[k];}
 })();
+/* ===================== art pass 2: redrawn portraits for the starting trio =====================
+   Flat hand-placed tones (warm highlights, violet shadows), big glossy anime eyes; the engine adds a soft coloured
+   outline. Same ids and expressions as before (+ the character extras). */
+(()=>{
+const G=window.GAME,D=G.def,A=G.art2;
+const SKP={s:'#ffe4cc',S:'#f7c4a8',T:'#e59a8c',b:'#ff9aa0',k:'#5a2034',M:'#c8485a',W:'#ffffff',z:'#ffffff'};
+/* eye 7x7 stamps (left eye; mirrored for the right). E iris, e iris dark, z shine, L lash, l lower lid */
+const EY={
+ normal:["..LLLL.",".LLLLLL","LzzEEeL","LzEEEeL","LEEEeeL",".EEeeE.","..llll."],
+ smile:[".......",".......","..LLL..",".L...L.","L.....L",".......","......."],
+ angry:["L......",".LL....","LLLLLLL","LzEEEeL","LEEEeeL",".EEeeE.","..llll."],
+ surprise:["..LLL..",".L...L.","L.zE..L","L.EeE.L","L..E..L",".L...L.","..LLL.."],
+ sad:["....LL.","..LL...",".LLLLLL","LzzEEeL","LEEEeeL",".EEeeE.","..llll."],
+ serious:[".......",".......","LLLLLLL","LzEEEeL","LEEEeeL",".EEeeE.","..llll."],
+ smug:[".......",".......",".......","LLLLLLL","LzEEeeL",".EEeeE.","..llll."],
+ teary:["..LLLL.",".LLLLLL","LzzEEeL","LzEEEeL","LEEEeeL","zEEeeEz","zzllllz"],
+ pout:["L......",".LL....","..LLLLL",".LLLLLL","LzEEeeL",".EEeeE.","..llll."],
+ laugh:[".......","L.....L",".L...L.","..LLL..",".......",".......","......."],
+ closed:[".......",".......",".......","LLLLLLL",".LLLLL.",".......","......."],
+};
+const MO={normal:["..kk..",],smile:["k....k",".kkkk."],angry:[".kkkk.","k....k"],surprise:[".kk.","kMMk",".kk."],sad:[".kk.","k..k"],
+ serious:[".kkk."],smug:["....k","kkkk."],teary:[".kk.","k..k"],pout:[".kk.","k..k"],laugh:["kkkkkk","kMMMMk",".kMMk."],stutter:["k.k.k",".k.k."],front:[".kk."]};
+function base(p,ex,o){
+  if(o.back)o.back(p,ex);
+  p.poly([[3,43],[7,36],[15,33],[28,33],[36,36],[40,43]],'c');p.poly([[3,43],[7,36],[12,34],[10,43]],'C');p.poly([[40,43],[36,36],[31,34],[33,43]],'C');
+  if(o.collar)o.collar(p,ex);
+  p.rect(18,29,7,5,'S');
+  p.ell(21.5,21,11,11.5,'s');p.ell(21.5,24,10,9,'s');
+  p.on('s',q=>{q.ell(29,24,4,6,'S');q.ell(22,32,8,2,'S');});
+  if(o.head)o.head(p,ex);
+  const ey=o.eyeY||20,st=EY[ex]||EY[o.eyeMap&&o.eyeMap[ex]]||EY.normal;
+  if(!o.noEyes){p.stamp(st,12,ey);p.stamp(st,24,ey,null,true);
+    if(['normal','smile','angry','sad','serious','smug','teary','pout','laugh','stutter'].includes(ex)||!EY[ex])p.rect(12,ey+8,3,1,'b').rect(29,ey+8,3,1,'b');
+    if(ex==='angry'||ex==='pout'){p.line(11,ey-3,17,ey-1,'L');p.line(32,ey-3,26,ey-1,'L');}
+    if(ex==='sad'||ex==='teary'){p.line(12,ey-1,17,ey-3,'L');p.line(31,ey-1,26,ey-3,'L');}}
+  const m=MO[ex]||MO.normal;if(!o.noMouth)p.stamp(m,21-Math.floor(m[0].length/2)+(m[0].length%2?0:1),o.mouthY||30);
+  if(o.front)o.front(p,ex);
+  if(ex==='surprise')p.set(35,13,'W').set(36,14,'W').set(35,15,'W');
+  if(ex==='pout'){p.ell(33,9,2,2,'M');}
+}
+function faces(id,o){for(const ex of o.exprs){const p=A.pix(43,43);base(p,ex,o);const k=ex==='normal'?id:id+'_'+ex;
+  D.portraits[k]={rows:p.rows(),pal:{...SKP,...o.pal},scale:1,opt:{}};}
+  for(const al of o.alias||[])for(const ex of o.exprs){const s=ex==='normal'?'':'_'+ex;if(D.portraits[id+s])D.portraits[al+s]=D.portraits[id+s];}}
+const EX=['normal','smile','angry','surprise','sad','serious'];
+/* Mirka */
+faces('mirka',{exprs:[...EX,'smug','teary','pout','laugh'],
+  pal:{c:'#d8304c',C:'#9c1c44',g:'#ffe680',G:'#d89a30',h:'#e6e6f8',H:'#b4b2e0',I:'#8a86c4',J:'#fbfaff',a:'#4e4268',A:'#8a7aa8',K:'#2c2240',
+    E:'#ffcc3a',e:'#c4701a',L:'#4a1a3a',l:'#c08a7a',f:'#ffffff'},
+  back:p=>{p.ell(21.5,20,15,15,'H');p.poly([[6,20],[37,20],[40,43],[3,43]],'H');p.on('H',q=>q.rect(0,24,43,19,'I'));p.ell(21.5,19,14,14,'h');},
+  collar:p=>{p.poly([[15,34],[21.5,40],[28,34]],'K');p.ell(21.5,35,2.5,2,'g');p.set(21,35,'G').set(22,35,'G');},
+  head:p=>{},
+  front:(p,ex)=>{p.ell(21.5,11,13,8,'h');p.rect(8,10,28,4,'h');
+    for(const x of [9,13,17,21,25,29,33])p.poly([[x-2,12],[x+3,12],[x+(x<21?0:1),17+((x*5)%3)]],'h');
+    p.poly([[8,12],[11,12],[9,30]],'h');p.poly([[35,12],[32,12],[34,30]],'h');
+    p.on('h',q=>{q.ell(16,8,6,2.2,'J');q.ell(30,13,4,5,'H');q.line(14,12,13,16,'H');q.line(25,12,26,16,'H');});
+    // curled horns
+    for(const fl of [0,1]){const X=x=>fl?42-x:x;p.curve([X(12),10],[X(3),9],[X(5),0],'K',5,2);p.curve([X(11),9],[X(4.5),8.5],[X(5.5),1],'a',2.6,1);p.set(X(5),5,'A').set(X(5),6,'A').set(X(6),3,'A');}
+    if(ex!=='surprise'&&ex!=='laugh')p.set(23,31,'f').set(23,32,'f');else p.set(23,31,'f');}});
+/* Honest */
+faces('honest',{exprs:EX,noEyes:true,noMouth:true,
+  pal:{s:'#f4ecd8',S:'#d8c8a8',c:'#44446e',C:'#262644',w:'#ffffff',r:'#e8344c',R:'#a01c3c',y:'#ffd860',Y:'#b08430',K:'#2a2038',g:'#9ff4ff',L:'#5a4a5a',B:'#fffaf0'},
+  collar:p=>{p.poly([[16,34],[21.5,42],[27,34]],'w');p.poly([[17,34],[21,37],[17,39]],'r');p.poly([[26,34],[22,37],[26,39]],'r');p.rect(21,36,2,2,'R');},
+  head:(p,ex)=>{p.ell(21.5,18,13,13,'s');p.rect(13,26,17,6,'s');p.ell(21.5,31,8,3,'s');p.ell(17,10,5,3,'B');
+    p.on('s',q=>{q.ell(31,22,4,8,'S');});
+    const y=ex==='surprise'?20:21;
+    p.ell(15.5,y,4.2,4.4,'K');p.ell(27.5,y,4.2,4.4,'K');p.ring(15.5,y,5.6,5.8,'y',1.3);p.set(10,y+1,'Y').path([[11,y+5],[9,32],[11,40]],'Y');
+    const glow=x=>{if(ex==='smile'){p.line(x-1.5,y,x+1.5,y,'g');p.set(x-2,y+1,'g').set(x+2,y+1,'g');}else if(ex==='angry'){p.rect(x-1,y,2,1,'r');p.line(x-4,y-5,x+3,y-3,'L');}
+      else if(ex==='sad'){p.rect(x-1,y+1,2,1,'g');p.line(x-3,y-4,x+3,y-6,'L');}else if(ex==='serious')p.rect(x-1.5,y,3,1,'g');else if(ex==='surprise')p.set(x,y,'g');else{p.rect(x-1,y-1,2,2,'g');p.set(x-1,y-1,'w');}};
+    glow(15.5);glow(27.5);
+    p.poly([[20,26],[23,26],[21.5,28.5]],'K');
+    for(let x=15;x<29;x+=2)p.rect(x,30,1,ex==='surprise'?3:2,'L');if(ex==='surprise')p.rect(16,33,11,1,'K');}});
+/* Shiori (eyes under the helm brim; `front` shows them) */
+faces('shiori',{exprs:[...EX,'front'],noEyes:true,mouthY:31,
+  pal:{c:'#f0dfb4',C:'#c8a77c',h:'#e8b468',H:'#bc7a44',J:'#fff0b8',d:'#6e3a34',w:'#fff6dc',F:'#d8b88c',x:'#3a3050',X:'#a06a6a',r:'#e0344c',R:'#ff7484',E:'#5a4a7a',e:'#2a2040',L:'#3a2030',l:'#a87070',n:'#7a5848'},
+  collar:p=>{p.poly([[14,34],[21.5,38],[29,34],[29,36],[21.5,40],[14,36]],'C');p.path([[31,36],[36,31],[40,28],[42,22]],'r',3);p.path([[33,35],[38,31]],'R');},
+  head:(p,ex)=>{p.rect(9,18,4,10,'x');p.rect(30,18,4,10,'x');
+    p.ell(21.5,12,15,11,'h');p.rect(6,12,31,4,'h');p.on('h',q=>{q.ell(15,7,6,3,'J');q.ell(31,11,5,6,'H');q.line(21,2,21,15,'H');});
+    p.rect(4,15,35,3,'w');p.rect(4,18,35,2,'F');for(const x of [8,16,27,35])p.set(x,16,'F');
+    p.rect(11,20,21,ex==='front'?3:5,'X');p.rect(11,20,21,1,'d');
+    if(ex==='front'){p.stamp(EY.serious.slice(2),12,21);p.stamp(EY.serious.slice(2),24,21,null,true);}
+    else{p.rect(15,23,2,1,'E');p.rect(27,23,2,1,'E');}
+    p.rect(12,27,3,1,'b').rect(29,27,3,1,'b');
+    if(ex==='angry'){p.line(13,21,18,23,'e');p.line(30,21,25,23,'e');}
+    if(ex==='sad')p.rect(11,25,21,1,'X');
+    if(ex==='smile'){p.set(15,23,'X').set(16,22,'E').set(28,22,'E').set(27,23,'X');}}});
+for(const id of ['shiori','mirka','honest']){const SUF=['','_smile','_angry','_surprise','_sad','_serious','_front','_smug','_teary','_pout','_laugh'];
+  const al={shiori:['shiori_noribbon','shiori_gold','shiori_hero','shiori_white','shiori_gold_white','shiori_hero_white','shiori_noribbon_white'],
+    mirka:['mirka_disguise','mirka_half','mirka_star','mirka_laugh','mirka_white','mirka_disguise_white','mirka_star_white','mirka_laugh_white'],
+    honest:['honest_tea','honest_rattle','honest_white','honest_tea_white','honest_rattle_white']}[id];
+  for(const a of al)for(const s of SUF)if(D.portraits[id+s]&&D.portraits[a+s])D.portraits[a+s]=D.portraits[id+s];}
+})();

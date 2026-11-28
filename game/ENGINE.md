@@ -611,3 +611,17 @@ world with zones, boat, airship and a portal to a second world, two-floor dungeo
   defined and non-empty; otherwise it fades in, runs enter events and calls `ev_c3_jail_start` (setting `f_c3_jail`).
   S-line flags left for chapter 3: `f_s1_2` (+`f_s1_2_bad`), `f_s2_2`, `f_s3_2`, `f_s4_2`/`f_s4_3` (var `c2_inn_nights` =
   nights paid with the tax), `f_s5_2`, `f_s6_2`, `f_s7_2a`/`f_s7_2`; quests `f_c2_x01_take`/`f_x01`, `f_c2_yukime`.
+
+## Art additions
+* **Explicit-frame heroes** (`js/sprites.js` `heroSet`, additive; old `F/S/B`+overlay heroes unchanged): a `type:'hero'`
+  sprite may carry `frames:{front:[stand,stepA,stepB],side:[...],back:[...]}` (full 16x24 rows; 3 frames → walk order
+  stand,A,stand,B; 1/2/4 also accepted), `poses:{stand,step,attack,cast,kneel,ko,…}` (full rows, 28x26 battle frame,
+  anchor `poseAnchor` [18,25] source px) and `opt` (passed to `spr`, e.g. `{ol:false}` for hand-drawn outlines).
+  Missing core poses fall back to `stand`. `F/S/B` are still set (stand frames) for code that reads them.
+* **Optional extra battle poses** (`js/battle.js`): `victory` (+`victory2`, alternated) on the victory screen, `hurt`
+  while shaking from a hit, `item` when a hero uses an item, `defend` while defending. Sprites without them behave as before
+  (victory alternates cast/stand; item uses cast).
+* Main pack: `shiori`, `mirka`, `honest` are redrawn in this format (`art_party.js`, builder `hero2` + `shioriSet/mirkaSet/
+  honestSet`, flat hand shading, no auto outline); their portraits are redrawn at the end of `art_portraits.js` (same ids and
+  expressions). `shiori_gold`/`shiori_noribbon` follow the new art; other overlay variants still use the previous art, kept
+  as `honest_v1` for `tr_skeleton`.
