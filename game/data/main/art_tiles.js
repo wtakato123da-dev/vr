@@ -47,46 +47,38 @@ D.tilesets.theater={base:'castle',bg:'#140810',tiles:{
 }};
 
 /* ---------- TS05 backstage cave ---------- */
+function rackObj(g,x,y){TL.art.shadowEl(g,x+17,y+29,13,2,.32);g.fillStyle='#3a3a48';g.fillRect(x+2,y+2,28,2);g.fillRect(x+2,y+2,2,28);g.fillRect(x+28,y+2,2,28);g.fillStyle='#8a8a9a';g.fillRect(x+3,y+2,26,1);
+  [['#d84a8a',5],['#4a8ad8',12],['#e8c040',19]].forEach(([col,ox])=>{g.fillStyle=TL.art.dk(col,.4);g.fillRect(x+ox-1,y+4,8,19);g.fillStyle=col;g.fillRect(x+ox,y+5,6,17);g.fillStyle=TL.art.lt(col,.35);g.fillRect(x+ox,y+5,2,17);g.fillStyle=TL.art.dk(col,.2);g.fillRect(x+ox+4,y+5,2,17);});}
 TL.makeCave('backstage',{floor:'#5a4434',floorHi:['#6a5240','#4a3628'],wall:'#3a2a20',wallHi:'#4e3a2c',wallSh:'#24180e',ledge:'#5e4634'});
 Object.assign(D.tilesets.backstage.tiles,{
- 'h':{name:'costume rack',solid:true,draw:(g,x,y,c)=>{speck(g,x,y,'#5a4434',['#6a5240'],5,c.seed);D.tilesets.theater.tiles.h.draw(g,x,y,{...c,at:()=>'.'});}},
- 'm':{name:'music stand',solid:true,draw:(g,x,y,c)=>{speck(g,x,y,'#5a4434',['#6a5240'],5,c.seed);rect(g,'#2a2a34',x+15,y+14,2,16);rect(g,'#2a2a34',x+10,y+28,12,2);rect(g,'#1a1a24',x+6,y+4,20,12);rect(g,'#f4f0e0',x+8,y+6,16,8);g.fillStyle='#3a3a4a';for(let i=0;i<3;i++)g.fillRect(x+9,y+7+i*3,14,1);}},
- 'i':{name:'old instrument',solid:true,draw:(g,x,y,c)=>{speck(g,x,y,'#5a4434',['#6a5240'],5,c.seed);disc(g,x+14,y+22,8,'#3a1a08');disc(g,x+14,y+22,6,'#b8702a');disc(g,x+14,y+13,5,'#b8702a');rect(g,'#2a1408',x+13,y+2,3,12);rect(g,'#f0e0c0',x+14,y+2,1,22);disc(g,x+14,y+21,2,'#1a0a04');}},
+ 'h':{name:'costume rack',solid:true,terrain:'auto',obj:(g,x,y)=>{rackObj(g,x,y);}},
+ 'm':{name:'music stand',solid:true,terrain:'auto',obj:(g,x,y,c)=>{rect(g,'#2a2a34',x+15,y+14,2,16);rect(g,'#2a2a34',x+10,y+28,12,2);rect(g,'#1a1a24',x+6,y+4,20,12);rect(g,'#f4f0e0',x+8,y+6,16,8);g.fillStyle='#3a3a4a';for(let i=0;i<3;i++)g.fillRect(x+9,y+7+i*3,14,1);}},
+ 'i':{name:'old instrument',solid:true,terrain:'auto',obj:(g,x,y,c)=>{disc(g,x+14,y+22,8,'#3a1a08');disc(g,x+14,y+22,6,'#b8702a');disc(g,x+14,y+13,5,'#b8702a');rect(g,'#2a1408',x+13,y+2,3,12);rect(g,'#f0e0c0',x+14,y+2,1,22);disc(g,x+14,y+21,2,'#1a0a04');}},
 });
 
 /* ---------- TS06 snowy monster village ---------- */
-D.tilesets.yarare={base:'town',tiles:{
- '.':{draw:(g,x,y,c)=>speck(g,x,y,'#eef4fa',['#d0dcea','#ffffff'],6,c.seed)},
- ',':{draw:(g,x,y,c)=>{speck(g,x,y,'#c8b8a0',['#b8a890','#d8ccb8'],8,c.seed);g.fillStyle='#ffffff';g.fillRect(x+2,y+2,6,2);}},
- 'h':{solid:true,draw:(g,x,y,c)=>{const roof='hdw'.indexOf(c.at(c.tx,c.ty-1))<0;
-   if(roof){rect(g,'#7a4a2a',x,y,32,32);rect(g,'#ffffff',x,y,32,12);rect(g,'#dde8f4',x,y+10,32,3);g.fillStyle='#5a3418';for(let i=0;i<32;i+=6)g.fillRect(x+i,y+14,2,18);return;}
-   rect(g,'#a8703c',x,y,32,32);g.fillStyle='#8a5a2c';for(let i=0;i<32;i+=6)g.fillRect(x,y+i,32,2);rect(g,'#3a2414',x+8,y+8,16,14);rect(g,'#ffd878',x+10,y+10,12,10);rect(g,'#3a2414',x+15,y+10,2,10);}},
- 'R':{over:true,draw:(g,x,y)=>{rect(g,'#7a4a2a',x,y,32,32);rect(g,'#ffffff',x,y,32,12);rect(g,'#dde8f4',x,y+10,32,3);}},
- 'U':{name:'guild sign',solid:true,draw:(g,x,y,c)=>{speck(g,x,y,'#eef4fa',['#d0dcea'],6,c.seed);rect(g,'#5a3418',x+14,y+12,4,20);rect(g,'#3a2010',x+2,y+2,28,14);rect(g,'#c8904a',x+4,y+4,24,10);g.fillStyle='#3a2010';g.fillRect(x+8,y+7,4,4);g.fillRect(x+14,y+7,10,1);g.fillRect(x+14,y+10,8,1);}},
- 'L':{name:'laundry line',over:true,draw:(g,x,y)=>{rect(g,'#5a5a6a',x,y+6,32,1);[['#ff7a8a',2],['#7ad0ff',12],['#ffe070',22]].forEach(([col,ox])=>{g.fillStyle=col;g.fillRect(x+ox,y+7,7,10);});}},
- 'B':{name:'colourful cloth awning',over:true,draw:(g,x,y)=>{for(let i=0;i<8;i++){g.fillStyle=['#ff5a6a','#ffd040','#5ac8ff','#8ae05a'][i%4];g.fillRect(x+i*4,y,4,14);}for(let i=0;i<8;i++){g.fillStyle='#00000030';g.fillRect(x+i*4,y+12,4,2);}}},
+const TB=TL.build,TP=TL.presets;
+D.tilesets.yarare={base:'town',tiles:{...TP.townSet({grass:'#eef4fa',grassHi:['#ffffff','#d0dcea'],tufts:0,flowerRate:0,cob:['#c8b8a0','#b8a890','#d4c6ae','#c0b098'],mortar:'#8a7c68',
+   roofStyle:'snow',roof:'#7a4a2a',roofs:['#7a4a2a','#6a4a5a','#5a5a3a'],wall:'#b8844c',wallSh:'#8a5a30',timber:'#5a3418',tree:'#3a6a5a',treeDark:'#1e3a30',treeHi:'#5a8a7a'}).tiles,
+ 'U':{name:'guild sign',solid:true,terrain:'auto',obj:(g,x,y,c)=>{TL.art.shadowEl(g,x+16,y+29,6,2,.25);rect(g,'#5a3418',x+14,y+12,4,18);rect(g,'#3a2010',x+2,y+2,28,14);rect(g,'#c8904a',x+4,y+4,24,10);rect(g,'#e0b070',x+4,y+4,24,2);g.fillStyle='#3a2010';g.fillRect(x+8,y+7,4,4);g.fillRect(x+14,y+7,10,1);g.fillRect(x+14,y+10,8,1);}},
+ 'L':{name:'laundry line',over:true,draw:(g,x,y)=>{rect(g,'#5a5a6a',x,y+6,32,1);[['#ff7a8a',2],['#7ad0ff',12],['#ffe070',22]].forEach(([col,ox])=>{g.fillStyle=col;g.fillRect(x+ox,y+7,7,10);g.fillStyle='rgba(0,0,40,.2)';g.fillRect(x+ox+5,y+7,2,10);});}},
+ 'B':{name:'colourful cloth awning',over:true,draw:(g,x,y)=>{for(let i=0;i<8;i++){g.fillStyle=['#ff5a6a','#ffd040','#5ac8ff','#8ae05a'][i%4];g.fillRect(x+i*4,y,4,14);}g.fillStyle='rgba(255,255,255,.35)';g.fillRect(x,y,32,2);for(let i=0;i<8;i++){g.fillStyle='#00000030';g.fillRect(x+i*4,y+12,4,2);}}},
 }};
 
 /* ---------- TS07 farming village ---------- */
-D.tilesets.mitra={base:'town',tiles:{
- 'P':{name:'pumpkin field',draw:(g,x,y,c)=>{speck(g,x,y,'#6a4a2a',['#5a3a1e','#7a5634'],10,c.seed);for(const[cx,cy]of[[9,10],[23,22]]){disc(g,x+cx,y+cy,6,'#c85a10');disc(g,x+cx,y+cy,5,'#f08a2a');g.fillStyle='#ffb060';g.fillRect(x+cx-3,y+cy-3,2,2);g.fillStyle='#3a8a2a';g.fillRect(x+cx-1,y+cy-7,3,3);}}},
- 'F':{solid:true,draw:(g,x,y,c)=>{speck(g,x,y,'#5aa83a',['#72c04c','#46902e'],7,c.seed);rect(g,'#5a3a1a',x,y+12,32,3);rect(g,'#5a3a1a',x,y+21,32,3);rect(g,'#a8743c',x+3,y+6,4,24);rect(g,'#a8743c',x+25,y+6,4,24);rect(g,'#c8945a',x+3,y+6,2,24);}},
- 'u':{solid:true,draw:(g,x,y,c)=>{speck(g,x,y,'#5aa83a',['#72c04c'],7,c.seed);disc(g,x+16,y+20,12,'#4a4a5a');disc(g,x+16,y+20,10,'#9a9aaa');disc(g,x+16,y+20,6,'#1a3a6a');g.fillStyle='#6a6a7a';for(let i=0;i<4;i++)g.fillRect(x+6+i*6,y+10,4,2);rect(g,'#5a3a1a',x+4,y+2,2,14);rect(g,'#5a3a1a',x+26,y+2,2,14);rect(g,'#7a4a24',x+3,y,26,3);}},
- 'l':{name:'lantern post',solid:true,anim:2,draw:(g,x,y,c)=>{speck(g,x,y,'#5aa83a',['#72c04c'],7,c.seed);rect(g,'#3a2a1a',x+15,y+10,3,22);rect(g,'#3a2a1a',x+10,y+4,13,10);rect(g,c.fr?'#ffe890':'#ffd060',x+12,y+6,9,6);}},
- 'h':{solid:true,draw:(g,x,y,c)=>{const roof='hdw'.indexOf(c.at(c.tx,c.ty-1))<0;
-   if(roof){rect(g,'#c8a040',x,y,32,32);g.fillStyle='#a88430';for(let r=0;r<32;r+=4)g.fillRect(x,y+r,32,1);g.fillStyle='#e8c860';for(let i=0;i<32;i+=3)g.fillRect(x+i,y,1,32);return;}
-   rect(g,'#e8d8b8',x,y,32,32);rect(g,'#8a5a30',x,y,3,32);rect(g,'#8a5a30',x+29,y,3,32);rect(g,'#8a5a30',x,y+14,32,3);rect(g,'#3a2a1a',x+9,y+4,14,8);rect(g,'#9ad0f0',x+10,y+5,12,6);}},
- 'R':{over:true,draw:(g,x,y)=>{rect(g,'#c8a040',x,y,32,32);g.fillStyle='#a88430';for(let r=0;r<32;r+=4)g.fillRect(x,y+r,32,1);}},
- 'H':{name:'haystack',solid:true,draw:(g,x,y,c)=>{speck(g,x,y,'#5aa83a',['#72c04c'],7,c.seed);disc(g,x+16,y+18,12,'#a88430');disc(g,x+16,y+16,11,'#e8c860');g.fillStyle='#fff0a0';g.fillRect(x+10,y+8,6,2);}},
+D.tilesets.mitra={base:'town',tiles:{...TP.townSet({grass:'#5aa83a',grassHi:['#72c04c','#46902e'],roofStyle:'thatch',roof:'#c8a040',roofs:['#c8a040','#b89038','#d0aa50'],wall:'#ecdcbc',timber:'#7a4a24'}).tiles,
+ 'P':{name:'pumpkin field',draw:(g,x,y,c)=>{speck(g,x,y,'#6a4a2a',['#5a3a1e','#7a5634'],10,c.seed);for(let r=4;r<32;r+=8){g.fillStyle='#4a3018';g.fillRect(x,y+r,32,2);}for(const[cx,cy]of[[9,10],[23,22]]){disc(g,x+cx,y+cy,6,'#7a3008');disc(g,x+cx,y+cy,5,'#f08a2a');g.fillStyle='#ffb060';g.fillRect(x+cx-3,y+cy-3,2,2);g.fillStyle='#3a8a2a';g.fillRect(x+cx-1,y+cy-7,3,3);}}},
+ 'l':{name:'lantern post',solid:true,anim:2,objAnim:2,terrain:'auto',tall:10,obj:(g,x,y,c)=>{TL.art.shadowEl(g,x+18,y+29,5,2,.3);rect(g,'#3a2a1a',x+15,y+8,3,22);rect(g,'#7a5a3a',x+16,y+8,1,22);rect(g,'#3a2a1a',x+10,y-4,13,12);rect(g,c.fr?'#ffe890':'#ffd060',x+12,y-2,9,8);rect(g,'#fff8d0',x+12,y-2,2,8);rect(g,'#5a3a1a',x+9,y-6,15,2);}},
+ 'H':{name:'haystack',solid:true,terrain:'auto',obj:(g,x,y)=>{TL.art.shadowEl(g,x+18,y+29,12,3,.3);disc(g,x+16,y+18,12,'#8a6420');disc(g,x+16,y+16,11,'#e0bc58');disc(g,x+13,y+12,6,'#f0d070');g.fillStyle='#a88430';for(let i=6;i<28;i+=5)g.fillRect(x+i,y+18+(i%3),2,6);g.fillStyle='#fff0a0';g.fillRect(x+10,y+8,6,2);}},
 }};
 
 /* ---------- TS08 royal capital (outdoors) ---------- */
-D.tilesets.capital={base:'town',tiles:{
- ',':{draw:(g,x,y,c)=>{rect(g,'#c8c0b0',x,y,32,32);g.fillStyle='#a8a090';for(let j=0;j<4;j++)for(let i=0;i<4;i++){const ox=(j%2)*4;g.fillRect(x+i*8+ox,y+j*8+6,7,2);g.fillRect(x+i*8+ox+6,y+j*8,2,7);}g.fillStyle='#ddd6c6';g.fillRect(x+2,y+2,4,2);}},
- 'G':{name:'flag pole',solid:true,anim:2,draw:(g,x,y,c)=>{D.tilesets.capital.tiles[','].draw(g,x,y,c);rect(g,'#8a8a9a',x+6,y,3,32);g.fillStyle='#3a64e0';g.fillRect(x+9,y+2,16+(c.fr?2:0),10);g.fillStyle='#ffd040';g.fillRect(x+14,y+5,6,4);}},
- 'M':{name:'market awning',solid:true,draw:(g,x,y,c)=>{D.tilesets.capital.tiles[','].draw(g,x,y,c);for(let i=0;i<8;i++){g.fillStyle=i%2?'#ffffff':'#e04a4a';g.fillRect(x+i*4,y+2,4,12);}g.fillStyle='#a8743c';g.fillRect(x+2,y+16,28,10);g.fillStyle='#ffb040';disc(g,x+8,y+18,3,'#ff9020');disc(g,x+16,y+18,3,'#8ad040');disc(g,x+24,y+18,3,'#e83a4a');}},
- 'Q':{name:'theatre facade',solid:true,draw:(g,x,y)=>{rect(g,'#e8dcc8',x,y,32,32);g.fillStyle='#c8b898';g.fillRect(x+4,y,4,32);g.fillRect(x+24,y,4,32);g.fillStyle='#9a1424';g.fillRect(x+10,y+6,12,26);g.fillStyle='#e0b040';g.fillRect(x+8,y+2,16,3);}},
- 'Y':{name:'Great Bookmark Hall facade',solid:true,draw:(g,x,y)=>{rect(g,'#f4f0e4',x,y,32,32);g.fillStyle='#d0c8b0';for(let i=0;i<32;i+=8)g.fillRect(x+i,y,2,32);g.fillStyle='#e02c40';g.fillRect(x+14,y,4,32);g.fillStyle='#ffd040';g.fillRect(x+12,y+2,8,4);}},
+D.tilesets.capital={base:'town',tiles:{...TP.townSet({cob:['#c8c0b0','#bab2a2','#d4ccbc','#c0b6a4'],mortar:'#8a8274',roofs:['#b23a30','#3a5aa8','#2e7a5a','#8a3a6a'],wall:'#f0e6d0'}).tiles,
+ 'G':{name:'flag pole',solid:true,anim:2,objAnim:2,terrain:'auto',autoDefault:',',tall:4,obj:(g,x,y,c)=>{TL.art.shadowEl(g,x+10,y+29,4,2,.3);rect(g,'#4a4a5a',x+6,y-6,4,36);rect(g,'#b8b8c8',x+7,y-6,1,36);rect(g,'#e0c040',x+5,y-8,6,3);g.fillStyle='#2a44b0';g.fillRect(x+10,y-4,16+(c.fr?2:0),12);g.fillStyle='#3a64e0';g.fillRect(x+10,y-4,16+(c.fr?2:0),9);g.fillStyle='#ffd040';g.fillRect(x+15,y-1,6,4);}},
+ 'M':{name:'market awning',solid:true,terrain:'auto',autoDefault:',',obj:(g,x,y,c)=>{rect(g,'rgba(20,10,40,.25)',x+2,y+26,30,4);rect(g,'#5a3418',x+2,y+12,2,16);rect(g,'#5a3418',x+28,y+12,2,16);for(let i=0;i<8;i++){g.fillStyle=i%2?'#f8f0e0':'#d83a3a';g.fillRect(x+i*4,y,4,12);}g.fillStyle='rgba(0,0,30,.25)';g.fillRect(x,y+10,32,2);for(let i=0;i<8;i++){g.fillStyle=i%2?'#f8f0e0':'#d83a3a';g.fillRect(x+i*4,y+12,4,2+(i%2)*2);}
+   rect(g,'#3a2010',x+2,y+16,28,10);rect(g,'#a8743c',x+3,y+17,26,8);rect(g,'#c89058',x+3,y+17,26,2);disc(g,x+9,y+19,3,'#ff9020');disc(g,x+16,y+19,3,'#8ad040');disc(g,x+23,y+19,3,'#e83a4a');}},
+ 'Q':{name:'theatre facade',solid:true,cast:4,draw:(g,x,y)=>{rect(g,'#e8dcc8',x,y,32,32);g.fillStyle='#c8b898';g.fillRect(x+4,y,4,32);g.fillRect(x+24,y,4,32);g.fillStyle='#f4ecdc';g.fillRect(x+4,y,1,32);g.fillRect(x+24,y,1,32);g.fillStyle='#9a1424';g.fillRect(x+10,y+6,12,26);g.fillStyle='#e0b040';g.fillRect(x+8,y+2,16,3);}},
+ 'Y':{name:'Great Bookmark Hall facade',solid:true,cast:4,draw:(g,x,y)=>{rect(g,'#f4f0e4',x,y,32,32);g.fillStyle='#d0c8b0';for(let i=0;i<32;i+=8)g.fillRect(x+i,y,2,32);g.fillStyle='#e02c40';g.fillRect(x+14,y,4,32);g.fillStyle='#ffd040';g.fillRect(x+12,y+2,8,4);}},
 }};
 
 /* ---------- TS09 capital interiors ---------- */
@@ -97,13 +89,10 @@ D.tilesets.capital_in={base:'town',tiles:{
 }};
 
 /* ---------- TS10 royal castle (white stone, blue carpet) ---------- */
-D.tilesets.royal={base:'castle',bg:'#1a2030',tiles:{
- '.':{draw:(g,x,y,c)=>{rect(g,'#e4e4ec',x,y,32,32);g.fillStyle='#c8c8d4';g.fillRect(x,y+15,32,2);g.fillRect(x+15,y,2,32);g.fillStyle='#f4f4fa';g.fillRect(x,y,15,2);}},
- 'r':{draw:(g,x,y,c)=>{D.tilesets.royal.tiles['.'].draw(g,x,y,c);const l=c.at(c.tx-1,c.ty)!=='r',rr=c.at(c.tx+1,c.ty)!=='r';rect(g,'#2a4ab8',x+(l?4:0),y,32-(l?4:0)-(rr?4:0),32);g.fillStyle='#f0c050';if(l)g.fillRect(x+4,y,2,32);if(rr)g.fillRect(x+26,y,2,32);}},
- '#':{solid:true,draw:(g,x,y)=>brick(g,x,y,'#c8c8d8','#a0a0b4','#e8e8f4')},
- 'j':{name:'cell bars',solid:true,draw:(g,x,y)=>{rect(g,'#2a2a34',x,y,32,32);g.fillStyle='#8a8a9a';for(let i=2;i<32;i+=6)g.fillRect(x+i,y,2,32);g.fillRect(x,y+4,32,2);g.fillRect(x,y+26,32,2);}},
- 'D':{name:'library shelf',solid:true,draw:TL.tileset('town').tiles.D.draw},
- 'p':{solid:true,draw:(g,x,y,c)=>{D.tilesets.royal.tiles['.'].draw(g,x,y,c);rect(g,'#2a4ab8',x+10,y+20,12,10);disc(g,x+16,y+12,10,'#1e5a24');disc(g,x+14,y+10,6,'#3a9a40');}},
+D.tilesets.royal={base:'castle',bg:'#1a2030',tiles:{...TP.castleSet({floor:['#e4e4ec','#dcdce6','#ececf4'],mortar:'#b4b4c4',wall:'#c8c8d8',wallSh:'#a0a0b4',mortar2:'#8a8aa0',top:'#4a4e66',trim:'#e0e0ec',
+   carpet:'#2a4ab8',carpetHi:'#4a6ad8',carpetTrim:'#f0c050',pillar:'#e8e8f4'}).tiles,
+ 'j':{name:'cell bars',solid:true,draw:(g,x,y)=>{rect(g,'#2a2a34',x,y,32,32);g.fillStyle='#8a8a9a';for(let i=2;i<32;i+=6)g.fillRect(x+i,y,2,32);g.fillStyle='#c8c8d4';for(let i=2;i<32;i+=6)g.fillRect(x+i,y,1,32);g.fillStyle='#6a6a7a';g.fillRect(x,y+4,32,2);g.fillRect(x,y+26,32,2);}},
+ 'D':{name:'library shelf',solid:true,terrain:'auto',autoDefault:'.',tall:6,obj:TL.tileset('town').tiles.D.obj},
 }};
 
 /* ---------- TS11 sewer ---------- */
@@ -117,19 +106,19 @@ Object.assign(D.tilesets.sewer.tiles,{
 TL.makeCave('mine',{floor:'#5a5048',floorHi:['#6a6058','#4a4038'],wall:'#3a3238',wallHi:'#4e4450',wallSh:'#241e26',water:'#14142a',waterHi:'#3a3a7a',crystal:'#8ae0ff',crystalHi:'#e0f8ff'});
 Object.assign(D.tilesets.mine.tiles,{
  'K':{name:'forge',solid:true,anim:2,draw:(g,x,y,c)=>{brick(g,x,y,'#6a4a3a','#4a2e22');rect(g,'#2a1a14',x+6,y+10,20,18);rect(g,c.fr?'#ffb030':'#ff7010',x+9,y+14,14,10);rect(g,'#fff0a0',x+13,y+18,6,3);}},
- 'W':{name:'workbench',solid:true,draw:(g,x,y,c)=>{speck(g,x,y,'#5a5048',['#6a6058'],5,c.seed);rect(g,'#3a2010',x+1,y+8,30,16);rect(g,'#a8743c',x+2,y+9,28,6);rect(g,'#7a7a8a',x+6,y+4,6,6);rect(g,'#5a3a1a',x+18,y+2,2,8);rect(g,'#9a9aaa',x+16,y+2,6,3);}},
- 't':{name:'mine cart rail',draw:(g,x,y,c)=>{speck(g,x,y,'#5a5048',['#6a6058'],5,c.seed);g.fillStyle='#5a3a1a';for(let i=2;i<32;i+=8)g.fillRect(x+2,y+i,28,3);g.fillStyle='#9a9aaa';g.fillRect(x+6,y,2,32);g.fillRect(x+24,y,2,32);}},
- 'T':{name:'mine cart',solid:true,draw:(g,x,y,c)=>{D.tilesets.mine.tiles.t.draw(g,x,y,c);rect(g,'#3a3a44',x+3,y+6,26,18);rect(g,'#7a7a88',x+5,y+8,22,8);disc(g,x+9,y+26,3,'#1a1a20');disc(g,x+23,y+26,3,'#1a1a20');disc(g,x+12,y+8,4,'#8ae0ff');}},
- 'I':{name:'ink pool',solid:true,boat:true,anim:2,draw:(g,x,y,c)=>waterBox(g,x,y,c,'#101028','#3a3aa0','#3a3238',ch=>ch==='I')},
+ 'W':{name:'workbench',solid:true,terrain:'auto',obj:(g,x,y,c)=>{rect(g,'rgba(10,6,20,.35)',x+2,y+24,30,4);rect(g,'#3a2010',x+1,y+8,30,16);rect(g,'#a8743c',x+2,y+9,28,6);rect(g,'#7a7a8a',x+6,y+4,6,6);rect(g,'#5a3a1a',x+18,y+2,2,8);rect(g,'#9a9aaa',x+16,y+2,6,3);}},
+ 't':{name:'mine cart rail',terrain:'auto',obj:(g,x,y,c)=>{g.fillStyle='#5a3a1a';for(let i=2;i<32;i+=8)g.fillRect(x+2,y+i,28,3);g.fillStyle='#9a9aaa';g.fillRect(x+6,y,2,32);g.fillRect(x+24,y,2,32);}},
+ 'T':{name:'mine cart',solid:true,terrain:'auto',obj:(g,x,y,c)=>{D.tilesets.mine.tiles.t.obj(g,x,y,c);rect(g,'#3a3a44',x+3,y+6,26,18);rect(g,'#7a7a88',x+5,y+8,22,8);disc(g,x+9,y+26,3,'#1a1a20');disc(g,x+23,y+26,3,'#1a1a20');disc(g,x+12,y+8,4,'#8ae0ff');}},
+ 'I':{name:'ink pool',solid:true,boat:true,terrain:TL.build.waterTerr('ink','#101028','#3a3aa0','#8a8ae0')},
 });
 
 /* ---------- TS13 temple & whispering forest ---------- */
 D.tilesets.temple={base:'castle',bg:'#10142a',tiles:{
  '.':{draw:(g,x,y,c)=>{rect(g,'#d8d0c0',x,y,32,32);g.fillStyle='#c4bca8';g.fillRect(x,y+15,32,2);g.fillRect(x+15,y,2,32);}},
  'P':{name:'bookmark pillar',solid:true,draw:(g,x,y,c)=>{D.tilesets.temple.tiles['.'].draw(g,x,y,c);rect(g,'#7a6a5a',x+8,y,16,32);rect(g,'#fffaf0',x+10,y,12,32);rect(g,'#e0d8c4',x+18,y,4,32);disc(g,x+16,y+6,2,'#5a4a3a');rect(g,'#e02c40',x+15,y+8,2,24);}},
- 'D':{name:'archive shelf',solid:true,draw:TL.tileset('town').tiles.D.draw},
+ 'D':{name:'archive shelf',solid:true,terrain:'auto',tall:6,obj:TL.tileset('town').tiles.D.obj},
  'i':{name:'index tile',draw:(g,x,y,c)=>{D.tilesets.temple.tiles['.'].draw(g,x,y,c);rect(g,'#8a7aa8',x+4,y+4,24,24);rect(g,'#b8a8d8',x+6,y+6,20,20);g.fillStyle='#3a2a5a';const k=(c.tx*7+c.ty*3)%5;g.fillRect(x+12,y+10,8,2);g.fillRect(x+12+k,y+12,2,8);g.fillRect(x+10,y+18,12,2);}},
- 'W':{name:'whispering tree',solid:true,draw:(g,x,y,c)=>{speck(g,x,y,'#4a8a3a',['#5aa04a','#3a7a2a'],7,c.seed);treeAt(g,x,y,16,12,12,{tree:'#3a7a4a',treeDark:'#1e4a2a',treeHi:'#5aa86a',trunk:'#6a4424'});rect(g,'#2a1010',x+12,y+18,8,4);rect(g,'#ffffff',x+11,y+10,3,3);rect(g,'#ffffff',x+18,y+10,3,3);}},
+ 'W':{name:'whispering tree',solid:true,terrain:'auto',tall:4,obj:(g,x,y,c)=>{TL.art.shadowEl(g,x+18,y+28,10,3,.3);treeAt(g,x,y,16,12,12,{tree:'#3a7a4a',treeDark:'#1e4a2a',treeHi:'#5aa86a',trunk:'#6a4424'});rect(g,'#2a1010',x+12,y+18,8,4);rect(g,'#ffffff',x+11,y+10,3,3);rect(g,'#ffffff',x+18,y+10,3,3);}},
  '.f':{},
 }};delete D.tilesets.temple.tiles['.f'];
 
@@ -201,16 +190,7 @@ D.tilesets.airship_deck={base:'town',bg:'#7ab8f0',fill:'~',tiles:{
 
 /* ---------- chapter-6 white line-art version of any tileset ---------- */
 function whiteOf(id){const nid=id+'_white';
-  D.tilesets[nid]={base:id,bg:'#f4f4f8',tiles:{}};
-  const src=TL.tileset(id);
-  for(const ch in src.tiles){const t=src.tiles[ch];if(!t.draw)continue;
-    D.tilesets[nid].tiles[ch]={...t,draw:(g,x,y,c)=>{const tmp=G.U.mk(32,32);t.draw(tmp.getContext('2d'),0,0,c);
-      const d=tmp.getContext('2d').getImageData(0,0,32,32),p=d.data;const L=new Float32Array(1024);
-      for(let i=0;i<1024;i++)L[i]=p[i*4+3]?(.3*p[i*4]+.59*p[i*4+1]+.11*p[i*4+2])/255:-1;
-      for(let i=0;i<1024;i++){if(L[i]<0)continue;const xx=i%32,yy=i>>5;let e=0;
-        for(const[dx,dy]of[[1,0],[0,1],[-1,0],[0,-1]]){const X=xx+dx,Y=yy+dy;if(X<0||Y<0||X>31||Y>31)continue;const l2=L[Y*32+X];if(l2>=0)e=Math.max(e,Math.abs(L[i]-l2));}
-        const v=e>.12?150:e>.05?205:Math.round(244+L[i]*10);p[i*4]=p[i*4+1]=v;p[i*4+2]=Math.min(255,v+6);}
-      tmp.getContext('2d').putImageData(d,0,0);g.drawImage(tmp,x,y);}};}
+  D.tilesets[nid]={base:id,bg:'#f4f4f8',post:'white',tiles:{}};   // whole chunks are converted (engine `post:'white'`), so blended edges stay consistent
   return nid;}
 for(const id of ['world_main','theater','backstage','yarare','mitra','capital','capital_in','royal','sewer','mine','temple','tower','airship_deck'])whiteOf(id);
 G.art2.whiteOf=whiteOf;

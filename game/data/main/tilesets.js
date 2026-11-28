@@ -10,12 +10,14 @@ const def=(id,v)=>{if(!D.tilesets[id])D.tilesets[id]=v;};
 /* ---------- world: extra location icons ---------- */
 const WP=P.WORLD_P;
 function worldExtra(Pal){
-  const grass=(g,x,y,c)=>speck(g,x,y,Pal.grass,Pal.grassHi,7,c.seed);
+  const sh=(g,x,y,w)=>T.art.shadowEl(g,x+17,y+29,w,2,.28);
   return{
-    'G':{name:'gate',noEnc:true,draw:(g,x,y,c)=>{grass(g,x,y,c);g.fillStyle='#1a1424';g.fillRect(x+2,y+8,28,22);g.fillStyle=Pal.stone;g.fillRect(x+4,y+10,8,18);g.fillRect(x+20,y+10,8,18);g.fillRect(x+4,y+8,24,6);g.fillStyle='#2a1810';g.fillRect(x+12,y+16,8,12);g.fillStyle=Pal.roof;g.fillRect(x+4,y+6,24,3);}},
-    'Y':{name:'shrine',noEnc:true,draw:(g,x,y,c)=>{grass(g,x,y,c);treeAt(g,x,y,7,10,6,Pal);treeAt(g,x,y,25,10,6,Pal);g.fillStyle='#1a1424';g.fillRect(x+10,y+8,12,22);g.fillStyle='#e8e0c8';g.fillRect(x+12,y+10,8,18);g.fillStyle='#c83828';g.fillRect(x+15,y+12,2,16);}},
-    'O':{name:'spot',noEnc:true,anim:2,draw:(g,x,y,c)=>{grass(g,x,y,c);disc(g,x+16,y+16,6,c.fr?'#fff8c0':'#ffe060');disc(g,x+16,y+16,3,'#ffffff');}},
-    'Z':{name:'rift',anim:2,draw:(g,x,y,c)=>{grass(g,x,y,c);disc(g,x+16,y+16,12,'#000');disc(g,x+16,y+16,8,c.fr?'#ff60c0':'#a030a0');disc(g,x+16,y+16,4,'#000');}},
+    'G':{name:'gate',noEnc:true,terrain:'auto',tall:6,obj:(g,x,y,c)=>{sh(g,x,y,13);const k='#1a1424',A=T.art.AP(g,x,y),st=Pal.stone,ss=Pal.stoneSh;A(1,1,14,14,k);A(2,2,4,12,st);A(10,2,4,12,st);A(4,2,2,12,ss);A(12,2,2,12,ss);A(2,2,12,3,st);A(2,2,12,1,T.art.lt(st,.3));
+      A(6,7,4,7,'#2a1810');A(6,6,4,1,ss);A(1,-2,14,3,k);A(2,-1,12,2,Pal.roof);A(2,-1,12,1,T.art.lt(Pal.roof,.25));for(let i=2;i<14;i+=3)A(i,0,1,2,T.art.dk(Pal.roof,.3));}},
+    'Y':{name:'shrine',noEnc:true,terrain:'auto',tall:4,obj:(g,x,y,c)=>{const C=T.build.crownSpr;g.drawImage(C(Pal,4,1,0),x,y+4);g.drawImage(C(Pal,4,2,0),x+14,y+2);sh(g,x,y,8);
+      const A=T.art.AP(g,x,y);A(4,2,8,13,'#1a1424');A(5,4,6,10,'#e8e0c8');A(9,4,2,10,'#c0b498');A(7,6,2,8,'#c83828');A(3,1,10,3,'#8a2a20');A(4,0,8,2,'#c83828');A(5,0,4,1,'#e85a48');}},
+    'O':{name:'spot',noEnc:true,terrain:'auto',anim:2,objAnim:2,obj:(g,x,y,c)=>{const gr=g.createRadialGradient(x+16,y+16,1,x+16,y+16,14);gr.addColorStop(0,c.fr?'rgba(255,250,200,.9)':'rgba(255,230,120,.8)');gr.addColorStop(1,'rgba(255,230,120,0)');g.fillStyle=gr;g.fillRect(x,y,32,32);disc(g,x+16,y+16,3,'#ffffff');}},
+    'Z':{name:'rift',terrain:'auto',anim:2,objAnim:2,obj:(g,x,y,c)=>{disc(g,x+16,y+16,12,'#000');disc(g,x+16,y+16,8,c.fr?'#ff60c0':'#a030a0');disc(g,x+16,y+16,4,'#000');}},
   };
 }
 def('tsw_main',{base:'world',tiles:worldExtra(WP)});
@@ -44,7 +46,7 @@ def('tsw_other',{bg:'#101014',fill:'#',tiles:{
 }});
 
 /* ---------- towns ---------- */
-const TB=P.townSet().tiles;
+const TB=T.tileset("town").tiles;
 def('ts_yarare',{base:'town',tiles:{
   '.':{draw:(g,x,y,c)=>speck(g,x,y,'#eef2f8',['#d6dce8','#ffffff'],7,c.seed)},
   ',':{draw:(g,x,y,c)=>speck(g,x,y,'#b8a888',['#c8b898','#a89878','#e8ecf4'],9,c.seed)},
@@ -64,8 +66,8 @@ def('ts_capital',{base:'town',tiles:{
   'q':{solid:true,draw:(g,x,y,c)=>{TB[','].draw(g,x,y,c);g.fillStyle='#e8e0c8';g.fillRect(x+6,y+2,20,28);g.fillStyle='#c83828';g.fillRect(x+14,y+4,4,26);g.fillStyle='#7a5a34';g.fillRect(x+4,y+10,24,3);g.fillRect(x+4,y+20,24,3);}},
 }});
 def('ts_kanna',{base:'town',tiles:{
-  '.':{draw:(g,x,y,c)=>speck(g,x,y,'#6a6458',['#7a7466','#5a544a'],8,c.seed)},
-  ',':{draw:(g,x,y,c)=>speck(g,x,y,'#8a7a62',['#9a8a70','#7a6a54'],9,c.seed)},
+  '.':{terrain:T.build.mkGrass({grass:'#6a6458',grassHi:['#7e7868','#56504a'],tufts:.35,flowerRate:0},'k_ground')},
+  ',':{terrain:T.build.stoneTerr({id:'k_cob',pri:2,tones:['#8a7a62','#7e6e58','#968670'],mortar:'#5a4e40',rim:'#4a4034',cell:[5,4],row:true,s:9})},
   '~':{solid:true,anim:2,draw:(g,x,y,c)=>waterBox(g,x,y,c,'#1a1a3a','#4a4a8a','#3a3640',ch=>ch==='~'||ch==='=')},
   'L':{solid:true,anim:2,draw:(g,x,y,c)=>{brick(g,x,y,'#5a4a40','#3a2e28');g.fillStyle='#1a0a04';g.fillRect(x+6,y+10,20,20);disc(g,x+16,y+22,7,c.fr?'#ff9020':'#ffd040');}},
   'T':{solid:true,draw:(g,x,y,c)=>{speck(g,x,y,'#6a6458',['#7a7466'],8,c.seed);mountainAt(g,x,y,{mtnRock:'#7a6a5a',mtnRockSh:'#5a4a3a',mtnSnow:'#9a8a7a',mtnSnowSh:'#7a6a5a',mtnEdge:'#2a2018'});}},
@@ -145,7 +147,7 @@ D.tilesets.ts_scene={bg:'#000',fill:'x',tiles:{'x':{solid:true,draw:(g,x,y)=>{g.
    differently (e.g. our 'q' seat -> artist 'a'). Without art_tiles.js the placeholder sets above are used. */
 const has=id=>!!D.tilesets[id];
 const res=(set,ch)=>{try{const t=T.tileset(set).tiles[ch];return t&&t.draw?t:null;}catch(e){return null;}};
-const pick=(set,ch,flags)=>{const t=res(set,ch);return t?{draw:t.draw,anim:t.anim,...(flags||{})}:null;};
+const pick=(set,ch,flags)=>{const t=res(set,ch);if(!t)return null;const o={...t,...(flags||{})};delete o.ch;return o;};
 function adopt(mine,base,map,keep){
   if(!has(base))return;const old=(D.tilesets[mine]&&D.tilesets[mine].tiles)||{};const tiles={};
   for(const ch of keep||[])if(old[ch])tiles[ch]=old[ch];
@@ -154,7 +156,7 @@ function adopt(mine,base,map,keep){
 }
 adopt('tsw_main','world_main',{},['G','Y','O','Z']);
 adopt('tsw_white','world_blank',{},[]);if(has('world_blank'))Object.assign(D.tilesets.tsw_white.tiles,worldExtra({...WP,...WHITE}));
-if(has('world_blank'))D.tilesets.tsw_c5={base:'tsw_main',tiles:Object.fromEntries([['a','.'],['b','T'],['e','n'],['f','s'],['g','w'],['j',':'],['u','^']].map(([k,v])=>{const t=res('world_blank',v);return[k,{draw:t.draw,anim:t.anim,solid:k==='u',land:k!=='u'}];}))};
+if(has('world_blank'))D.tilesets.tsw_c5={base:'tsw_main',tiles:Object.fromEntries([['a','.'],['b','T'],['e','n'],['f','s'],['g','w'],['j',':'],['u','^']].map(([k,v])=>{const t=res('world_blank',v);return[k,{...t,ch:undefined,solid:k==='u',land:k!=='u'}];}))};
 if(has('world_other')){const O=D.tilesets.tsw_other.tiles;const a=pick('world_other','.',{land:true});if(a)O[',']=a;const q=pick('world_other','s',{land:true});if(q)O['?']=q;const c=pick('world_other','^',{solid:true});if(c)O['^']=c;}
 adopt('ts_yarare','yarare',{},['q','m']);
 adopt('ts_mitra','mitra',{q:'P',j:['l',{solid:true}]},['o']);

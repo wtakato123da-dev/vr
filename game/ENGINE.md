@@ -641,3 +641,31 @@ world with zones, boat, airship and a portal to a second world, two-floor dungeo
   The main pack sets it in `art_npc.js` (26 head styles; 14 cape-less villager bodies: tunic robe dress shawl armor armor_cape caped apron apron_dress overalls sailor chef child child_dress — the old body names map onto these, and roles are re-mapped there); NPC portraits are regenerated from the same sprites
   (`GAME.art2.npcPortraits()`, called at the end of `art_portraits.js`). All party members and their variants use the
   explicit-frame hero format (`HERO_DATA` in `art_party.js`, run-length rows decoded by `GAME.art2.unrle`).
+
+---------------------------------------------------------------------------------------------------
+## Art additions — tile renderer (autotiling, objects, shadows)
+All existing tile specs keep working unchanged (`draw`, `px`, `frames`, `lib`, `under`, flags). New optional fields:
+
+* **`terrain`** — a ground class made with `GAME.tiles.art.terrain({...})` (or `'auto'`: take the most common neighbouring
+  ground, falling back to tile `autoDefault` (default `'.'`); `'autoW'`: same among water terrains — bridges/piers).
+  Terrains of higher `pri` spill into lower neighbours with an organic, world-noise edge (soft-min distance field over
+  the 8 neighbours, `depth`/`rough`/`soft`, 1-px `rim`, `rimN` when spilling down, `rimWater`, outer `shadow`, receiving
+  scale `recv`, per-side `dir:[n,e,s,w]`). `blend:false` = architectural (never blends). Water terrains (`water:true`,
+  `shore:{foam,shallow,shallow2}`) draw shallow bands + animated foam along every land edge. Textures are tileable
+  `paint(ax,ay,fr)` images (16 art px per tile, drawn 2x) sampled in world coordinates, or a custom `tex(g,x,y,c)`.
+* **`obj(g,x,y,c)`** — drawn in a second pass after all ground; may overflow its cell (a 1-tile ring around each chunk
+  is rendered, so overflow is seamless). **`tall:N`** px also draws the part above the cell in the `over` layer (tree
+  canopies, roofs, peaks cover characters standing behind them). `objClip:'cell'` keeps it in-cell (used for `under`
+  tiles: their own draw becomes the object over the blended ground). `objAnim` = frames of an overflowing object.
+* **`cast:N`** — the tile drops an SNES-style shadow (N art px, light from upper-left) onto non-casting cells below/right.
+  Tileset `shadowCol` sets its colour.
+* **`ground(g,x,y,c)`** — extra in-cell painting after the blended ground.
+* Context `c` adds `tile(x,y)`, `terr(x,y)`, `T` (resolved terrain), `h(salt)` (per-tile hash), `overlay` (true when a
+  terrain texture is being drawn as a neighbour's spill).
+* Tileset **`post:'white'`** converts whole chunks to the blank-page line-art look (`GAME.art2.whiteOf(id)` uses it).
+* Builders: `GAME.tiles.presets.townSet(pal)` / `castleSet(pal)` / `worldSet(pal)` / `caveSet(pal)` return a full set from a
+  palette (`TOWN_P`, `CASTLE_P`, `WORLD_P`, `CAVE_P` list the keys; town `roofStyle:'tile'|'thatch'|'snow'`, `roofs:[...]`).
+  `GAME.tiles.build` exposes `mkGrass stoneTerr woodTerr waterTerr forestObj crownSpr mountainObj rugTex wallTop brickFace`.
+  Wall tiles in town/castle/cave render a FACE when the tile below is not a wall, otherwise the wall TOP.
+* Performance: chunks are still prerendered and cached (LRU 240); animated chunks use 4 frames at 3 fps (water/torches);
+  idle frames pre-render one missing chunk/frame around the view, so walking never renders more than a few chunks at once.
