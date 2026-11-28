@@ -90,6 +90,16 @@ const _revO=o=>{const r={};for(const k in o)r[k]=[...o[k]].reverse().join('');re
 /* hero: hand-authored front/side/back + step overlays + battle poses */
 function heroSet(d){
   const pal=d.pal;
+  /* explicit-frame heroes (art additions): d.frames={front:[f0..f3],side:[...],back:[...]} full 16x24 rows per walk frame,
+     d.poses={stand,step,attack,cast,kneel,ko,(victory,victory2,hurt,item,defend...)} full rows (any size; anchor
+     d.poseAnchor=[x,y] in source px, default [18,25] = the 28x26 battle frame), d.opt = spr() options (e.g. {ol:false}). */
+  if(d.frames){const o=d.opt||{},mkA=list=>{const a=list.map(r=>spr(r,pal,2,false,o));return a.length===1?[a[0],a[0],a[0],a[0]]:a.length===2?[a[0],a[1],a[0],a[1]]:a.length===3?[a[0],a[1],a[0],a[2]]:a.slice(0,4);};
+    const set={front:mkA(d.frames.front),side:mkA(d.frames.side||d.frames.front),back:mkA(d.frames.back||d.frames.front)};
+    if(d.poses){const[ax,ay]=d.poseAnchor||[18,25],pad=o.ol===false?0:1;set.bt={};
+      for(const k in d.poses){const s=spr(d.poses[k],pal,2,false,o);s.ax=(ax+pad)*2;s.ay=(ay+pad)*2;set.bt[k]=s;}
+      for(const k of ['stand','step','attack','cast','kneel','ko'])if(!set.bt[k])set.bt[k]=set.bt.stand;}
+    else set.bt=fallbackBt(set,d.frames.side?d.frames.side[0]:d.frames.front[0],pal);
+    return set;}
   const four=(base,a,b)=>{const s0=spr(base,pal),s1=spr(ov(base,a),pal),s2=spr(ov(base,b),pal);return[s0,s1,s0,s2];};
   const bt={};const BT=battleSet(d.battle);for(const k in BT){bt[k]=spr(BT[k],pal);bt[k].ax=38;bt[k].ay=52;}
   return{front:four(d.F,d.stepF,_revO(d.stepF)),back:four(d.B,d.stepB,_revO(d.stepB)),side:four(d.S,d.stepS,d.stepS2),bt};

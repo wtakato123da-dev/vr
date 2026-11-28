@@ -440,7 +440,7 @@ async function doSteal(u,t,sk){
 async function doItem(a){
   const u=a.src,id=a.item,d=SYS().itemDef(id);if(!d)return;
   if(u.side==='hero'&&SYS().count(id)<=0){showMsg('どうぐが ない',.8);await wait(400);return;}
-  showMsg(d.name,1);u.tox=-28;await wait(250);setPose(u,'cast',.75);
+  showMsg(d.name,1);u.tox=-28;await wait(250);setPose(u,u.side==='hero'?'item':'cast',.75);
   if(u.side==='hero')SYS().take(id,1);
   const sk=d.use?D.skills[d.use]:d;
   const ts=pickTargets({...a,tgt:a.tgt||sk.target||d.target||'ally'});
@@ -809,7 +809,7 @@ function drawBattle(ctx,B){
     if(h.status.ko||h.hp<=0){draw(S2.ko,S2.ko.d);return;}
     if(h.status.petrify){ctx.filter='grayscale(1) brightness(.8)';draw(S2.stand,S2.stand.n);ctx.filter='none';return;}
     const walking=Math.abs(h.tox-h.ox)>2;
-    const pose=won?(Math.floor(G.time*2+i)%2?'cast':'stand'):h.pose&&h.poseT>0?h.pose:walking?(Math.floor(G.time*10)%2?'step':'stand'):(h.hp<h.mhp/4||h.status.sleep)?'kneel':'stand';
+    const pose=won?(S2.victory?(S2.victory2&&Math.floor(G.time*2+i)%2?'victory2':'victory'):(Math.floor(G.time*2+i)%2?'cast':'stand')):h.shake>0&&S2.hurt&&!(h.pose&&h.poseT>0)?'hurt':h.pose&&h.poseT>0?(S2[h.pose]?h.pose:h.pose==='item'?'cast':h.pose):h.defending&&S2.defend?'defend':walking?(Math.floor(G.time*10)%2?'step':'stand'):(h.hp<h.mhp/4||h.status.sleep)?'kneel':'stand';
     const s=S2[pose]||S2.stand;draw(s,h.flash>0?s.w:s.n);
     if(h.defending){ctx.strokeStyle='rgba(160,200,255,.7)';ctx.lineWidth=2;ctx.strokeRect(bx-20,by-50,40,54);}
     if(h.status.sleep)T.txt('Z',bx+8,by-58-Math.sin(G.time*3)*4,'#c0c0ff',G.font(14));

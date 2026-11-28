@@ -19,7 +19,7 @@ const VDEF={boat:{name:'船',sprite:'boat',music:'ship',speed:1.25,on:'boat'},ai
 for(const k in VDEF)if(!D.vehicles[k])D.vehicles[k]=VDEF[k];
 
 const F=G.field={map:null,ents:[],pl:{x:0,y:0,dir:'down',moving:false,t:0,mx:0,my:0,walk:0,speed:1,sprite:null},
-  cam:{mode:'follow',x:0,y:0,px:0,py:0},lock:0,encStep:0,mapCache:{},onSave:false,nameT:0,
+  cam:{mode:'follow',x:0,y:0,px:0,py:0},lock:0,tickHooks:[],encStep:0,mapCache:{},onSave:false,nameT:0,
   get busy(){return F.lock>0||!!G.ui.topModal();}};
 const S=()=>G.state;
 
@@ -379,6 +379,7 @@ const SCENE={name:'field',playtime:true,
         if(p.job){/* scripted */}else{F.lock++;onArrive().catch(e=>console.error(e)).finally(()=>{F.lock=Math.max(0,F.lock-1);});}}
     }
     if(!p.moving&&p.job)stepJob(p,dt,true);
+    for(const h of F.tickHooks)try{h(dt);}catch(e){console.error('field tick hook',e);}
   },
   update(dt){
     if(!F.map)return;const p=F.pl;

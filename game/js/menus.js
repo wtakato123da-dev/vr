@@ -335,8 +335,8 @@ function configScreen(){
 }
 /* ---------- save / load ---------- */
 function drawSlot(n,x,y,w,h,sel){
-  T().win(x,y,w,h);const hd=SYS().slotHeader(n);
-  T().txt(String(n),x+20,y+14,'#ffe890','20px '+G.FF);
+  T().win(x,y,w,h);const hd=typeof n==='object'?n:SYS().slotHeader(n);
+  T().txt(typeof n==='object'?(n.slotLabel||'?'):String(n),x+20,y+14,'#ffe890','20px '+G.FF);
   if(!hd){T().txt('－ データなし －',x+w/2,y+h/2-10,'#8890b0',F16,'center');return;}
   if(hd.text){T().fit(G.sys.interp(hd.text),x+56,y+14,w-80,hd.color||'#fff');}
   else{T().txt(hd.leader||'',x+56,y+14,'#fff');T().txt(`Lv ${hd.lv}`,x+190,y+14,'#ffe890');T().fit(hd.place||'',x+270,y+14,w-290,'#c8d0ff');}
@@ -345,15 +345,21 @@ function drawSlot(n,x,y,w,h,sel){
   T().txt(typeof hd.time==='number'?SYS().fmtDate(hd.time):String(hd.time||''),x+w-20,y+80,'#a8b0e0',G.font(13),'right');
 }
 function saveMenu(mode='save'){
-  const w={sel:Math.max(0,(SYS().lastSlot()||1)-1),update(){this.sel=T().nav(this.sel,3);
+  // optional display-only 4th row (chapter additions): D.config.extraSaveSlot() -> header object or null
+  const extra=()=>{try{return typeof D.config.extraSaveSlot==='function'?D.config.extraSaveSlot(mode)||null:null;}catch(e){return null;}};
+  const w={sel:Math.max(0,(SYS().lastSlot()||1)-1),update(){const n=extra()?4:3;this.sel=T().nav(this.sel,n);
       if(G.P('cancel')){G.sfx('ok');close(this,null);return;}
       if(G.P('ok'))this.go=true;},
     draw(){T().win(8,8,W-16,48);T().txt(mode==='save'?'どこに 記録しますか？':'どの 記録を よみこみますか？',28,22,'#ffe890');
-      for(let i=0;i<3;i++)drawSlot(i+1,8,60+i*126,W-16,122,i===this.sel);T().hand(10,74+this.sel*126);}};
+      const ex=extra();if(!ex){for(let i=0;i<3;i++)drawSlot(i+1,8,60+i*126,W-16,122,i===this.sel);T().hand(10,74+this.sel*126);return;}
+      for(let i=0;i<3;i++)drawSlot(i+1,8,60+i*96,W-16,94,i===this.sel);drawSlot(ex,8,60+3*96,W-16,94,this.sel===3);T().hand(10,74+this.sel*96);}};
   const p=push(w);
   (async()=>{
     while(G.ui.stack.includes(w)){
       await U.nextFrame();if(!w.go)continue;w.go=false;const n=w.sel+1;
+      if(n===4){const ex=extra();if(!ex)continue;
+        if(typeof ex.pick==='function'){const r=await ex.pick(mode);if(r!=null&&r!==false){close(w,r===true?null:r);}continue;}
+        G.sfx('no');if(ex.msg)await G.ui.say({text:G.sys.interp(ex.msg)});continue;}
       if(mode==='save'){
         const has=SYS().slotData(n);
         if(has){const r=await G.ui.choice({options:['上書きする','やめる'],cancel:1});if(r!==0)continue;}

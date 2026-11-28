@@ -69,7 +69,8 @@ D.groups.g_c2_guards={enemies:['c2_guard_a','c2_guard_b','c2_guard_b'],noFlee:tr
 // B05 「子分を呼ぶ」: one ドブネズミ兵 at a time, at most three enemies on the field (SYSTEMS.md §16 B05)
 D.skills.b_kobun={...D.skills.b_kobun,effect:(u,t,sk,B)=>{if(B.enemies.filter(G.battle.alive).length<3){G.battle.addEnemy('e22',{});}}};
 // tuned for the gear reachable before the capital shops (SYSTEMS.md §17.2: B05 10〜12 turns at Lv14〜15)
-D.enemies.c2_b05={...D.enemies.b05,sprite:'b05',hp:2400,atk:50,def:24};
+D.enemies.c2_b05={...D.enemies.b05,sprite:'b05',hp:2400,atk:46,def:24,
+  ai:[{if:{turnEvery:4},use:'b_kobun'},{chance:35,use:'b_shinbun'},{chance:30,use:'b_kushami'},{use:'attack'}]};
 D.groups.g_c2_b05={...D.groups.gb_b05,enemies:['c2_b05',{id:'e22'}],events:[
   {when:{cond:{js:()=>{const B=G.battle.B;return!!(B&&B._c2burn);}}},once:false,do:[{js:G=>{G.battle.B._c2burn=false;}},{battleMsg:'新聞の山が 燃え上がった！ 大王が 丸見えだ！',time:1.4}]},
   {when:{enemyHpBelow:50,enemy:0},do:[{say:'チュウウ！ 我がコレクションに\n手を出す者は 許さんぞ！',who:'ドブネズミ大王',face:'c2_rat_field',pos:'top'}]},
