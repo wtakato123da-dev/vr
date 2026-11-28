@@ -638,6 +638,6 @@ world with zones, boat, airship and a portal to a second world, two-floor dungeo
   composed from its frame templates (`heads[head][F|S|B]`, `bodies[body][F|S|B][walk 0-2]`, `cut`, fixed `pal` with `0` =
   outline) using the same palette letters as before; `small:n` (children, dwarves, goblins) removes n torso rows;
   `classic:true` keeps the old 16x24 part sprites. `G.gfx.npcRows(spec,dir,frame)` returns the composed rows.
-  The main pack sets it in `art_npc.js` (26 head styles, 4 bodies); NPC portraits are regenerated from the same sprites
+  The main pack sets it in `art_npc.js` (26 head styles; 14 cape-less villager bodies: tunic robe dress shawl armor armor_cape caped apron apron_dress overalls sailor chef child child_dress — the old body names map onto these, and roles are re-mapped there); NPC portraits are regenerated from the same sprites
   (`GAME.art2.npcPortraits()`, called at the end of `art_portraits.js`). All party members and their variants use the
   explicit-frame hero format (`HERO_DATA` in `art_party.js`, run-length rows decoded by `GAME.art2.unrle`).
