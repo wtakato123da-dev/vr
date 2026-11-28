@@ -203,34 +203,7 @@ function faces(id,o){for(const ex of o.exprs){const p=A.pix(43,43);base(p,ex,o);
   D.portraits[k]={rows:p.rows(),pal:{...SKP,...o.pal},scale:1,opt:{}};}
   for(const al of o.alias||[])for(const ex of o.exprs){const s=ex==='normal'?'':'_'+ex;if(D.portraits[id+s])D.portraits[al+s]=D.portraits[id+s];}}
 const EX=['normal','smile','angry','surprise','sad','serious'];
-/* Mirka */
-faces('mirka',{exprs:[...EX,'smug','teary','pout','laugh'],
-  pal:{c:'#d8304c',C:'#9c1c44',g:'#ffe680',G:'#d89a30',h:'#e6e6f8',H:'#b4b2e0',I:'#8a86c4',J:'#fbfaff',a:'#4e4268',A:'#8a7aa8',K:'#2c2240',
-    E:'#ffcc3a',e:'#c4701a',L:'#4a1a3a',l:'#c08a7a',f:'#ffffff'},
-  back:p=>{p.ell(21.5,20,15,15,'H');p.poly([[6,20],[37,20],[40,43],[3,43]],'H');p.on('H',q=>q.rect(0,24,43,19,'I'));p.ell(21.5,19,14,14,'h');},
-  collar:p=>{p.poly([[15,34],[21.5,40],[28,34]],'K');p.ell(21.5,35,2.5,2,'g');p.set(21,35,'G').set(22,35,'G');},
-  head:p=>{},
-  front:(p,ex)=>{p.ell(21.5,11,13,8,'h');p.rect(8,10,28,4,'h');
-    for(const x of [9,13,17,21,25,29,33])p.poly([[x-2,12],[x+3,12],[x+(x<21?0:1),17+((x*5)%3)]],'h');
-    p.poly([[8,12],[11,12],[9,30]],'h');p.poly([[35,12],[32,12],[34,30]],'h');
-    p.on('h',q=>{q.ell(16,8,6,2.2,'J');q.ell(30,13,4,5,'H');q.line(14,12,13,16,'H');q.line(25,12,26,16,'H');});
-    // curled horns
-    for(const fl of [0,1]){const X=x=>fl?42-x:x;p.curve([X(12),10],[X(3),9],[X(5),0],'K',5,2);p.curve([X(11),9],[X(4.5),8.5],[X(5.5),1],'a',2.6,1);p.set(X(5),5,'A').set(X(5),6,'A').set(X(6),3,'A');}
-    if(ex!=='surprise'&&ex!=='laugh')p.set(23,31,'f').set(23,32,'f');else p.set(23,31,'f');}});
-/* Honest */
-faces('honest',{exprs:EX,noEyes:true,noMouth:true,
-  pal:{s:'#f4ecd8',S:'#d8c8a8',c:'#44446e',C:'#262644',w:'#ffffff',r:'#e8344c',R:'#a01c3c',y:'#ffd860',Y:'#b08430',K:'#2a2038',g:'#9ff4ff',L:'#5a4a5a',B:'#fffaf0'},
-  collar:p=>{p.poly([[16,34],[21.5,42],[27,34]],'w');p.poly([[17,34],[21,37],[17,39]],'r');p.poly([[26,34],[22,37],[26,39]],'r');p.rect(21,36,2,2,'R');},
-  head:(p,ex)=>{p.ell(21.5,18,13,13,'s');p.rect(13,26,17,6,'s');p.ell(21.5,31,8,3,'s');p.ell(17,10,5,3,'B');
-    p.on('s',q=>{q.ell(31,22,4,8,'S');});
-    const y=ex==='surprise'?20:21;
-    p.ell(15.5,y,4.2,4.4,'K');p.ell(27.5,y,4.2,4.4,'K');p.ring(15.5,y,5.6,5.8,'y',1.3);p.set(10,y+1,'Y').path([[11,y+5],[9,32],[11,40]],'Y');
-    const glow=x=>{if(ex==='smile'){p.line(x-1.5,y,x+1.5,y,'g');p.set(x-2,y+1,'g').set(x+2,y+1,'g');}else if(ex==='angry'){p.rect(x-1,y,2,1,'r');p.line(x-4,y-5,x+3,y-3,'L');}
-      else if(ex==='sad'){p.rect(x-1,y+1,2,1,'g');p.line(x-3,y-4,x+3,y-6,'L');}else if(ex==='serious')p.rect(x-1.5,y,3,1,'g');else if(ex==='surprise')p.set(x,y,'g');else{p.rect(x-1,y-1,2,2,'g');p.set(x-1,y-1,'w');}};
-    glow(15.5);glow(27.5);
-    p.poly([[20,26],[23,26],[21.5,28.5]],'K');
-    for(let x=15;x<29;x+=2)p.rect(x,30,1,ex==='surprise'?3:2,'L');if(ex==='surprise')p.rect(16,33,11,1,'K');}});
-A.shioriPortraits();
+A.trioPortraits();
 for(const id of ['shiori','mirka','honest']){const SUF=['','_smile','_angry','_surprise','_sad','_serious','_front','_smug','_teary','_pout','_laugh'];
   const al={shiori:['shiori_noribbon','shiori_gold','shiori_hero','shiori_white','shiori_gold_white','shiori_hero_white','shiori_noribbon_white'],
     mirka:['mirka_disguise','mirka_half','mirka_star','mirka_laugh','mirka_white','mirka_disguise_white','mirka_star_white','mirka_laugh_white'],
