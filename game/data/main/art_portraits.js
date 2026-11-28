@@ -230,20 +230,7 @@ faces('honest',{exprs:EX,noEyes:true,noMouth:true,
     glow(15.5);glow(27.5);
     p.poly([[20,26],[23,26],[21.5,28.5]],'K');
     for(let x=15;x<29;x+=2)p.rect(x,30,1,ex==='surprise'?3:2,'L');if(ex==='surprise')p.rect(16,33,11,1,'K');}});
-/* Shiori (eyes under the helm brim; `front` shows them) */
-faces('shiori',{exprs:[...EX,'front'],noEyes:true,mouthY:31,
-  pal:{c:'#f0dfb4',C:'#c8a77c',h:'#e8b468',H:'#bc7a44',J:'#fff0b8',d:'#6e3a34',w:'#fff6dc',F:'#d8b88c',x:'#3a3050',X:'#a06a6a',r:'#e0344c',R:'#ff7484',E:'#5a4a7a',e:'#2a2040',L:'#3a2030',l:'#a87070',n:'#7a5848'},
-  collar:p=>{p.poly([[14,34],[21.5,38],[29,34],[29,36],[21.5,40],[14,36]],'C');p.path([[31,36],[36,31],[40,28],[42,22]],'r',3);p.path([[33,35],[38,31]],'R');},
-  head:(p,ex)=>{p.rect(9,18,4,10,'x');p.rect(30,18,4,10,'x');
-    p.ell(21.5,12,15,11,'h');p.rect(6,12,31,4,'h');p.on('h',q=>{q.ell(15,7,6,3,'J');q.ell(31,11,5,6,'H');q.line(21,2,21,15,'H');});
-    p.rect(4,15,35,3,'w');p.rect(4,18,35,2,'F');for(const x of [8,16,27,35])p.set(x,16,'F');
-    p.rect(11,20,21,ex==='front'?3:5,'X');p.rect(11,20,21,1,'d');
-    if(ex==='front'){p.stamp(EY.serious.slice(2),12,21);p.stamp(EY.serious.slice(2),24,21,null,true);}
-    else{p.rect(15,23,2,1,'E');p.rect(27,23,2,1,'E');}
-    p.rect(12,27,3,1,'b').rect(29,27,3,1,'b');
-    if(ex==='angry'){p.line(13,21,18,23,'e');p.line(30,21,25,23,'e');}
-    if(ex==='sad')p.rect(11,25,21,1,'X');
-    if(ex==='smile'){p.set(15,23,'X').set(16,22,'E').set(28,22,'E').set(27,23,'X');}}});
+A.shioriPortraits();
 for(const id of ['shiori','mirka','honest']){const SUF=['','_smile','_angry','_surprise','_sad','_serious','_front','_smug','_teary','_pout','_laugh'];
   const al={shiori:['shiori_noribbon','shiori_gold','shiori_hero','shiori_white','shiori_gold_white','shiori_hero_white','shiori_noribbon_white'],
     mirka:['mirka_disguise','mirka_half','mirka_star','mirka_laugh','mirka_white','mirka_disguise_white','mirka_star_white','mirka_laugh_white'],

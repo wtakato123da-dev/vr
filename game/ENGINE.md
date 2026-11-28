@@ -625,3 +625,8 @@ world with zones, boat, airship and a portal to a second world, two-floor dungeo
   honestSet`, flat hand shading, no auto outline); their portraits are redrawn at the end of `art_portraits.js` (same ids and
   expressions). `shiori_gold`/`shiori_noribbon` follow the new art; other overlay variants still use the previous art, kept
   as `honest_v1` for `tr_skeleton`.
+* **Larger character frames**: explicit-frame heroes may use any frame size. Field frames are drawn bottom-centred on the
+  tile (feet on the tile bottom when the last row is blank; taller sprites overlap the tile above); battle poses use the
+  spec's `poseAnchor` (bottom centre of the pose canvas). `shiori` (+ `_noribbon _gold _hero _white …`) now uses 32x34
+  field frames and 60x42 battle poses built from a supplied reference sheet (`SHI_REF` in `art_party.js`); its portraits
+  (`shiori`, `_smile _angry _surprise _sad _serious _front`) come from the same art via `GAME.art2.shioriPortraits()`.
