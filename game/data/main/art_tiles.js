@@ -73,7 +73,7 @@ D.tilesets.mitra={base:'town',tiles:{...TP.townSet({grass:'#5aa83a',grassHi:['#7
 }};
 
 /* ---------- TS08 royal capital (outdoors) ---------- */
-D.tilesets.capital={base:'town',tiles:{...TP.townSet({cob:['#c8c0b0','#bab2a2','#d4ccbc','#c0b6a4'],mortar:'#8a8274',roofs:['#b23a30','#3a5aa8','#2e7a5a','#8a3a6a'],wall:'#f0e6d0'}).tiles,
+D.tilesets.capital={base:'town',tiles:{...TP.townSet({cob:['#c8c0b0','#c2baaa','#ccc4b4','#c4bcac'],mortar:'#a09888',roofs:['#b23a30','#3a5aa8','#2e7a5a','#8a3a6a'],wall:'#f0e6d0'}).tiles,
  'G':{name:'flag pole',solid:true,anim:2,objAnim:2,terrain:'auto',autoDefault:',',tall:4,obj:(g,x,y,c)=>{TL.art.shadowEl(g,x+10,y+29,4,2,.3);rect(g,'#4a4a5a',x+6,y-6,4,36);rect(g,'#b8b8c8',x+7,y-6,1,36);rect(g,'#e0c040',x+5,y-8,6,3);g.fillStyle='#2a44b0';g.fillRect(x+10,y-4,16+(c.fr?2:0),12);g.fillStyle='#3a64e0';g.fillRect(x+10,y-4,16+(c.fr?2:0),9);g.fillStyle='#ffd040';g.fillRect(x+15,y-1,6,4);}},
  'M':{name:'market awning',solid:true,terrain:'auto',autoDefault:',',obj:(g,x,y,c)=>{rect(g,'rgba(20,10,40,.25)',x+2,y+26,30,4);rect(g,'#5a3418',x+2,y+12,2,16);rect(g,'#5a3418',x+28,y+12,2,16);for(let i=0;i<8;i++){g.fillStyle=i%2?'#f8f0e0':'#d83a3a';g.fillRect(x+i*4,y,4,12);}g.fillStyle='rgba(0,0,30,.25)';g.fillRect(x,y+10,32,2);for(let i=0;i<8;i++){g.fillStyle=i%2?'#f8f0e0':'#d83a3a';g.fillRect(x+i*4,y+12,4,2+(i%2)*2);}
    rect(g,'#3a2010',x+2,y+16,28,10);rect(g,'#a8743c',x+3,y+17,26,8);rect(g,'#c89058',x+3,y+17,26,2);disc(g,x+9,y+19,3,'#ff9020');disc(g,x+16,y+19,3,'#8ad040');disc(g,x+23,y+19,3,'#e83a4a');}},

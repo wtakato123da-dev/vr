@@ -367,8 +367,8 @@ function stoneTerr(o){const tones=o.tones,mort=o.mortar,cs=o.cell||[5,4];
         if(e<d1){d2=d1;d1=e;lx=x+.5-cx;ly=y+.5-cy;sid=wX*31+wY;}else if(e<d2)d2=e;}
       if(d2-d1<(o.gap||.14))return mort;
       const t=tones[Math.floor(h2(sid,0,o.s||1)*tones.length)],l=-(lx/cs[0]+ly/cs[1]);
-      if(d2-d1<.3&&l<0)return dk(t,.22);if(l>.32&&d2-d1<.42)return lt(t,.28);
-      return h2(x,y,77)<.04?dk(t,.12):t;}});}
+      if(d2-d1<.26&&l<0)return dk(t,.1);if(l>.36&&d2-d1<.38)return lt(t,.12);
+      return t;}});}
 function woodTerr(P,id){const w=P.wood,ws=P.woodSh||dk(P.wood,.35),gap=dk(ws,.45);
   return terrain({id,blend:false,pri:3,
     paint:(x,y)=>{const r=Math.floor(y/4),o=Math.floor(h2(r,0,41)*16),j=((x+o)%16+16)%16,pl=Math.floor((x+o)/16);
@@ -397,7 +397,7 @@ const TOWN_P={grass:'#4f9e34',grassHi:['#66b844','#3d8428'],cob:['#b8a888','#a89
   tree:'#2a7a30',treeDark:'#0e3416',treeHi:'#4aa848',trunk:'#5a3a1a',roofStyle:'tile'};
 function townSet(P0){const P={...TOWN_P,...(P0||{})};
   const grass=mkGrass(P,'t_grass'+pidOf(P));
-  const cobble=stoneTerr({id:'t_cob'+pidOf(P),pri:2,tones:P.cob,mortar:P.mortar,rim:dk(P.mortar,.2),cell:[5,4],row:true,s:pidOf(P)});
+  const cobble=stoneTerr({id:'t_cob'+pidOf(P),pri:2,tones:P.cob,mortar:P.mortar,rim:dk(P.mortar,.2),cell:P.cobCell||[8,6],gap:.1,row:true,s:pidOf(P)});
   const wood=woodTerr(P,'t_wood'+pidOf(P)),water=waterTerr('t_water'+pidOf(P),P.water,P.waterHi,P.foam);
   const auto='auto',isH=ch=>'hdw'.includes(ch),isIW=ch=>'Wv'.includes(ch),isOW=ch=>ch==='#';
   const roofCols=c=>{const v=h2(c.tx-(c.tx%6),c.ty,3);return P.roofs?P.roofs[Math.floor(v*P.roofs.length)]:P.roof;};
@@ -536,10 +536,10 @@ function castleSet(P0){const P={...CASTLE_P,...(P0||{})};
 function caveSet(P){
   const[f1,f2]=pair(P.floorHi);
   const floor=terrain({id:'v_floor'+pidOf(P),pri:2,rim:dk(P.floor,.25),shadow:.1,
-    paint:(x,y)=>{const n=fbm(x,y,16,51,128)+(bay(x,y)-.5)*.14,hh=h2(x,y,52);if(hh<.025)return f1;if(hh<.05)return dk(f2,.2);
-      const cr=vn(x,y,6,53,128);if(Math.abs(cr-.5)<.02&&n>.4)return dk(P.floor,.3);return n<.38?f2:n>.68?mixH(P.floor,f1,.5):P.floor;},
-    post:(set)=>{if(P.brick)return;for(let k=0;k<10;k++)for(let m=0;m<10;m++){if(h2(m,k,54)>.35)continue;const x=m*13+Math.floor(h2(m,k,55)*7),y=k*13+Math.floor(h2(m,k,56)*7);
-      set(x,y,f1);set(x+1,y,mixH(P.floor,f1,.5));set(x,y+1,dk(f2,.25));set(x+1,y+1,dk(f2,.35));}}});
+    paint:(x,y)=>{const n=fbm(x,y,32,51,128)+(bay(x,y)-.5)*.08,hh=h2(x,y,52);if(hh<.004)return mixH(P.floor,f1,.6);
+      return n<.36?mixH(P.floor,f2,.55):n>.7?mixH(P.floor,f1,.35):P.floor;},
+    post:(set)=>{if(P.brick)return;for(let k=0;k<10;k++)for(let m=0;m<10;m++){if(h2(m,k,54)>.12)continue;const x=m*13+Math.floor(h2(m,k,55)*7),y=k*13+Math.floor(h2(m,k,56)*7);
+      set(x,y,mixH(P.floor,f1,.6));set(x+1,y,mixH(P.floor,f1,.4));set(x,y+1,mixH(P.floor,f2,.7));set(x+1,y+1,mixH(P.floor,f2,.7));}}});
   const wl=P.wall,wh=P.wallHi,ws=P.wallSh;
   const topCv=[],faceCv=[];
   const topTex=()=>topCv[0]||(topCv[0]=paintArt(128,128,(x,y)=>{const n=fbm(x,y,32,61,128)*.75+vn(x,y,4,66,128)*.25+(bay(x,y)-.5)*.12;if(P.brick){const r=Math.floor(y/4),o=(r&1)*4;if(y%4===3||(x+o)%8===7)return dk(ws,.35);}
