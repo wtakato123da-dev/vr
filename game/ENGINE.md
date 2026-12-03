@@ -630,6 +630,27 @@ world with zones, boat, airship and a portal to a second world, two-floor dungeo
   and call `ev_c4_fall_point` if defined. S-line flags set in ch3: `f_s1_3 f_s2_3 f_s3_3a f_s3_3 f_s4_3b f_s5_3 f_s6_3 f_s7_3
   f_s8_3`; side: `f_c3_marina f_c3_x02_take f_x02 f_c3_x02_paid`.
 
+* **Chapter 4 engine hook** (additive): `D.config.heroUnitHook(u, c, guest)` — optional, called at the end of `heroUnit` in
+  `js/battle.js` (after statuses/auto-traits) for every hero / guest battle unit; may adjust `u.st` for that battle only.
+  ch4.js uses it for ラフ（仮）'s ±20 % 力〜運 variance per battle (off once flag `f_rough_hired` is set).
+* **Chapter 4 content rules (`ch4.js`, content-level wraps, chainable)**: the `narr` command is skipped on 没界 maps
+  (`world_other botsu_* debug_room botsu_casino graveyard_* return_gate unimpl_*`) unless the command has `force:true` (M14);
+  `G.sys.commandsOf` drops the `shiori` command while flag `f_shiori_disabled` is set (chapter 6 clears it);
+  `D.config.extraSaveSlot` is wrapped so the fake slot has a `pick()` in `debug_room` while var `c4_viewer` is 1 (M16);
+  `D.text.p_saveLines[4]` (「このセーブは（仮）です」 on 没界 maps) and `p_gameOverLines[4]` are set; the `world_other`
+  warp to `graveyard_outer` gets `if:{any:[{var:'chapter',ne:4},'f_c4_flashback']}` (unchanged in other chapters).
+* **Chapter 4 content helpers (`data/main/ch4_art.js`, `GAME.ch4`)**: commands `c4_goal c4_doc c4_cg c4_map c4_airship
+  c4_white c4_slot` (see the file header), `GAME.ch4.legionHud()` (B12 recorded-HP window), `GAME.ch4.cgOff()`;
+  sprites `c4_bubbles c4_pokko_bubble c4_letter c4_mirror c4_botsugon_field c4_legion_field c4_nocturne`.
+* Chapter 4 → 5 hand-off (`ch4.js`): flags `f_c4_done f_c4_lisette_betray f_shiori_disabled f_c4_airship f_kaito_named`
+  (+ the chapter flags listed in the file header; S-line flags `f_s1_4` (item `k_pokko_line`) and `f_s4_4`), var `chapter`=5,
+  roster `shiori milka patty honest rough` (`lisette` left with `keepEquip:true` — her equipment stays on her), party = the
+  first four of `shiori milka honest patty rough`, `chars.shiori.sprite='shiori_noribbon'`, `chars.rough.name='ラフ（仮）'`,
+  hero name vars `c3hero`/`c4hero`/`heroName` = 'カイト', vehicle `airship` on `world_main` (53,28), key items
+  `k_airship_key k_lisette_letter k_return_seal k_yakufuda4` (roles `gambler editor` unlocked), player on `kanna` (5,12)
+  facing down, screen black, the chapter-5 title card already shown. Then `{call:'ev_c5_start'}` if defined and non-empty;
+  otherwise it fades in and runs enter events.
+
 ## Art additions
 * **Explicit-frame heroes** (`js/sprites.js` `heroSet`, additive; old `F/S/B`+overlay heroes unchanged): a `type:'hero'`
   sprite may carry `frames:{front:[stand,stepA,stepB],side:[...],back:[...]}` (full 16x24 rows; 3 frames → walk order

@@ -19,6 +19,6 @@ window.GAME_PACKS={
     'data/main/maps_castle.js','data/main/maps_east.js','data/main/maps_other.js','data/main/maps_late.js',
     // ---- events: stubs first, then the chapter files (chapter builders fill them)
     'data/main/events_stub.js',
-    'data/main/ch0.js','data/main/ch0_art.js','data/main/ch1.js','data/main/ch1_art.js','data/main/ch2.js','data/main/ch2_art.js','data/main/ch3.js','data/main/ch3_art.js','data/main/ch4.js','data/main/ch5.js','data/main/ch6.js','data/main/epilogue.js',
+    'data/main/ch0.js','data/main/ch0_art.js','data/main/ch1.js','data/main/ch1_art.js','data/main/ch2.js','data/main/ch2_art.js','data/main/ch3.js','data/main/ch3_art.js','data/main/ch4.js','data/main/ch4_art.js','data/main/ch5.js','data/main/ch6.js','data/main/epilogue.js',
   ],
 };

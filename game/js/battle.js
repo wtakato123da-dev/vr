@@ -81,6 +81,7 @@ function heroUnit(c,guest){
   if(u.hp<=0){u.hp=0;u.status.ko={};}
   const auto={autoHaste:'haste',autoProtect:'protect',autoShell:'shell',autoRegen:'regen',autoReflect:'reflect',autoFloat:'float',autoBerserk:'berserk'};
   for(const t of st.traits)if(auto[t])u.status[auto[t]]={t:Infinity,perm:true};
+  if(typeof D.config.heroUnitHook==='function'){try{D.config.heroUnitHook(u,c,!!guest);}catch(e){console.error(e);}}   // chapter additions (ch4)
   return u;
 }
 function guestUnit(g){
