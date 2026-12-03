@@ -97,6 +97,7 @@ public class RaceActivity extends Activity implements GLSurfaceView.Renderer {
     private volatile int state = SETUP;
     private volatile int scaleIdx = 1;
     private volatile boolean placeRequested, startRequested, replaceRequested;
+    private volatile boolean planeFound;
     private volatile boolean keyLeft, keyRight, keyGas, keyBrake;
     private Anchor anchor;
     private Pose previewPose;
@@ -223,6 +224,7 @@ public class RaceActivity extends Activity implements GLSurfaceView.Renderer {
 
     /** 状態ごとに画面の部品を切り替える（UI スレッド）。 */
     private void applyUi(int s, boolean hasPlane) {
+        uiState = s;
         boolean racing = s == COUNTDOWN || s == RACING;
         hud.setVisibility(s == SETUP ? View.GONE : View.VISIBLE);
         controlsLeft.setVisibility(racing ? View.VISIBLE : View.GONE);
@@ -235,10 +237,16 @@ public class RaceActivity extends Activity implements GLSurfaceView.Renderer {
                 guideText.setText(hasPlane
                         ? "コースの影が出ました。スマホを動かして置く場所を決め、「コースを置く」を押してください。手前がスタートです。"
                         : "床や机をカメラで映して、スマホをゆっくり左右に動かしてください。");
-                btnA.setText("コースを置く");
-                btnA.setEnabled(hasPlane);
-                btnA.setAlpha(hasPlane ? 1f : 0.4f);
-                btnA.setOnClickListener(v -> placeRequested = true);
+                // ボタンは常に押せるようにして、置けないときは理由を出す
+                enable(btnA, "コースを置く", v -> {
+                    if (planeFound) {
+                        placeRequested = true;
+                    } else {
+                        Toast.makeText(this, "まだ床や机が見つかっていません。床を映してスマホをゆっくり動かしてください。",
+                                Toast.LENGTH_SHORT).show();
+                    }
+                });
+                btnA.setAlpha(hasPlane ? 1f : 0.55f);
                 btnB.setText("大きさ：" + SCALE_NAMES[scaleIdx]);
                 btnB.setOnClickListener(v -> {
                     scaleIdx = (scaleIdx + 1) % SCALES.length;
@@ -407,18 +415,28 @@ public class RaceActivity extends Activity implements GLSurfaceView.Renderer {
         boolean hasPlane = false;
         if (state == SETUP && tracking) {
             previewPose = null;
+            HitResult inside = null, any = null;
             for (HitResult h : frame.hitTest(viewW / 2f, viewH / 2f)) {
                 Trackable t = h.getTrackable();
                 if (t instanceof Plane
-                        && ((Plane) t).getType() == Plane.Type.HORIZONTAL_UPWARD_FACING
-                        && ((Plane) t).isPoseInPolygon(h.getHitPose())) {
-                    previewPose = facingCamera(h.getHitPose(), camera.getPose());
-                    previewPlane = t;
-                    hasPlane = true;
-                    break;
+                        && t.getTrackingState() == TrackingState.TRACKING
+                        && ((Plane) t).getType() == Plane.Type.HORIZONTAL_UPWARD_FACING) {
+                    if (any == null) any = h;
+                    if (((Plane) t).isPoseInPolygon(h.getHitPose())) {
+                        inside = h;
+                        break;
+                    }
                 }
             }
+            // 認識した面の範囲内が優先。認識し始めで範囲が狭いときは、その面の延長上でも置けるようにする
+            HitResult use = inside != null ? inside : any;
+            if (use != null) {
+                previewPose = facingCamera(use.getHitPose(), camera.getPose());
+                previewPlane = use.getTrackable();
+                hasPlane = true;
+            }
         }
+        if (state == SETUP) planeFound = hasPlane;
         if (placeRequested) {
             placeRequested = false;
             if (state == SETUP && previewPose != null && previewPlane != null) {
