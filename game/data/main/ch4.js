@@ -105,12 +105,12 @@ const loadEv=[{js:async G=>{const B=G.battle.B;const e=B&&B.enemies.find(x=>x.id
   if(e._savedHp==null){await G.battle.message('ロード……シッパイ……（データが ありません）',1.4);return;}
   const to=Math.max(e.hp,e._savedHp);e.hp=Math.min(e.mhp,to);e.flash=1;G.fx.flash('#a0d0ff',.4);G.sfx('heal');
   await G.battle.message('ロードしました。（HP '+e.hp+' に 戻った）',1.6);}}];
-D.enemies.c4_b12={...D.enemies.b12,hp:10500,atk:88,mag:68,
-  ai:[{if:{turnEvery:3},use:'b_saved',target:'self'},{if:{hpBelow:33},chance:35,use:'b_zenshoukyo'},{chance:15,use:'b_c4_summon'},{chance:25,use:'b_c4_mimic'},{use:'b_uwagaki'}],
+D.enemies.c4_b12={...D.enemies.b12,hp:8000,atk:72,mag:56,
+  ai:[{if:{turnEvery:3},use:'b_saved',target:'self'},{if:{hpBelow:33},chance:35,use:'b_zenshoukyo'},{chance:10,use:'b_c4_summon'},{chance:20,use:'b_c4_mimic'},{use:'b_uwagaki'}],
   phases:[{hpBelow:66,say:['ロード……シマス……'],event:loadEv},{hpBelow:33,say:['ロード……シマス……！'],event:loadEv}],drops:[{item:'k_return_seal',rate:100}]};
 // 上書き: copies the element of the hero action that hit it last (power from its own stats)
 D.skills.b_c4_summon={...D.skills.b_summon_ghost,effect:(u,t,sk,B)=>{if(B.enemies.filter(G.battle.alive).length<2)G.battle.addEnemy('e45',{});}};
-D.skills.b_c4_mimic={name:'上書きコピー',type:'magic',power:90,target:'enemy',fx:'beam',desc:'直前の 技を 上書きして 真似る'};
+D.skills.b_c4_mimic={name:'上書きコピー',type:'magic',power:70,target:'enemy',fx:'beam',desc:'直前の 技を 上書きして 真似る'};
 D.groups.g_c4_b12={enemies:['c4_b12'],boss:true,noFlee:true,music:'boss_main',bg:'graph',events:[
   {when:{start:true},do:[{js:G=>{G.ch4.legionHud();}},{say:'ウワガキ……シマスカ……？\nハイ……ハイ……ハイ……',who:'レギオン',pos:'top'}]},
   {when:{enemyHpBelow:50,enemy:0},do:[{say:'「セーブしました」の 直後を 狙って！\n記録が 小さいほど 戻りも 小さいよ！',who:'@rough',face:'rough',pos:'top'}]},
