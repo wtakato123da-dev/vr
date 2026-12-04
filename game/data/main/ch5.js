@@ -129,9 +129,8 @@ E.ev_c5_king=[N('国王','king')('リゼットは……そうか。\nあの子�
 GAME.patchMap('castle_1f',{variants:{nyankov:[{if:ch5,talk:'ev_c5_nyankov'}]}});
 E.ev_c5_nyankov=[sys('ニャンコフ卿は 玉座の上で\n白い毛玉を 吐いている……')];
 // ミトラ村
-T('mitra','johan','ev_c5_johan',[N('村長ヨハン')('ヒビの入った栞が、\n村で一番明るい灯りに\nなりました。')]);
 T('mitra','pepo','ev_c5_pepo',[N('農家ペポ')('カボチャが白くなった。\n……でも甘い！')]);
-T('mitra_chief','johan','ev_c5_johan',E.ev_c5_johan);
+T('mitra_chief','johan','ev_c5_johan',[N('村長ヨハン')('ヒビの入った栞が、\n村で一番明るい灯りに\nなりました。')]);
 SPAWN('mitra_church',[{id:'c5_mina',sprite:'mina',x:6,y:4,dir:'up',talk:'ev_c5_s2',if:'!f_s2_5'},{id:'c5_jean',sprite:'jean',x:8,y:4,dir:'up',talk:'ev_c5_s2',if:'!f_s2_5'}]);
 E.ev_c5_s2=[
   {if:'!f_s2_3',then:[N('ミーナ','mina')('世界がこんなだから、\n式を挙げたいんだけど……\nまだ、決心がつかなくて。'),{end:true}]},
