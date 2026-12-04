@@ -108,6 +108,7 @@ Object.assign(D.rules,{
     return v*(1+pct/100);
   },
   expNext(lv){return Math.round(9*Math.pow(lv,1.95)+16);},
+  expMul:1.5,goldMul:1.3,   // balance pass: field battles were ~35% short of the SYSTEMS.md §17 level/money curve
   physDamage(a,t,o={}){
     const st=a.st;let atk;
     if(isHero(a)){

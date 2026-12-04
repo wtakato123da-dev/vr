@@ -624,6 +624,7 @@ function winBattle(kind){
   let exp=0,gold=0,jp=0,ap=0;const items=[];
   for(const e of ens){exp+=e.exp;gold+=e.gold;jp+=e.jp;ap+=e.ap;
     for(const d of e.drops){if(U.chance(d.rate??100)){items.push(d.item);break;}}}
+  exp=Math.round(exp*(D.rules.expMul||1));gold=Math.round(gold*(D.rules.goldMul||1));
   const winners=B.heroes.filter(h=>!h.guest&&alive(h));
   const tr=winners.flatMap(h=>h.traits);
   if(tr.includes('goldUp'))gold*=2;
