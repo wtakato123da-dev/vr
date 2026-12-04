@@ -37,7 +37,7 @@ D.text.p_gameOverLines[5]='栞が……見つかりません……　なんて�
 // bosses: database stats are tuned for a stronger party than the engine produces (see ch3/ch4 notes) — ~25 % lighter here
 D.enemies.c5_b13={...D.enemies.b13,hp:11000,atk:92,mag:80};
 D.enemies.c5_b14={...D.enemies.b14,hp:12000,atk:94,mag:82};
-D.enemies.c5_b15={...D.enemies.b15,hp:16000,atk:86,mag:78,phases:[{...D.enemies.b15.phases[0],stats:{agi:58},ai:[{if:{turnEvery:4},use:'b_seikenkaihou'},{chance:22,use:'b_yarinaoshi'},{chance:30,use:'b_saitekikai'},{use:'b_yuushanoken'}]}]};
+D.enemies.c5_b15={...D.enemies.b15,hp:14000,atk:86,mag:78,ai:[{if:{hpBelow:60},once:true,use:'b_kaifuku'},{chance:25,use:'b_saitekikai',target:'lowestHp'},{chance:10,use:'b_seinaru'},{use:'b_yuushanoken'}],phases:[{...D.enemies.b15.phases[0],stats:{agi:58},ai:[{if:{turnEvery:4},use:'b_seikenkaihou'},{chance:22,use:'b_yarinaoshi'},{chance:30,use:'b_saitekikai'},{use:'b_yuushanoken'}]}]};
 D.enemies.c5_x03={...D.enemies.x03,hp:13500,atk:98,mag:86};
 D.groups.g_c5_e62={enemies:['e62','e62','e62','e62','e62'],noFlee:true,bg:'field'};
 D.groups.g_c5_b13={enemies:['c5_b13'],boss:true,noFlee:true,music:'bgm25',bg:'castle',events:[
