@@ -3924,6 +3924,21 @@ const stealth = new Stealth({
   setMotion: (m) => forceMotion(m),
   react: (kind, dur) => (reaction = { fn: REACTIONS[kind], t: 0, dur }),
   playerName: () => battleName(libCache.get(currentModelId), 'あなた'),
+  libraryRecs: async () => (await listModels()).map((r) => ({ id: r.id, title: r.title || r.fileName || '(無題)', thumb: thumbUrl(r) })),
+  loadModel: async (id) => {
+    const rec = libCache.get(id) || (await listModels()).find((r) => r.id === id);
+    const buf = await getModelData(id);
+    if (!buf) throw new Error('model data not found');
+    const p = new Partner(scene);
+    await p.load(loader, buf, rec, camera);
+    return p;
+  },
+  motion: (id) =>
+    [...MOTIONS, ...ACTION_MOTIONS, ...Object.values(BATTLE_MOTIONS), ...Object.values(FG)].find((m) => m && m.id === id) || MOTIONS[0],
+  beforeStart: () => {
+    if (stealthPrevStage === null) stealthPrevStage = currentStage;
+    if (currentStage !== 'none') setStage('none', false);
+  },
   onExit: () => {
     reaction = null;
     if (stealthPrevStage && stealthPrevStage !== 'none') setStage(stealthPrevStage, false);
@@ -3937,9 +3952,7 @@ $('btn-play-stealth').addEventListener('click', () => {
   if (!vrm) return setStatus('先にモデルを開いてください', true);
   if (vrmaAction) stopVRMA();
   panels.forEach((p) => (p.hidden = true));
-  stealthPrevStage = currentStage;
-  if (currentStage !== 'none') setStage('none', false);
-  stealth.start('outer');
+  stealth.openSetup();
 });
 
 $('btn-play-shooter').addEventListener('click', () => {

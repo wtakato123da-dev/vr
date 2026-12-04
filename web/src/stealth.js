@@ -49,6 +49,8 @@ export const MAPS = {
       [[15, 14], [22, 14], [22, 16], [14, 16]],
       [[16, 11]],
     ],
+    boss: { room: [18, 9, 22, 12], spawn: [21, 10], name: '番犬ロボ ガルム' },
+    ammo: [[19, 9], [22, 12]],
   },
 };
 
@@ -213,13 +215,45 @@ const LINES = {
   clear: ['ミッションクリア！', '潜入成功！'],
   over: ['うぅ…捕まっちゃった…', 'もう一回…！'],
 };
+const BOSS_LINES = {
+  start: ['ここから先へは行かせないよ！', 'よく来たね、侵入者さん！', '番人のお出ましだよ！'],
+  taunt: ['こっちだよ～！', 'そんなの当たらないって！', '本気で来なさい！'],
+  dizzy: ['ふにゃ…目が回る…', 'あれ…足が…'],
+  down: ['むにゃ…もう食べられない…', 'ぐぅ…（寝た）'],
+};
 const GUARD_LINES = {
   sus: ['ん？', '今なにか…', '気のせいか…？', '誰かいるのか？'],
   alert: ['いたぞ！', '侵入者だ！', '止まれ！'],
   lost: ['見失った…', 'どこへ行った？'],
   back: ['異常なし、か', '持ち場に戻るか'],
   wake: ['はっ…寝てた！？', 'う～ん…'],
+  body: ['おい、寝てる場合か！', '誰か倒れてるぞ！？'],
+  plant: ['この植木…今動いた？', '植木って歩くっけ…？'],
 };
+
+function plantMesh(u) {
+  const g = new THREE.Group();
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.22, 0.4, 16), new THREE.MeshStandardMaterial({ color: 0xb5643a, roughness: 0.8 }));
+  pot.position.y = 0.2;
+  g.add(pot);
+  const leafM = new THREE.MeshStandardMaterial({ color: 0x3a9a48, roughness: 0.7 });
+  for (let i = 0; i < 9; i++) {
+    const l = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), leafM);
+    const a = (i / 9) * TAU;
+    l.position.set(Math.cos(a) * 0.18, 0.75 + (i % 3) * 0.25, Math.sin(a) * 0.18);
+    l.scale.set(1, 1.5, 0.6);
+    l.rotation.y = -a;
+    g.add(l);
+  }
+  // two curious eyes peeking out
+  for (const x of [-0.07, 0.07]) {
+    const e = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), new THREE.MeshBasicMaterial({ color: 0x111111 }));
+    e.position.set(x, 0.95, 0.3);
+    g.add(e);
+  }
+  g.scale.setScalar(u);
+  return g;
+}
 
 // ---------- the game ----------
 export class Stealth {
@@ -323,8 +357,87 @@ export class Stealth {
   }
 
   // ----- lifecycle -----
-  start(mapId = 'outer') {
+  // ----- setup screen -----
+  async openSetup() {
     const c = this.ctx;
+    const recs = await c.libraryRecs();
+    this.opts = this.opts || { guards: [], boss: null };
+    try {
+      Object.assign(this.opts, JSON.parse(localStorage.getItem('vrmviewer.stealthOpts') || '{}'));
+    } catch {
+      /* ignore */
+    }
+    const ids = new Set(recs.map((r) => r.id));
+    this.opts.guards = (this.opts.guards || []).filter((id) => ids.has(id));
+    if (this.opts.boss && !ids.has(this.opts.boss)) this.opts.boss = null;
+    const card = (r, active, onClick) => {
+      const b = document.createElement('button');
+      b.className = 'sh-bcard' + (active ? ' active' : '');
+      b.innerHTML = r && r.thumb ? `<img src="${r.thumb}" alt="">` : '<div class="sh-bico">🤖</div>';
+      const n = document.createElement('div');
+      n.textContent = r ? r.title : 'ロボット';
+      b.append(n);
+      b.addEventListener('click', onClick);
+      return b;
+    };
+    const render = () => {
+      const gb = $('st-guardlist');
+      gb.innerHTML = '';
+      for (const r of recs) {
+        gb.append(
+          card(r, this.opts.guards.includes(r.id), () => {
+            const i = this.opts.guards.indexOf(r.id);
+            if (i >= 0) this.opts.guards.splice(i, 1);
+            else if (this.opts.guards.length < 3) this.opts.guards.push(r.id);
+            render();
+          })
+        );
+      }
+      $('st-guardcount').textContent = `（${this.opts.guards.length}/3）`;
+      const bb = $('st-bosslist');
+      bb.innerHTML = '';
+      bb.append(card(null, !this.opts.boss, () => ((this.opts.boss = null), render())));
+      for (const r of recs) bb.append(card(r, this.opts.boss === r.id, () => ((this.opts.boss = r.id), render())));
+    };
+    render();
+    $('st-setup').hidden = false;
+  }
+
+  async startFromSetup() {
+    const c = this.ctx;
+    try {
+      localStorage.setItem('vrmviewer.stealthOpts', JSON.stringify(this.opts));
+    } catch {
+      /* ignore */
+    }
+    const btn = $('st-start');
+    btn.disabled = true;
+    btn.textContent = 'モデル読み込み中…';
+    const load = async (id) => {
+      try {
+        return await c.loadModel(id);
+      } catch (e) {
+        console.warn('stealth model', e);
+        return null;
+      }
+    };
+    const guards = [];
+    for (const id of this.opts.guards) {
+      const pt = await load(id);
+      if (pt) guards.push(pt);
+    }
+    const boss = this.opts.boss ? await load(this.opts.boss) : null;
+    btn.disabled = false;
+    btn.textContent = 'スタート！';
+    $('st-setup').hidden = true;
+    this.start('outer', { guards, boss });
+  }
+
+  start(mapId = 'outer', loaded = null) {
+    const c = this.ctx;
+    if (!loaded && this.lastLoaded) loaded = this.reload();
+    this.lastLoaded = loaded;
+    if (c.beforeStart) c.beforeStart();
     const vrm = c.vrm();
     if (!vrm) return;
     unlockAudio();
@@ -341,6 +454,8 @@ export class Stealth {
       chopT: -1, aimT: 0, cool: 0, guards: [], bullets: [], marks: [], phase: 'normal', phaseT: 0,
       alerts: 0, slept: 0, damage: 0, over: false, overT: 0, clear: false, sayCd: 0, noiseT: 0,
       lastSeen: null, camPos: null, exit: null, hurtT: 0,
+      partners: (loaded && loaded.guards) || [], bossPartner: (loaded && loaded.boss) || null,
+      boss: null, bossStarted: false, bossDown: false, pickups: [], disguise: false,
     });
     this.buildMap();
     // save + replace the scene look
@@ -440,20 +555,31 @@ export class Stealth {
       g.exitPad = pad;
     }
     // guards
-    map.patrols.forEach((pts, i) => this.addGuard(pts.map(([c, r]) => this.cellCenter(c, r)), i));
+    map.patrols.forEach((pts, i) => this.addGuard(pts.map(([c, r]) => this.cellCenter(c, r)), g.partners[i] || null));
+    // the plant disguise
+    g.plant = plantMesh(u);
+    g.plant.visible = false;
+    g.root.add(g.plant);
     // radar background
     this.drawRadarBase();
   }
 
-  addGuard(points) {
+  addGuard(points, partner = null) {
     const g = this.g;
     const u = g.u;
-    const m = guardMesh(u);
+    let m;
+    if (partner && partner.vrm) {
+      partner.vrm.scene.visible = true;
+      const pu = (partner.hipsRest ? partner.hipsRest.y : 0.9) / 0.9;
+      m = { obj: partner.vrm.scene, torso: null, legs: null, visor: null, partner, top: 2.0 * pu, rotBase: partner.baseRotY };
+      partner.setMotion(this.ctx.motion('idle'), true);
+    } else m = { ...guardMesh(u), top: 2.1 * u, rotBase: 0 };
     const cone = coneMesh(7 * u, 1.45);
-    g.root.add(m.obj, cone);
+    if (!m.partner) g.root.add(m.obj);
+    g.root.add(cone);
     m.obj.position.copy(points[0]);
     const gd = {
-      ...m, cone, points, wp: points.length > 1 ? 1 : 0, yaw: 0, state: 'patrol', stateT: 0, wait: 0, aware: 0,
+      ...m, cone, points, motionId: null, wp: points.length > 1 ? 1 : 0, yaw: 0, state: 'patrol', stateT: 0, wait: 0, aware: 0,
       target: null, pathPts: [], repath: 0, look: 0, sleepT: 0, shootT: 1, sentry: points.length === 1, baseYaw: 0, phase: rand(0, 6),
       mark: null, sayT: 0,
     };
@@ -466,10 +592,19 @@ export class Stealth {
     return gd;
   }
 
+  reload() {
+    return this.lastLoaded;
+  }
+
   stop() {
     if (!this.active) return;
     const c = this.ctx;
     this.cleanup();
+    if (this.lastLoaded) {
+      for (const pt of this.lastLoaded.guards || []) pt.dispose();
+      if (this.lastLoaded.boss) this.lastLoaded.boss.dispose();
+    }
+    this.lastLoaded = null;
     this.active = false;
     music.stop();
     const vrm = c.vrm();
@@ -487,7 +622,7 @@ export class Stealth {
     if (c.partnerVrm && c.partnerVrm()) c.partnerVrm().scene.visible = true;
     c.controls.enabled = true;
     document.body.classList.remove('in-battle', 'in-stealth');
-    for (const id of ['st-hud', 'st-pad', 'st-radar', 'st-result', 'st-help', 'st-say', 'st-phase']) $(id).hidden = true;
+    for (const id of ['st-hud', 'st-pad', 'st-radar', 'st-result', 'st-help', 'st-say', 'st-phase', 'st-boss']) $(id).hidden = true;
     $('st-marks').innerHTML = '';
     c.onExit();
   }
@@ -504,6 +639,10 @@ export class Stealth {
       }
     });
     for (const b of g.bullets) this.ctx.scene.remove(b.obj);
+    for (const pt of g.partners) pt.vrm && (pt.vrm.scene.visible = false);
+    if (g.bossPartner && g.bossPartner.vrm) g.bossPartner.vrm.scene.visible = false;
+    const vrm = this.ctx.vrm();
+    if (vrm) vrm.scene.visible = true;
     this.ctx.fx.clear();
     $('st-marks').innerHTML = '';
     this.g = null;
@@ -551,6 +690,9 @@ export class Stealth {
     tap('st-crouch', () => this.toggleCrouch());
     tap('st-act', () => this.action());
     tap('st-shoot', () => this.shoot());
+    tap('st-hide', () => this.toggleDisguise());
+    $('st-start').addEventListener('click', () => this.startFromSetup());
+    $('st-setup-close').addEventListener('click', () => ($('st-setup').hidden = true));
     $('st-quit').addEventListener('click', () => this.stop());
     $('st-again').addEventListener('click', () => this.start(this.lastMap || 'outer'));
     $('st-end').addEventListener('click', () => this.stop());
@@ -569,18 +711,254 @@ export class Stealth {
     if (this.g) this.g.sayCd = 2.5;
   }
 
+  // ----- boss -----
+  startBoss() {
+    const g = this.g;
+    const u = g.u;
+    const bm = g.map.boss;
+    g.bossStarted = true;
+    let b;
+    const pt = g.bossPartner;
+    if (pt && pt.vrm) {
+      pt.vrm.scene.visible = true;
+      const pu = (pt.hipsRest ? pt.hipsRest.y : 0.9) / 0.9;
+      b = { obj: pt.vrm.scene, partner: pt, top: 2.0 * pu, rotBase: pt.baseRotY, name: (pt.rec && (pt.rec.title || pt.rec.fileName)) || bm.name };
+    } else {
+      const m = guardMesh(u * 1.35);
+      m.visor.material.color.setHex(0xff3030);
+      m.visor.material.emissive.setHex(0xff3030);
+      g.root.add(m.obj);
+      b = { ...m, top: 2.9 * u, rotBase: 0, name: bm.name };
+    }
+    Object.assign(b, { hp: 100, yaw: 0, state: 'enter', stT: 1.6, shootT: 0, motionId: null, sayT: 0, down: false, dizzyAt: [70, 40] });
+    b.obj.position.copy(this.cellCenter(bm.spawn[0], bm.spawn[1]));
+    g.boss = b;
+    this.bossMotion(b, 'peace');
+    this.guardSay(b, pick(BOSS_LINES.start));
+    music.play('boss');
+    sfx.alarm();
+    this.say('ボスだ…！ 麻酔弾で眠らせよう', 2);
+    $('st-boss').hidden = false;
+    $('st-boss-name').textContent = b.name;
+    this.renderHUD();
+    // dart refills in the room
+    for (const [c, r] of g.map.ammo || []) this.addPickup(this.cellCenter(c, r));
+  }
+
+  bossMotion(b, id) {
+    if (!b.partner || b.motionId === id) return;
+    b.motionId = id;
+    b.partner.setMotion(this.ctx.motion(id), true);
+  }
+
+  addPickup(pos) {
+    const g = this.g;
+    const m = new THREE.Mesh(
+      new THREE.BoxGeometry(0.35 * g.u, 0.25 * g.u, 0.25 * g.u),
+      new THREE.MeshStandardMaterial({ color: 0x3ddc84, emissive: 0x1a8a44, emissiveIntensity: 1 })
+    );
+    m.position.copy(pos).setY(0.3 * g.u);
+    g.root.add(m);
+    g.pickups.push({ obj: m, pos: pos.clone(), cd: 0 });
+  }
+
+  updatePickups(dt) {
+    const g = this.g;
+    for (const pk of g.pickups) {
+      if (pk.cd > 0) {
+        pk.cd -= dt;
+        pk.obj.visible = pk.cd <= 0;
+        continue;
+      }
+      pk.obj.rotation.y += dt * 2;
+      if (Math.hypot(pk.pos.x - g.pos.x, pk.pos.z - g.pos.z) < 0.8 * g.u) {
+        g.ammo = Math.min(20, g.ammo + 3);
+        pk.cd = 10;
+        pk.obj.visible = false;
+        sfx.pickup();
+        this.popMark(g.pos.clone().setY(2 * g.u), '💉+3', 'knock');
+        this.renderHUD();
+      }
+    }
+  }
+
+  damageBoss(n) {
+    const g = this.g;
+    const b = g.boss;
+    if (!b || b.down) return;
+    b.hp -= n;
+    if (b.partner) b.partner.react('hit', 0.4);
+    sfx.hit(1);
+    if (b.hp <= 0) {
+      b.hp = 0;
+      b.down = true;
+      b.state = 'down';
+      g.bossDown = true;
+      g.slept++;
+      this.guardSay(b, pick(BOSS_LINES.down));
+      this.bossMotion(b, 'sidelie');
+      if (!b.partner) b.obj.rotation.x = -Math.PI / 2;
+      music.play('sneak');
+      sfx.win();
+      this.say('やった！ 出口が開いた！', 2);
+      S.cheer = 1;
+    } else if (b.dizzyAt.length && b.hp <= b.dizzyAt[0]) {
+      b.dizzyAt.shift();
+      b.state = 'dizzy';
+      b.stT = 3.5;
+      this.bossMotion(b, 'shake');
+      this.guardSay(b, pick(BOSS_LINES.dizzy));
+      this.say('今だ！ 近づいて眠らせる！', 1.6);
+    }
+    this.renderHUD();
+  }
+
+  updateBoss(dt) {
+    const g = this.g;
+    const b = g.boss;
+    if (!b) return;
+    const u = g.u;
+    b.sayT -= dt;
+    if (b.partner) b.partner.update(dt, { lookTarget: b.down ? null : this.ctx.vrm().humanoid.getNormalizedBoneNode('head') });
+    if (b.down) {
+      if (Math.random() < dt * 0.8) this.popMark(b.obj.position.clone().setY(0.8 * u), 'Zzz', 'zzz');
+      return;
+    }
+    if (g.over || g.clear) return;
+    const p = b.obj.position;
+    const to = g.pos.clone().sub(p).setY(0);
+    const dist = to.length();
+    to.normalize();
+    b.stT -= dt;
+    const face = (v) => (b.yaw = Math.atan2(v.x, v.z));
+    if (b.state === 'enter') {
+      face(to);
+      if (b.stT <= 0) {
+        b.state = 'move';
+        b.stT = 1.5;
+      }
+    } else if (b.state === 'move') {
+      const side = new THREE.Vector3(-to.z, 0, to.x).multiplyScalar(b.strafe || 1);
+      const v = to.clone().multiplyScalar(clamp((dist - 4.5 * u) / u, -1, 1) * 2.2 * u).addScaledVector(side, 2.4 * u);
+      p.addScaledVector(v, dt);
+      face(v);
+      this.bossMotion(b, 'run');
+      if (Math.random() < dt * 0.5) b.strafe = -(b.strafe || 1);
+      if (b.stT <= 0) {
+        const r = Math.random();
+        if (r < 0.55) {
+          b.state = 'shoot';
+          b.stT = 1.8;
+          b.shootT = 0.3;
+        } else if (r < 0.85) {
+          b.state = 'windup';
+          b.stT = 0.5;
+          this.popMark(p.clone().setY(b.top), '！', 'alert');
+          sfx.huh();
+        } else {
+          b.state = 'taunt';
+          b.stT = 1.3;
+          this.guardSay(b, pick(BOSS_LINES.taunt));
+        }
+      }
+    } else if (b.state === 'shoot') {
+      face(to);
+      this.bossMotion(b, b.partner ? 'gun2' : 'idle');
+      b.shootT -= dt;
+      if (b.shootT <= 0) {
+        b.shootT = 0.4;
+        for (const a of [-0.25, 0, 0.25]) {
+          const from = p.clone().setY(1.25 * u).addScaledVector(to, 0.5 * u);
+          const dir = to.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), a);
+          const s = this.ctx.fx.sprite(this.ctx.fx.glowGold, 0xff60a0, 0.26 * u, from);
+          g.bullets.push({ obj: s, vel: dir.multiplyScalar(7 * u), t: 0 });
+        }
+        sfx.enemyShot();
+      }
+      if (b.stT <= 0) {
+        b.state = 'move';
+        b.stT = rand(1.2, 2);
+      }
+    } else if (b.state === 'windup') {
+      face(to);
+      b.dashDir = to.clone();
+      this.bossMotion(b, 'b_fight');
+      if (b.stT <= 0) {
+        b.state = 'dash';
+        b.stT = 0.6;
+        b.hit = false;
+        sfx.dash();
+      }
+    } else if (b.state === 'dash') {
+      p.addScaledVector(b.dashDir, 8 * u * dt);
+      face(b.dashDir);
+      this.bossMotion(b, 'run');
+      if (!b.hit && dist < 0.9 * u) {
+        b.hit = true;
+        this.hurt(15);
+        g.pos.addScaledVector(b.dashDir, 1.2 * u);
+      }
+      if (b.stT <= 0) {
+        b.state = 'move';
+        b.stT = 1.5;
+      }
+    } else if (b.state === 'taunt') {
+      face(to);
+      this.bossMotion(b, 'peace');
+      if (b.stT <= 0) {
+        b.state = 'move';
+        b.stT = 1.5;
+      }
+    } else if (b.state === 'dizzy') {
+      if (Math.random() < dt * 2) this.popMark(p.clone().setY(b.top), '💫', 'zzz');
+      if (b.stT <= 0) {
+        b.state = 'move';
+        b.stT = 1;
+      }
+    }
+    // stay in the room
+    const bm = g.map.boss.room;
+    const a = this.cellCenter(bm[0], bm[1]);
+    const z = this.cellCenter(bm[2], bm[3]);
+    p.x = clamp(p.x, a.x, z.x);
+    p.z = clamp(p.z, a.z, z.z);
+    this.collide(p, 0.35 * u);
+    b.obj.rotation.y = (b.rotBase || 0) + b.yaw;
+    if (b.legs) {
+      const sw = b.state === 'move' || b.state === 'dash' ? Math.sin(g.t * 12) * 0.6 : 0;
+      b.legs[0].rotation.x = sw;
+      b.legs[1].rotation.x = -sw;
+    }
+  }
+
   renderHUD() {
     const g = this.g;
     if (!g) return;
     $('st-hp').style.width = `${Math.max(0, (g.hp / g.maxHp) * 100)}%`;
     $('st-ammo').textContent = `💉 ${g.ammo}`;
     $('st-crouch').classList.toggle('on', g.crouch);
+    if (g.boss) $('st-boss-hp').style.width = `${Math.max(0, g.boss.hp)}%`;
     $('st-crouch').querySelector('span').textContent = g.crouch ? 'たつ' : 'しゃがむ';
+  }
+
+  toggleDisguise(force) {
+    const g = this.g;
+    if (!g || g.over || g.clear) return;
+    g.disguise = force !== undefined ? force : !g.disguise;
+    if (g.disguise) g.crouch = false;
+    const vrm = this.ctx.vrm();
+    if (vrm) vrm.scene.visible = !g.disguise;
+    g.plant.visible = g.disguise;
+    sfx.pop();
+    if (g.disguise && g.sayCd <= 0) this.say('わたしは植木…わたしは植木…', 1.6);
+    $('st-hide').classList.toggle('on', g.disguise);
+    this.renderHUD();
   }
 
   toggleCrouch() {
     const g = this.g;
     if (!g || g.over || g.clear) return;
+    if (g.disguise) this.toggleDisguise(false);
     g.crouch = !g.crouch;
     this.renderHUD();
   }
@@ -589,6 +967,7 @@ export class Stealth {
   contextAction() {
     const g = this.g;
     const fwd = new THREE.Vector3(Math.sin(g.yaw), 0, Math.cos(g.yaw));
+    if (g.boss && !g.boss.down && g.boss.state === 'dizzy' && g.boss.obj.position.distanceTo(g.pos) < 1.6 * g.u) return { kind: 'chop', gd: g.boss };
     for (const gd of g.guards) {
       if (gd.state === 'sleep') continue;
       const to = gd.obj.position.clone().sub(g.pos);
@@ -614,6 +993,7 @@ export class Stealth {
   action() {
     const g = this.g;
     if (!g || g.over || g.clear || g.chopT >= 0) return;
+    if (g.disguise) this.toggleDisguise(false);
     const a = this.contextAction();
     if (!a) return;
     if (a.kind === 'chop') {
@@ -653,6 +1033,7 @@ export class Stealth {
   shoot() {
     const g = this.g;
     if (!g || g.over || g.clear || g.cool > 0) return;
+    if (g.disguise) this.toggleDisguise(false);
     if (g.ammo <= 0) {
       sfx.empty();
       this.say('麻酔弾がない！', 1.2);
@@ -663,8 +1044,8 @@ export class Stealth {
     let best = null;
     let bestS = Infinity;
     const eye = g.pos.clone().setY(1.2 * g.u);
-    for (const gd of g.guards) {
-      if (gd.state === 'sleep') continue;
+    for (const gd of [...g.guards, g.boss].filter(Boolean)) {
+      if (gd.state === 'sleep' || gd.down) continue;
       const to = gd.obj.position.clone().sub(g.pos);
       const d = Math.hypot(to.x, to.z);
       if (d > 10 * g.u) continue;
@@ -688,7 +1069,11 @@ export class Stealth {
     if (best) {
       g.yaw = Math.atan2(best.obj.position.x - g.pos.x, best.obj.position.z - g.pos.z);
       to = best.obj.position.clone().setY(1.3 * g.u);
-      setTimeout(() => this.g === g && this.sleepGuard(best, true), 250);
+      setTimeout(() => {
+        if (this.g !== g) return;
+        if (best === g.boss) this.damageBoss(10);
+        else this.sleepGuard(best, true);
+      }, 250);
     } else to = from.clone().addScaledVector(fwd, 8 * g.u);
     this.tracer(from, to);
     this.renderHUD();
@@ -762,7 +1147,14 @@ export class Stealth {
       g.hurtT -= dt;
       $('st-hurt').style.opacity = String(clamp01(g.hurtT / 0.4) * 0.8);
     }
-    if (g.exitPad) g.exitPad.material.emissiveIntensity = 1 + Math.sin(g.t * 4) * 0.5;
+    if (g.exitPad) {
+      const open = !g.map.boss || g.bossDown;
+      g.exitPad.material.color.setHex(open ? 0x3ddc84 : 0xdc3d3d);
+      g.exitPad.material.emissive.setHex(open ? 0x1a8a44 : 0x8a1a1a);
+      g.exitPad.material.emissiveIntensity = 1 + Math.sin(g.t * 4) * 0.5;
+    }
+    this.updateBoss(dt);
+    this.updatePickups(dt);
     if (g.over) {
       g.overT += dt;
       S.dead = g.overT;
@@ -776,8 +1168,8 @@ export class Stealth {
     let mv = new THREE.Vector3(this.input.mx, 0, -this.input.my); // screen up = -Z
     const amt = Math.min(1, mv.length());
     if (g.over || g.clear || g.chopT >= 0) mv.set(0, 0, 0);
-    const run = amt > 0.85 && !g.crouch;
-    const speed = (g.crouch ? 1.4 : run ? 3.6 : 2.2) * u * (g.over || g.clear ? 0 : amt);
+    const run = amt > 0.85 && !g.crouch && !g.disguise;
+    const speed = (g.disguise ? 0.9 : g.crouch ? 1.4 : run ? 3.6 : 2.2) * u * (g.over || g.clear ? 0 : amt);
     // wall press: pushing into a wall for a moment sticks your back to it
     const [pc, pr] = this.cellAt(g.pos.x, g.pos.z);
     if (amt > 0.3 && !g.over && !g.clear) {
@@ -818,7 +1210,13 @@ export class Stealth {
       if (g.chopT >= 0.6 && g.chopTarget) {
         const gd = g.chopTarget;
         g.chopTarget = null;
-        if (gd.state !== 'alert' && gd.obj.position.distanceTo(g.pos) < 1.8 * u) {
+        if (gd === g.boss) {
+          if (gd.obj.position.distanceTo(g.pos) < 2 * u) {
+            sfx.hit(2);
+            this.ctx.fx.spark(gd.obj.position.clone().setY(1.4 * u), 2, 'hit');
+            this.damageBoss(30);
+          }
+        } else if (gd.state !== 'alert' && gd.obj.position.distanceTo(g.pos) < 1.8 * u) {
           sfx.hit(1);
           this.ctx.fx.spark(gd.obj.position.clone().setY(1.6 * u), 1, 'hit');
           this.sleepGuard(gd, false);
@@ -839,14 +1237,26 @@ export class Stealth {
     S.wallLook = g.wallLook || 0;
     vrm.scene.position.copy(g.pos);
     vrm.scene.rotation.y = this.ctx.baseRotY() + g.yaw;
+    if (g.disguise) {
+      g.plant.position.copy(g.pos);
+      g.plant.rotation.y = g.yaw;
+      g.plant.position.y = S.move > 0.05 ? Math.abs(Math.sin(g.t * 9)) * 0.06 * u : 0;
+    }
     // the context button label
     const a = !g.over && !g.clear ? this.contextAction() : null;
     const btn = $('st-act');
     btn.classList.toggle('off', !a);
     btn.firstChild.textContent = a ? (a.kind === 'chop' ? '😴' : '✊') : '…';
     btn.querySelector('span').textContent = a ? (a.kind === 'chop' ? '眠らせる' : '壁を叩く') : 'アクション';
+    // the boss room
+    const bm = g.map.boss;
+    if (bm && !g.bossStarted && !g.over) {
+      const [c, r] = this.cellAt(g.pos.x, g.pos.z);
+      if (c >= bm.room[0] && c <= bm.room[2] && r >= bm.room[1] && r <= bm.room[3]) this.startBoss();
+    }
     // reached the exit?
-    if (g.exit && !g.clear && !g.over && Math.hypot(g.pos.x - g.exit.x, g.pos.z - g.exit.z) < 0.8 * u) this.missionClear();
+    const exitOpen = !bm || g.bossDown;
+    if (g.exit && exitOpen && !g.clear && !g.over && Math.hypot(g.pos.x - g.exit.x, g.pos.z - g.exit.z) < 0.8 * u) this.missionClear();
   }
 
   // how visible is the player to this guard right now (0 = not at all)
@@ -863,6 +1273,12 @@ export class Stealth {
     const eye = gd.obj.position.clone().setY(1.65 * u);
     const target = g.pos.clone().setY((g.crouch ? 0.6 : 1.3) * u);
     if (!this.sees(eye, target, g.crouch)) return 0;
+    if (g.disguise) {
+      // a plant that stands still is just a plant
+      if (S.move < 0.05 || d > 4 * u) return 0;
+      if (gd.state === 'patrol' && gd.sayT <= 0) this.guardSay(gd, pick(GUARD_LINES.plant));
+      return 0.25;
+    }
     let v = 1 - d / range;
     v = 0.35 + v * 0.9;
     if (g.crouch) v *= 0.6;
@@ -879,10 +1295,14 @@ export class Stealth {
       const p = gd.obj.position;
       let moveTo = null;
       let speed = 1.3 * u;
+      if (gd.partner) gd.partner.update(dt, { lookTarget: gd.state === 'patrol' || gd.state === 'sleep' ? null : this.ctx.vrm().humanoid.getNormalizedBoneNode('head') });
       if (gd.state === 'sleep') {
         gd.sleepT -= dt;
-        gd.obj.rotation.x = THREE.MathUtils.lerp(gd.obj.rotation.x, -Math.PI / 2, 1 - Math.exp(-dt * 6));
-        gd.obj.position.y = 0.15 * u;
+        if (gd.partner) this.guardMotion(gd, 'sidelie');
+        else {
+          gd.obj.rotation.x = THREE.MathUtils.lerp(gd.obj.rotation.x, -Math.PI / 2, 1 - Math.exp(-dt * 6));
+          gd.obj.position.y = 0.15 * u;
+        }
         gd.cone.visible = false;
         if (Math.random() < dt * 0.8) this.popMark(p.clone().setY(0.8 * u), 'Zzz', 'zzz');
         if (gd.sleepT <= 0) {
@@ -890,7 +1310,7 @@ export class Stealth {
           gd.stateT = 5;
           gd.target = p.clone();
           gd.pathPts = [];
-          gd.obj.rotation.x = 0;
+          if (!gd.partner) gd.obj.rotation.x = 0;
           gd.obj.position.y = 0;
           gd.cone.visible = true;
           this.guardSay(gd, pick(GUARD_LINES.wake));
@@ -914,6 +1334,24 @@ export class Stealth {
         }
       } else gd.aware = Math.max(0, gd.aware - dt * 0.25);
 
+      if (gd.state === 'patrol' || gd.state === 'sus') {
+        for (const o of g.guards) {
+          if (o === gd || o.state !== 'sleep') continue;
+          const d = o.obj.position.distanceTo(p);
+          if (gd.state === 'sus' && gd.wakeTarget === o && d < 1.3 * u) {
+            o.sleepT = 0;
+            gd.wakeTarget = null;
+            this.guardSay(gd, 'おい、起きろ！');
+          } else if (gd.state === 'patrol' && d < 6 * u) {
+            const to = o.obj.position.clone().sub(p);
+            if (Math.abs(wrapAng(Math.atan2(to.x, to.z) - gd.yaw)) < 0.73 && this.sees(p.clone().setY(1.6 * u), o.obj.position.clone().setY(0.3 * u), false)) {
+              this.suspect(gd, o.obj.position, 'body');
+              gd.wakeTarget = o;
+              this.guardSay(gd, pick(GUARD_LINES.body));
+            }
+          }
+        }
+      }
       if (gd.state === 'patrol') {
         if (gd.sentry) {
           gd.look += dt;
@@ -986,23 +1424,37 @@ export class Stealth {
           gd.yaw += wrapAng(Math.atan2(dir.x, dir.z) - gd.yaw) * (1 - Math.exp(-dt * 8));
         }
         gd.walk = (gd.walk || 0) + dt * speed * 4.5;
-        const sw = Math.sin(gd.walk) * 0.55;
-        gd.legs[0].rotation.x = sw;
-        gd.legs[1].rotation.x = -sw;
+        if (gd.legs) {
+          const sw = Math.sin(gd.walk) * 0.55;
+          gd.legs[0].rotation.x = sw;
+          gd.legs[1].rotation.x = -sw;
+        }
+        this.guardMotion(gd, gd.state === 'alert' ? 'run' : 'walk');
       } else {
-        gd.legs[0].rotation.x *= 0.85;
-        gd.legs[1].rotation.x *= 0.85;
+        if (gd.legs) {
+          gd.legs[0].rotation.x *= 0.85;
+          gd.legs[1].rotation.x *= 0.85;
+        }
+        this.guardMotion(gd, gd.state === 'alert' ? 'gun' : gd.state === 'sus' ? 'look' : 'idle');
       }
       this.collide(p, 0.3 * u);
-      gd.obj.rotation.y = gd.yaw;
+      gd.obj.rotation.y = (gd.rotBase || 0) + gd.yaw;
       gd.cone.position.set(p.x, 0.03, p.z);
       gd.cone.rotation.z = gd.yaw;
       const col = gd.state === 'alert' ? 0xff3030 : gd.state === 'sus' ? 0xffa030 : 0xffe060;
       gd.cone.material.color.setHex(col);
       gd.cone.material.opacity = gd.state === 'alert' ? 0.3 : 0.22;
-      gd.visor.material.color.setHex(gd.state === 'alert' ? 0xff3030 : 0x40e0ff);
-      gd.visor.material.emissive.setHex(gd.state === 'alert' ? 0xff3030 : 0x40e0ff);
+      if (gd.visor) {
+        gd.visor.material.color.setHex(gd.state === 'alert' ? 0xff3030 : 0x40e0ff);
+        gd.visor.material.emissive.setHex(gd.state === 'alert' ? 0xff3030 : 0x40e0ff);
+      }
     }
+  }
+
+  guardMotion(gd, id) {
+    if (!gd.partner || gd.motionId === id) return;
+    gd.motionId = id;
+    gd.partner.setMotion(this.ctx.motion(id));
   }
 
   spotted(gd) {
@@ -1199,11 +1651,13 @@ export class Stealth {
     const H = window.innerHeight;
     const items = [];
     for (const gd of g.guards) {
-      const top = gd.obj.position.clone().setY(2.1 * g.u);
+      const top = gd.obj.position.clone().setY(gd.top || 2.1 * g.u);
       if (gd.state === 'alert') items.push([top, '！', 'alert']);
       else if (gd.state === 'sus') items.push([top, '？', 'sus']);
-      if (gd.sayT > 0 && gd.sayText) items.push([top.clone().setY(2.6 * g.u), gd.sayText, 'talk']);
+      if (gd.sayT > 0 && gd.sayText) items.push([top.clone().setY(top.y + 0.5 * g.u), gd.sayText, 'talk']);
     }
+    const b = g.boss;
+    if (b && b.sayT > 0 && b.sayText) items.push([b.obj.position.clone().setY(b.top + 0.4 * g.u), b.sayText, 'talk boss']);
     g.marks = g.marks.filter((m) => (m.t -= 1 / 60) > 0);
     for (const m of g.marks) items.push([m.pos, m.text, m.cls]);
     let i = 0;
@@ -1285,6 +1739,11 @@ export class Stealth {
       }
       cx.fillStyle = gd.state === 'sleep' ? '#7a9' : gd.state === 'sus' ? '#ffb030' : '#ff4040';
       cx.fillRect(x - 2.5, y - 2.5, 5, 5);
+    }
+    if (g.boss && !g.boss.down) {
+      const [bx, by] = toR(g.boss.obj.position);
+      cx.fillStyle = '#ff50e0';
+      cx.fillRect(bx - 4, by - 4, 8, 8);
     }
     const [px, py] = toR(g.pos);
     cx.fillStyle = '#fff';
