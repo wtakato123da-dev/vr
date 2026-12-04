@@ -12,7 +12,7 @@ const gemName=()=>D.config.gemName||'ジェム';
 
 function drawCharRow(c,x,y,w){
   const st=SYS().stats(c);
-  G.gfx.drawChar(G.ctx,c.sprite,'down',0,x+2,y+22);
+  G.gfx.drawChar(G.ctx,c.sprite,'down',0,x+2,y+34);
   if(c.hp<=0){G.ctx.fillStyle='rgba(20,0,30,.55)';G.ctx.fillRect(x-2,y,40,54);}
   T().txt(c.name,x+52,y+2,'#fff');T().fit((SYS().jobDef(c).name||''),x+132,y+2,90,'#c8d0ff');T().txt(`Lv ${c.lv}`,x+w-10,y+2,'#ffe890',F16,'right');
   T().txt('HP',x+52,y+26,'#c8d0ff');T().txt(`${c.hp}/${st.mhp}`,x+210,y+26,c.hp<=0?'#ff7070':c.hp<st.mhp/4?'#ffe060':'#fff',F16,'right');T().bar(x+220,y+32,w-232,6,c.hp/st.mhp,'#58e070');
@@ -56,9 +56,9 @@ function drawSide(sel,items,active){
   items.forEach(([k,label],i)=>T().txt(label||gemName(),400,20+i*26,k==='save'&&!canSave()?'#8890b0':'#fff'));
   if(active)T().hand(378,20+sel*26);
   const by=n*26+40;T().win(376,by,128,H-by-8);
-  T().txt(D.config.currency||'G',392,by+12,'#c8d0ff');T().txt(`${S().gold}`,490,by+12,'#fff',F16,'right');
-  T().txt('じかん',392,by+40,'#c8d0ff',G.font(13));T().txt(SYS().fmtTime(S().playtime),490,by+40,'#fff',G.font(13),'right');
-  if(G.field.map)T().fit(G.field.map.def.name||'',390,by+66,104,'#a8b0e0',13);
+  T().txt('所持金',392,by+12,'#c8d0ff',G.font(13));T().txt(`${S().gold}${D.config.currency||'G'}`,490,by+30,'#fff',F16,'right');
+  T().txt('じかん',392,by+56,'#c8d0ff',G.font(13));T().txt(SYS().fmtTime(S().playtime),490,by+56,'#fff',G.font(13),'right');
+  if(G.field.map)T().fit(G.field.map.def.name||'',390,by+80,104,'#a8b0e0',13);
 }
 async function open(){
   const items=mainItems();
@@ -179,7 +179,7 @@ function gemInfo(g,x,y){
 const GEMC={magic:'#70e070',command:'#f0e060',support:'#70a0ff',independent:'#e070e0',summon:'#ff7060'};
 const gemColor=d=>d.color||GEMC[d.type]||'#fff';
 function drawSocket(x,y,g,sel){
-  const ctx=G.ctx;G.gfx.disc(ctx,x,y,8,'#101028');G.gfx.disc(ctx,x,y,6,'#3a3a5a');
+  const ctx=G.ctx;G.gfx.disc(ctx,x,y,8,'#a8b0e0');G.gfx.disc(ctx,x,y,6,'#141430');if(!g){ctx.fillStyle='#4a4a78';ctx.fillRect(x-1,y-1,2,2);}
   if(g){const d=SYS().gemDef(g.id)||{};G.gfx.disc(ctx,x,y,6,gemColor(d));ctx.fillStyle='#fff';ctx.fillRect(x-3,y-3,2,2);}
   if(sel){ctx.strokeStyle='#ffe060';ctx.lineWidth=2;ctx.strokeRect(x-10,y-10,20,20);}
 }
@@ -341,7 +341,7 @@ function drawSlot(n,x,y,w,h,sel){
   if(!hd){T().txt('－ データなし －',x+w/2,y+h/2-10,'#8890b0',F16,'center');return;}
   if(hd.text){T().fit(G.sys.interp(hd.text),x+56,y+14,w-80,hd.color||'#fff');}
   else{T().txt(hd.leader||'',x+56,y+14,'#fff');T().txt(`Lv ${hd.lv}`,x+190,y+14,'#ffe890');T().fit(hd.place||'',x+270,y+14,w-290,'#c8d0ff');}
-  (hd.party||[]).slice(0,4).forEach((p,i)=>{try{G.gfx.drawChar(G.ctx,p.sprite,'down',0,x+56+i*44,y+48);}catch(e){}});
+  {const sc=h<110?.66:1;(hd.party||[]).slice(0,4).forEach((p,i)=>{try{G.gfx.drawChar(G.ctx,p.sprite,'down',0,x+48+i*Math.round(58*sc),y+h-40,{scale:sc});}catch(e){}});}
   T().txt('プレイ時間 '+SYS().fmtTime(hd.playtime),x+w-20,y+56,'#c8d0ff',G.font(14),'right');
   T().txt(typeof hd.time==='number'?SYS().fmtDate(hd.time):String(hd.time||''),x+w-20,y+80,'#a8b0e0',G.font(13),'right');
 }

@@ -162,6 +162,7 @@ const NPC_TPL={"pal":{"0":"#1a1018","k":"#1c1428","z":"#ffffff","8":"#a03050","9
 for(const id of ['kid_boy','kid_girl','kaito_boy','pokko','pokko_hat','pokko_guard','tr_goblin'])if(D.sprites[id])D.sprites[id].small=4;
 for(const id of ['dwarf_a','dwarf_b','gustav','ph_dwarf'])if(D.sprites[id])D.sprites[id].small=3;
 for(const id in D.sprites){const s=D.sprites[id];if(s&&s.type==='npc'&&s.head==='goblin'&&s.small==null)s.small=4;}
+if(D.sprites.tr_orc)D.sprites.tr_orc.small=0;
 /* tr_skeleton follows the redrawn butler (coat recoloured) */
 {const b=D.sprites.honest;D.sprites.tr_skeleton={...b,pal:{...b.pal,P:'#a88a6a',Q:'#7a5e44',O:'#54402c',M:'#6a5038',U:'#7a5e44',V:'#a88a6a',N:'#30241a'}};REG.push('tr_skeleton');}
 /* townsfolk ids referenced by the chapters that had no art yet */
