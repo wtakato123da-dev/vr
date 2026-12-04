@@ -395,6 +395,7 @@ const SCENE={name:'field',playtime:true,
     const M=F.map,st=S();const[cx,cy,ox,oy]=camera();
     ctx.fillStyle=M.def.bgColor||M.ts.bg;ctx.fillRect(0,0,W,H);
     G.tiles.drawLayer(ctx,M,'under',cx,cy,G.time);
+    drawMarkers(ctx,M,cx,cy);
     const flying=st.vehicle&&(D.vehicles[st.vehicle]||{}).fly;
     const list=F.ents.filter(e=>!e.gone).map(e=>({e,y:e.below?-1e3+e.fy:e.fy}));
     list.push({p:true,y:p().y+(p().moving?p().my*p().t:0)});
@@ -422,14 +423,48 @@ function drawPlayer(ctx,x,y){
     return;}
   if(pl.hidden)return;
   const fr=pl.moving?(Math.floor(pl.walk*7)+1)%4:0;
-  G.gfx.drawChar(ctx,leaderSprite(),pl.dir,fr,x,y);
+  G.gfx.drawChar(ctx,leaderSprite(),pl.dir,fr,x,y,{scale:FS()});
+}
+const FS=()=>D.config.fieldScale||0.8;
+/* treasure chest: overflows its tile upward, lid + bands + lock, sparkle while unopened */
+function drawChest(ctx,x,y,open,col){const b=col||'#b0682a';
+  ctx.fillStyle='rgba(0,0,0,.28)';ctx.fillRect(x+1,y+27,30,4);
+  ctx.fillStyle='#2a1408';ctx.fillRect(x,y+4,32,26);
+  ctx.fillStyle=open?'#5a3218':b;ctx.fillRect(x+2,y+14,28,14);
+  if(open){ctx.fillStyle='#1a0a04';ctx.fillRect(x+3,y+6,26,8);ctx.fillStyle=b;ctx.fillRect(x+2,y-2,28,8);ctx.fillStyle='#e8b838';ctx.fillRect(x+2,y-2,28,2);}
+  else{ctx.fillStyle=b;ctx.fillRect(x+2,y+6,28,8);ctx.fillStyle='rgba(255,255,255,.25)';ctx.fillRect(x+4,y+7,24,2);ctx.fillStyle='#2a1408';ctx.fillRect(x+2,y+13,28,2);}
+  ctx.fillStyle='#f0c040';ctx.fillRect(x+6,y+(open?14:6),4,open?14:22);ctx.fillRect(x+22,y+(open?14:6),4,open?14:22);
+  if(!open){ctx.fillStyle='#ffe890';ctx.fillRect(x+13,y+11,6,8);ctx.fillStyle='#2a1408';ctx.fillRect(x+15,y+14,2,3);
+    const t=G.time*2+x*.1;if(Math.sin(t)>.6){ctx.fillStyle='#fff';const sx=x+24,sy=y+2;ctx.fillRect(sx,sy-3,2,8);ctx.fillRect(sx-3,sy,8,2);}}
+}
+/* entrance / stairs / exit markers: a pulsing gold arrow on every warp tile and on open edge tiles with an exit */
+function drawMarkers(ctx,M,cx,cy){
+  if(D.config.entranceMarkers===false||(M.def.tileset||'').startsWith('tsw'))return;
+  const p=F.pl,t=G.time,bob=Math.round(Math.sin(t*4)*2),a=.75+.25*Math.sin(t*3);
+  const arrow=(px,py,dir,col)=>{const c=px+16,m=py+16;
+    const bar=(o,w,fill)=>{ctx.fillStyle=fill;if(dir==='down')ctx.fillRect(c-w/2|0,m-6+o+bob,w,3);else if(dir==='up')ctx.fillRect(c-w/2|0,m+6-o-bob,w,3);
+      else if(dir==='left')ctx.fillRect(px+10-o-bob+6,m-w/2|0,3,w);else ctx.fillRect(px+19+o+bob-6,m-w/2|0,3,w);};
+    for(let i=0;i<6;i++)bar(i*2,18-i*3+2,'#1a1008');for(let i=0;i<6;i++)bar(i*2,Math.max(2,16-i*3),col);};
+  ctx.save();ctx.globalAlpha=a;
+  for(const w of M.def.warps||[]){if(w.if&&!G.sys.cond(w.if))continue;if(w.hide)continue;
+    const n=w.w||1,hh=w.h||1;if(Math.abs(w.x-p.x)>10||Math.abs(w.y-p.y)>8)continue;
+    for(let i=0;i<n;i++)for(let j=0;j<hh;j++){const px=(w.x+i)*TS-cx,py=(w.y+j)*TS-cy;
+      if(w.stairs){ctx.fillStyle='rgba(255,236,150,.35)';ctx.fillRect(px+2,py+2,28,28);for(let k=0;k<4;k++){ctx.fillStyle=k%2?'#fff4c0':'#e0b040';ctx.fillRect(px+4+k*3,py+6+k*6,24-k*6,4);}}
+      else{ctx.fillStyle='rgba(255,224,120,.28)';ctx.fillRect(px+4,py+4,24,24);}
+      if(i===(n>>1)&&j===0)arrow(px,py-(w.stairs?20:18),'down','#ffe070');}}
+  const ex=M.def.exits;
+  if(ex){const W2=M.w,H2=M.h;const edge={up:[0,0,1,0],down:[0,H2-1,1,0],left:[0,0,0,1],right:[W2-1,0,0,1]};
+    for(const d of ['up','down','left','right']){if(!ex[d]&&!ex.any)continue;const[x0,y0,dx,dy]=edge[d];const len=dx?W2:H2;
+      for(let k=0;k<len;k++){const x=x0+dx*k,y=y0+dy*k;if(Math.abs(x-p.x)>10||Math.abs(y-p.y)>8)continue;if(M.isSolid(x,y))continue;
+        arrow(x*TS-cx,y*TS-cy,d,'#ffe070');}}}
+  ctx.restore();
 }
 function drawEnt(ctx,e,x,y){
   const d=e.def;
   if(e.kind==='chest'){
     if(d.look==='none')return;
     const open=S().opened[e.id];
-    ctx.fillStyle='#2a1408';ctx.fillRect(x+4,y+8,24,20);ctx.fillStyle=open?'#4a2a14':(d.color||'#a0602a');ctx.fillRect(x+6,y+10,20,16);ctx.fillStyle='#f0c040';ctx.fillRect(x+6,y+16,20,2);ctx.fillRect(x+14,y+14,4,6);if(open){ctx.fillStyle='#000';ctx.fillRect(x+8,y+10,16,5);}
+    drawChest(ctx,x,y,open,d.color);
     return;}
   if(e.kind==='save'){
     const t=G.time;ctx.save();ctx.globalAlpha=.35+.2*Math.sin(t*3);G.gfx.disc(ctx,x+16,y+18,12,'#9ef0ff');ctx.restore();
@@ -448,7 +483,7 @@ function drawEnt(ctx,e,x,y){
   const set=G.gfx.charSet(e.sprite);
   const moving=e.moving||(e.def.move&&e.def.move!=='turn'&&e.def.move.type!=='turn'&&d.stepInPlace);
   const fr=set.static?0:e.moving?(Math.floor(e.anim*7)+1)%4:(d.stepInPlace?Math.floor(e.anim*3)%4:0);
-  G.gfx.drawChar(ctx,set,e.dir,fr,x,y,{alpha:d.alpha,lift:d.lift,scale:d.scale});
+  G.gfx.drawChar(ctx,set,e.dir,fr,x,y,{alpha:d.alpha,lift:d.lift,scale:(d.scale||1)*(set.static&&!d.scale?1:FS())});
 }
 function drawEmote(ctx,x,y,icon){
   const bx=x+18,by=y-34;
