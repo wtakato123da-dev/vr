@@ -38,3 +38,9 @@
 - `cd game && python3 -m http.server 8765` で配信し、Playwright で index.html を doctype 付きページに包んで読み込む（scratchpad の pw.js が雛形）。
 - `#debug` で GAMEDEBUG 有効。`GAMEDEBUG.validate()` が `[]`、コンソールエラー 0 を確認。
 - `page.evaluate` 内でブロックする GAMEDEBUG 呼び出し（newGame, startBattle, runEvent）は await しない。
+
+## UX feedback pass (latest)
+- Field: characters ~80% (`D.config.fieldScale`), big chests, gold arrow markers on doors/stairs/exits (`drawMarkers` in field.js).
+- Battle: skill/item help moved to a full-width top bar (`helpBar`) with 対象 label; しおり shows a ribbon while a bookmark is set, ひらく greyed out / refused without one, context descs for はさむ/ひらく.
+- Menus: description font 13/14 → 15.
+- Rare enemies `data/main/metal.js`: m01–m03 silver inkwells (every hit = 1, crit 3; flee from 2nd action; big EXP/JP), added to encounter tables at low weight.

@@ -128,7 +128,7 @@ function skillScreen(c){
   const w={update(){const r=L.update();if(r==='cancel'){G.sfx('ok');close(this);return;}
       if(r==='ok'){const it=L.current();if(!it)return;const sk=D.skills[it.id];if(!fieldUsable(sk)||c.hp<=0||c.mp<(sk.mp||0))return G.sfx('no');G.sfx('ok');
         useTarget(sk,c,ts=>{if(c.mp<(sk.mp||0))return false;let u=false;for(const t of ts)u=fieldEffect(sk,t,c)||u;if(!u)return false;c.mp-=sk.mp||0;L.items=build();return c.mp<(sk.mp||0)?'close':true;});}},
-    draw(){T().win(8,8,W-16,120);drawCharRow(c,28,22,W-56);const it=L.current();if(it)T().fit(D.skills[it.id].desc||'',28,100,W-56,'#e0e4ff',14);else T().txt('つかえる まほう・わざは ない',28,100,'#a8b0d0');L.draw(true);}};
+    draw(){T().win(8,8,W-16,120);drawCharRow(c,28,22,W-56);const it=L.current();if(it)T().fit(D.skills[it.id].desc||'',28,100,W-56,'#e0e4ff',15);else T().txt('つかえる まほう・わざは ない',28,100,'#a8b0d0');L.draw(true);}};
   return push(w);
 }
 /* ---------- equip ---------- */
@@ -162,7 +162,7 @@ function equipScreen(c){
       if(this.stage==='pick'){const it=this.L.current();prev=SYS().previewEquip(c,SL[this.sel],it?it.inst:null);this.L.draw(true);if(it&&it.inst)desc=(SYS().itemDef(it.inst.id)||{}).desc||'';}
       else{const e=c.equip[SL[this.sel]];if(e)desc=(SYS().itemDef(e.id)||{}).desc||'';}
       statPanel(260,258,c,prev);
-      if(this.stage!=='pick'){T().win(8,258,248,182);T().fit(desc,24,272,220,'#e0e4ff',13);const e=c.equip[SL[this.sel]];if(e){const tr=SYS().equipTraits(e);if(tr.length)T().fit('特性：'+tr.join(' '),24,300,220,'#ffe890',12);}}
+      if(this.stage!=='pick'){T().win(8,258,248,182);T().fit(desc,24,272,220,'#e0e4ff',15);const e=c.equip[SL[this.sel]];if(e){const tr=SYS().equipTraits(e);if(tr.length)T().fit('特性：'+tr.join(' '),24,300,220,'#ffe890',12);}}
     }};
   return push(w);
 }
@@ -230,7 +230,7 @@ function jobScreen(c){
       if(r==='ok'){const it=L.current();if(!it)return;if(it.id===c.job)return G.sfx('no');SYS().changeJob(c,it.id);G.sfx('equip');L.items.forEach(x=>x.color=x.id===c.job?'#ffe890':'#fff');}},
     draw(){T().win(8,8,W-16,56);T().txt(c.name,28,24);T().txt(G.T('menu_curJob','いまのジョブ：')+(SYS().jobDef(c).name||''),140,24,'#c8d0ff');
       L.draw(true);const it=L.current();T().win(202,68,W-210,H-76);if(!it)return;const j=D.jobs[it.id];
-      T().txt(j.name,220,82,'#ffe890');T().fit(j.desc||'',220,108,270,'#e0e4ff',13);
+      T().txt(j.name,220,82,'#ffe890');T().fit(j.desc||'',220,108,270,'#e0e4ff',15);
       const mods=Object.entries(j.mods||{}).filter(([k,v])=>v!==100).map(([k,v])=>`${STATN[k]||k}${v>100?'↑':'↓'}`).join(' ');T().fit(mods,220,130,270,'#a8b0e0',12);
       T().fit('そうび：'+(j.equip||[]).map(x=>(D.equipCats[x]||{}).name||x).join(' '),220,150,270,'#a8b0e0',12);
       const cmds=(j.commands||[]).map(x=>(D.commands[x]||{}).name||x).join(' ');if(cmds)T().fit('コマンド：'+cmds,220,170,270,'#a8b0e0',12);
@@ -261,7 +261,7 @@ function abilityScreen(c){
       if(n)T().hand(16,76+this.sel*28);
       let id=this.stage==='pick'?this.L.current()&&this.L.current().id:c.slots[this.sel];
       if(this.stage==='pick')this.L.draw(true);else{T().win(8,200,W-16,240);T().txt(`おぼえた アビリティ ${SYS().slottable(c).length}こ`,28,214,'#c8d0ff');}
-      if(id){const d=D.abilities[id]||{};T().win(8,H-60,W-16,52);T().fit(d.desc||'',28,H-44,W-56,'#e0e4ff',13);}
+      if(id){const d=D.abilities[id]||{};T().win(8,H-60,W-16,52);T().fit(d.desc||'',28,H-44,W-56,'#e0e4ff',15);}
     }};
   return push(w);
 }
@@ -422,7 +422,7 @@ function buyScreen(sh){
     draw(){T().win(8,8,W-16,56);T().txt(sh.name||'ショップ',28,24,'#ffe890');T().txt(`${S().gold}${cur()}`,W-28,24,'#fff',F16,'right');
       L.draw(this.stage==='list');const it=L.current();
       T().win(8,312,W-16,128);
-      if(it){const d=SYS().itemDef(it.o.id)||SYS().gemDef(it.o.id)||{};T().fit(d.desc||'',24,324,W-48,'#e0e4ff',13);T().txt('もっている数 '+SYS().countAll(it.o.id),W-28,350,'#c8d0ff',G.font(13),'right');equipCompare(it.o.id,24,350);}
+      if(it){const d=SYS().itemDef(it.o.id)||SYS().gemDef(it.o.id)||{};T().fit(d.desc||'',24,324,W-48,'#e0e4ff',15);T().txt('もっている数 '+SYS().countAll(it.o.id),W-28,350,'#c8d0ff',G.font(13),'right');equipCompare(it.o.id,24,350);}
       if(this.stage==='qty'){const p=priceOf(it.o);T().win(W-220,200,200,90);T().txt(`× ${this.qty}`,W-200,218,'#fff');T().txt(`${p*this.qty}${cur()}`,W-36,250,'#ffe890',F16,'right');}
     }};
   return push(w);
@@ -493,7 +493,7 @@ function forgeEquipScreen(st,op,rid){
         const d=SYS().itemDef(e.id)||{};const k=d.type==='weapon'?'atk':'def';
         if(op==='upgrade'&&c)T().txt(`${STATN[k]} ${SYS().equipStat(e,k)} → ${SYS().equipStat({...e,plus:e.plus+1},k)}`,24,352,'#c8d0ff');
         const tr=SYS().equipTraits(e);T().fit(`穴 ${SYS().sockets(e)}  連結 ${SYS().links(e).length}  特性 ${tr.join(' ')||'-'}${e.el?' 属性:'+((D.elements[e.el]||{}).name||e.el):''}`,24,378,W-48,'#a8b0e0',13);
-        if(op==='imbue')T().fit(D.recipes[rid].desc||'',24,404,W-48,'#e0e4ff',13);}}};
+        if(op==='imbue')T().fit(D.recipes[rid].desc||'',24,404,W-48,'#e0e4ff',15);}}};
   return push(w);
 }
 function craftScreen(st){
@@ -502,7 +502,7 @@ function craftScreen(st){
   const w={update(){const r=L.update();if(r==='cancel'){G.sfx('ok');close(this);return;}
       if(r==='ok'){const it=L.current();if(!it||!SYS().doCraft(it.r))return G.sfx('no');G.sfx('forge');L.items.forEach(x=>x.disabled=!SYS().canAfford(D.recipes[x.r]));}},
     draw(){T().win(8,8,W-16,56);T().txt('せいさく',28,24,'#ffe890');T().txt(`${S().gold}${cur()}`,W-28,24,'#fff',F16,'right');L.draw(true);
-      const it=L.current();T().win(8,312,W-16,128);if(it){const rc=D.recipes[it.r];T().fit('ひつよう：'+costText(rc),24,326,W-48,'#fff',14);const d=SYS().itemDef(rc.make)||{};T().fit(d.desc||'',24,352,W-48,'#e0e4ff',13);}}};
+      const it=L.current();T().win(8,312,W-16,128);if(it){const rc=D.recipes[it.r];T().fit('ひつよう：'+costText(rc),24,326,W-48,'#fff',14);const d=SYS().itemDef(rc.make)||{};T().fit(d.desc||'',24,352,W-48,'#e0e4ff',15);}}};
   return push(w);
 }
 G.menu={open,saveMenu,shop,inn,forge,itemScreen,equipScreen,gemScreen,jobScreen,abilityScreen,statusScreen,orderScreen,configScreen,notesScreen,skillScreen,fieldEffect,canSave,drawCharRow};

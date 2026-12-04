@@ -230,6 +230,7 @@ function damage(t,amt,o={}){
   if(amt<0){const h=Math.min(t.mhp-t.hp,-amt);t.hp+=h;pop(x,y,-amt,'#78f878');return-h;}
   if(o.mp){const v=Math.min(t.mp,amt);t.mp-=v;pop(x,y,v,'#88c8ff');return v;}
   amt=Math.min(9999,Math.max(0,amt));
+  if(t.d&&t.d.metal&&amt>0)amt=o.crit?3:1;
   if(B.god&&t.side==='hero')amt=0;
   t.hp=Math.max(0,t.hp-amt);t.flash=.3;t.shake=.3;pop(x,y,amt,o.crit?'#ffe060':'#fff');
   if(t.status.sleep&&o.physical){delete t.status.sleep;}
@@ -681,7 +682,7 @@ function cmdUpdate(){
     if(G.P('ok')){
       const id=c.cmds[c.sel],cd=D.commands[id]||{};
       if(cd.kind==='attack'){G.sfx('ok');beginTarget(c,{type:'attack'},'enemy');}
-      else if(cd.kind==='spells'||cd.kind==='list'||cd.kind==='summon'){const list=SYS().skillsForCommand(u.ch,id);if(!list.length)return G.sfx('no');if(u.status.silence&&cd.kind!=='list'){G.sfx('no');showMsg('魔法を ふうじられている！',.9);return;}G.sfx('ok');c.stage='skills';c.list=list;c.ssel=0;c.cmdId=id;}
+      else if(cd.kind==='spells'||cd.kind==='list'||cd.kind==='summon'){const list=SYS().skillsForCommand(u.ch,id);if(!list.length)return G.sfx('no');if(u.status.silence&&cd.kind!=='list'){G.sfx('no');showMsg('魔法を ふうじられている！',.9);return;}G.sfx('ok');c.stage='skills';c.list=list;c.ssel=0;c.cmdId=id;if(id==='shiori'&&!!G.state.flags.tut_shiori){G.state.flags.tut_shiori=1;showMsg('はさむ＝今の状態を記録　ひらく＝その状態に全員を巻き戻す',3);}}
       else if(cd.kind==='skill'){const sk=D.skills[cd.skill];if(!sk)return G.sfx('no');if(u.mp<skillMp(u,sk))return G.sfx('no');G.sfx('ok');beginTarget(c,{type:'skill',skill:cd.skill},sk.target||'enemy');}
       else if(cd.kind==='item'){const items=battleItems();if(!items.length)return G.sfx('no');G.sfx('ok');c.stage='items';c.isel=0;c.items=items;}
       else if(cd.kind==='defend'){G.sfx('ok');queueHero(u,{type:'defend'});}
@@ -693,7 +694,7 @@ function cmdUpdate(){
   if(c.stage==='skills'){
     const n=c.list.length;c.ssel=ui().nav(c.ssel,n,2);
     if(G.P('cancel')){G.sfx('ok');c.stage='main';return;}
-    if(G.P('ok')){const s=c.list[c.ssel],sk=D.skills[s.id];if(u.mp<skillMp(u,sk))return G.sfx('no');G.sfx('ok');
+    if(G.P('ok')){const s=c.list[c.ssel],sk=D.skills[s.id];if(u.mp<skillMp(u,sk))return G.sfx('no');if(s.id==='t_hiraku'&&!B.shioriSnap){G.sfx('no');showMsg('まだ栞が ない！　先に「はさむ」',1.2);return;}G.sfx('ok');
       const allOk=!!(s.mods&&s.mods.all)&&['enemy','ally'].includes(sk.target||'enemy');
       beginTarget(c,{type:'skill',skill:s.id,mods:s.mods},sk.target||'enemy',allOk);}
     return;
@@ -841,7 +842,12 @@ function drawBattle(ctx,B){
   if(B.win)drawWin(ctx,B);
   if(B.phase==='lose'&&!B.opts.loseOk){ctx.fillStyle='rgba(0,0,0,'+Math.min(.6,B.t%10)+')';}
 }
-function drawCmd(ctx,B,wy){
+const TGT={enemy:'敵1体',enemies:'敵全体',ally:'味方1人',allies:'味方全体',allAllies:'味方全体',allyLowest:'弱った味方',self:'自分',dead:'戦闘不能の味方',lowestHp:'敵1体',attacker:'攻撃してきた敵',leader:'先頭'};
+function helpBar(T,tg,ds){T.win(8,8,W-16,64);if(tg)T.txt('対象：'+(TGT[tg]||tg),26,20,'#ffe890',G.font(14));T.fit(ds,26,42,W-52,'#fff',17);}
+function drawShiori(ctx,B){if(!B.shioriSnap)return;const T=ui();const max=SYS().countAll('a_goldmark')?2:1,left=max-(B.shioriUsed||0);
+  const x=W-92,y=B.cmd&&(B.cmd.stage==='skills'||B.cmd.stage==='items')?78:8;ctx.fillStyle=left>0?'#c0392b':'#6a6070';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+84,y);ctx.lineTo(x+84,y+26);ctx.lineTo(x,y+26);ctx.lineTo(x+8,y+13);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#ffe890';ctx.lineWidth=2;ctx.stroke();T.txt(left>0?'栞 はさみ中':'栞 使用済',x+46,y+6,'#fff',G.font(13),'center');}
+function drawCmd(ctx,B,wy){drawShiori(ctx,B);
   const T=ui(),c=B.cmd;if(!c)return;const u=c.u;
   const showMain=c.stage==='main'||(c.stage==='target'&&c.prev==='main');
   if(showMain){const n=c.cmds.length,cols=n>5?2:1,rows=Math.ceil(n/cols),cw=cols>1?124:150,ww=cols*cw+(cols>1?16:0);
@@ -852,13 +858,13 @@ function drawCmd(ctx,B,wy){
     if(c.stage==='main')T.hand(12+(c.sel%cols)*cw,wy+8+Math.floor(c.sel/cols)*26);}
   if(c.stage==='skills'||(c.stage==='target'&&c.prev==='skills')){
     T.win(0,wy-8,330,152);const top=Math.max(0,Math.floor(c.ssel/2)-2)*2;
-    c.list.slice(top,top+8).forEach((s,k)=>{const i=top+k;const sk=D.skills[s.id],x=36+(i%2)*150,y=wy+8+Math.floor(k/2)*24;const mp=skillMp(u,sk);T.fit(sk.name,x,y,96,u.mp>=mp?'#fff':'#8890b0');T.txt(String(mp),x+122,y,'#c8d0ff',F16,'right');});
-    if(c.stage==='skills'){T.hand(8+(c.ssel%2)*150,wy+8+Math.floor((c.ssel-top)/2)*24);const sk=D.skills[c.list[c.ssel].id];T.fit(sk.desc||'',14,wy+112,300,'#c8d0ff',14);}
+    c.list.slice(top,top+8).forEach((s,k)=>{const i=top+k;const sk=D.skills[s.id],x=36+(i%2)*150,y=wy+8+Math.floor(k/2)*24;const mp=skillMp(u,sk);const sdis=u.mp<mp||(s.id==='t_hiraku'&&(!B.shioriSnap||(B.shioriUsed||0)>=(SYS().countAll('a_goldmark')?2:1)));T.fit(sk.name,x,y,96,sdis?'#8890b0':'#fff');T.txt(String(mp),x+122,y,'#c8d0ff',F16,'right');});
+    if(c.stage==='skills'){T.hand(8+(c.ssel%2)*150,wy+8+Math.floor((c.ssel-top)/2)*24);const sk=D.skills[c.list[c.ssel].id];let ds=sk.desc||'';if(sk.id==='t_hiraku'||c.list[c.ssel].id==='t_hiraku')ds=B.shioriSnap?((B.shioriUsed||0)>=(SYS().countAll('a_goldmark')?2:1)?'この戦闘では もう ひらけない':'はさんだ時のHP・MP・状態に 全員を戻す'):'まだ栞がない → 先に「はさむ」で記録しよう';else if(c.list[c.ssel].id==='t_hasamu')ds='いまのHP・MP・状態を記録。ピンチの時「ひらく」で戻せる';helpBar(T,sk.target,ds);}
   }
   if(c.stage==='items'||(c.stage==='target'&&c.prev==='items')){
     T.win(0,wy-8,330,152);const items=c.items||[];const top=Math.max(0,c.isel-3);
     items.slice(top,top+4).forEach((k,j)=>{T.fit(SYS().nameOf(k),40,wy+10+j*26,220);T.txt('×'+SYS().count(k),310,wy+10+j*26,'#fff',F16,'right');});
-    if(c.stage==='items'&&items.length){T.hand(10,wy+10+(c.isel-top)*26);T.fit((SYS().itemDef(items[c.isel])||{}).desc||'',14,wy+116,300,'#c8d0ff',14);}
+    if(c.stage==='items'&&items.length){T.hand(10,wy+10+(c.isel-top)*26);const idf=SYS().itemDef(items[c.isel])||{};helpBar(T,idf.target,idf.desc||'');}
   }
   if(c.stage==='target'){
     const L=targetList(c.side);

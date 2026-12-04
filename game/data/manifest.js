@@ -13,7 +13,7 @@ window.GAME_PACKS={
     'data/main/art_boss1.js','data/main/art_boss2.js','data/main/art_tiles.js','data/main/music_main.js',
     // ---- database
     'data/main/db_skills.js','data/main/db_jobs.js','data/main/db_items.js','data/main/db_gems.js','data/main/db_chars.js',
-    'data/main/db_enemies.js','data/main/db_shops.js',
+    'data/main/db_enemies.js','data/main/db_shops.js','data/main/metal.js',
     // ---- maps (tilesets first)
     'data/main/tilesets.js','data/main/maps_world.js','data/main/maps_ch0.js','data/main/maps_ch1.js','data/main/maps_capital.js',
     'data/main/maps_castle.js','data/main/maps_east.js','data/main/maps_other.js','data/main/maps_late.js',
