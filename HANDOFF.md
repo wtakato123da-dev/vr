@@ -28,8 +28,8 @@
 - 第6章：完成（ch6.js。startChapter(6,'start'|'roam'|'sword'|'kaito'|'endroll'|'final')。全イベント通し確認、エラー0。真タイトル(D.config.trueTitleScene)、栞の跡(c6_mark_*)で町の白色が消える、D.config.mapAlias(field.js)で world_main→world_white/world_main_c5）
 
 ## 残りの工程
-1. （済）第4章、第5章、第6章
-2. エピローグ（epilogue.js は空の雛形。ch6 の最後で f_c6_done を立てて ev_ep_start を call。無ければタイトルへ戻る）
+1. （済）第4章〜第6章、エピローグ（epilogue.js。startChapter(7[,'true'])。通常/真エンディングとも最後のセーブ→真タイトルまで確認、エラー0）
+2. （物語イベントは全章そろった）
 3. 仕上げ：人以外のNPC絵、セーブ画面の行の窮屈さ、通貨単位「L」の表記、宝石画面の点の描画ずれ
 4. 通しプレイとバランス調整（SYSTEMS.md §17）。序盤のレベル/お金が低め、第3章最後のボスは手動確認が必要
 5. 最終公開：複数ファイル Artifact として公開（`music/index.json` を含める）、ページ `<title>` をゲーム名に
