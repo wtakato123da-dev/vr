@@ -37,7 +37,7 @@ D.text.p_gameOverLines[5]='栞が……見つかりません……　なんて�
 // bosses: database stats are tuned for a stronger party than the engine produces (see ch3/ch4 notes) — ~25 % lighter here
 D.enemies.c5_b13={...D.enemies.b13,hp:11000,atk:92,mag:80};
 D.enemies.c5_b14={...D.enemies.b14,hp:12000,atk:94,mag:82};
-D.enemies.c5_b15={...D.enemies.b15,hp:17500,atk:100,mag:88};
+D.enemies.c5_b15={...D.enemies.b15,hp:17500,atk:92,mag:82};
 D.enemies.c5_x03={...D.enemies.x03,hp:13500,atk:98,mag:86};
 D.groups.g_c5_e62={enemies:['e62','e62','e62','e62','e62'],noFlee:true,bg:'field'};
 D.groups.g_c5_b13={enemies:['c5_b13'],boss:true,noFlee:true,music:'bgm25',bg:'castle',events:[

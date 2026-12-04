@@ -39,7 +39,7 @@ D.text.p_gameOverLines[6]='……栞なら、ここにある。もう一回だ';
 D.enemies.c6_b16={...D.enemies.b16,hp:15000,atk:104,mag:90};
 D.enemies.c6_b17a={...D.enemies.b17a,hp:12000,atk:108,mag:94};
 D.enemies.c6_b17b={...D.enemies.b17b,hp:14000,atk:108,mag:94};
-D.enemies.c6_b17c={...D.enemies.b17c,hp:18000,atk:112,mag:98};
+D.enemies.c6_b17c={...D.enemies.b17c,hp:16000,atk:104,mag:92};
 D.enemies.c6_golem={...D.enemies.e09,name:'没ゴーレム',lv:40,hp:8000,atk:96,def:60,mag:40,mdf:50,agi:40,exp:3000,jp:20,gold:0,drops:[],steal:null};
 D.enemies.c6_actor={...D.enemies.e09,name:'劇団員',lv:38,hp:2600,atk:98,def:62,mag:40,mdf:50,agi:46,exp:900,jp:8,gold:300,drops:[],steal:null};
 D.groups.g_c6_b16={enemies:['c6_b16'],boss:true,noFlee:true,music:'bgm25',bg:'void',events:[
@@ -487,6 +487,8 @@ E.ev_c6_final=[
     {say:'……では、少し早いですが――\nエンドロールを。',who:'ナレーター'},
     {battle:'g_c6_b17b',win:[
       ka('……ロールが止まった。\n初めて見た。'),
+      {js:G=>{for(const c of G.sys.party()){const st=G.sys.stats(c);if(c.hp>0){c.hp=Math.min(st.mhp,c.hp+Math.round(st.mhp*.5));c.mp=Math.min(st.mmp,c.mp+Math.round(st.mmp*.3));}else c.hp=Math.round(st.mhp*.3);}}},
+      {say:'（仲間の声が、背中を押した。\n　体力が 少し 戻った）',pos:'middle'},
       {battle:'g_c6_b17c',win:[{call:'ev_c6_after_final'}]}]}]}];
 E.ev_c6_after_final=[
   {set:'f_c6_final'},{stopMusic:true},{shake:.8,power:3},
