@@ -184,6 +184,26 @@ export const sfx = {
       tone(320, 80, 0.08, 0.3, 'square');
     }
   },
+  knock() {
+    burst(300, 2, 0.06, 0.5, 'bandpass');
+    burst(300, 2, 0.06, 0.5, 'bandpass');
+    setTimeout(() => burst(320, 2, 0.06, 0.5, 'bandpass'), 160);
+  },
+  huh() {
+    tone(500, 800, 0.15, 0.15, 'square');
+  },
+  spotted() {
+    tone(880, 880, 0.08, 0.25, 'square');
+    tone(1320, 1320, 0.25, 0.25, 'square', 0.08);
+    burst(2500, 1, 0.3, 0.2);
+  },
+  dart() {
+    burst(2500, 1.5, 0.05, 0.3);
+    tone(1800, 600, 0.06, 0.12, 'triangle');
+  },
+  zzz() {
+    tone(400, 300, 0.4, 0.12, 'triangle');
+  },
   levelUp() {
     [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, f, 0.12, 0.14, 'square', i * 0.06));
     [392, 523, 659].forEach((f) => tone(f, f, 0.7, 0.07, 'triangle', 0.3));

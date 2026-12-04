@@ -28,6 +28,7 @@ import { Partner } from './partner.js';
 import { STAGES, buildStage, disposeStage } from './stages.js';
 import { Affection } from './affection.js';
 import { Shooter } from './shooter.js';
+import { Stealth } from './stealth.js';
 import { makeProp } from './props.js';
 import { limitEyeClosing, applyFaceAdjust } from './eyes.js';
 import { listModels, saveModel, getModelData, updateModel, deleteModel, extractVrmInfo } from './library.js';
@@ -888,7 +889,7 @@ function headScreenPos() {
 }
 
 function playOneShot(id, seconds) {
-  if (!vrm || vrmaAction || shooter.active) return;
+  if (!vrm || vrmaAction || shooter.active || stealth.active) return;
   const m = [...MOTIONS, ...ACTION_MOTIONS].find((x) => x.id === id);
   if (!m || m === motion) return;
   const saved = motion;
@@ -1130,8 +1131,9 @@ function animate() {
     prevMotionTime += gdt * speed;
     if (blend < 1) blend = Math.min(1, blend + gdt / (motion.blendIn || 0.35));
     const facing = partner.vrm && duo.layout === 'face';
-    if (vrm.lookAt) vrm.lookAt.target = shooter.active ? null : facing ? partner.headNode() : opts.lookAt ? camera : null;
+    if (vrm.lookAt) vrm.lookAt.target = shooter.active || stealth.active ? null : facing ? partner.headNode() : opts.lookAt ? camera : null;
     shooter.update(dt);
+    stealth.update(dt);
     if (mixer && vrmaAction) {
       vrmaAction.timeScale = speed;
       mixer.update(dt);
@@ -3908,6 +3910,38 @@ const shooter = new Shooter({
     selectMotion(MOTIONS[0]);
   },
 });
+let stealthPrevStage = null;
+const stealth = new Stealth({
+  scene,
+  camera,
+  controls,
+  grid,
+  fx: fx3,
+  vrm: () => vrm,
+  partnerVrm: () => partner.vrm,
+  hipsY: () => (hipsRest ? hipsRest.y : 0.9),
+  baseRotY: () => mainBaseRotY,
+  setMotion: (m) => forceMotion(m),
+  react: (kind, dur) => (reaction = { fn: REACTIONS[kind], t: 0, dur }),
+  playerName: () => battleName(libCache.get(currentModelId), 'あなた'),
+  onExit: () => {
+    reaction = null;
+    if (stealthPrevStage && stealthPrevStage !== 'none') setStage(stealthPrevStage, false);
+    stealthPrevStage = null;
+    if (partner.vrm) applyDuoLayout();
+    frameModel();
+    selectMotion(MOTIONS[0]);
+  },
+});
+$('btn-play-stealth').addEventListener('click', () => {
+  if (!vrm) return setStatus('先にモデルを開いてください', true);
+  if (vrmaAction) stopVRMA();
+  panels.forEach((p) => (p.hidden = true));
+  stealthPrevStage = currentStage;
+  if (currentStage !== 'none') setStage('none', false);
+  stealth.start('outer');
+});
+
 $('btn-play-shooter').addEventListener('click', () => {
   if (!vrm) return setStatus('先にモデルを開いてください', true);
   if (vrmaAction) stopVRMA();
@@ -4131,6 +4165,7 @@ window.viewer = {
   setStatus,
   // for testing
   _shooter: () => shooter,
+  _stealth: () => stealth,
   _select: (id) => selectMotion(MOTIONS.find((m) => m.id === id)),
   _motions: MOTIONS,
   _battle: () => battle,

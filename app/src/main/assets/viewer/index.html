@@ -320,6 +320,40 @@
   <div class="hint">お金と経験値は敵を倒すとたまり、ゲームをやめても残ります。レベルが上がると最大体力と攻撃力も少し上がります。</div>
 </div>
 
+<!-- 潜入アクション -->
+<div id="st-hurt"></div>
+<div id="st-flash"></div>
+<div id="st-marks"></div>
+<canvas id="st-radar" hidden></canvas>
+<div id="st-hud" hidden>
+  <div class="st-top">
+    <div class="sh-me"><div class="hp-name">LIFE</div><div class="hp-bar"><div id="st-hp" class="hp-fill"></div></div></div>
+    <div id="st-ammo" class="st-ammo"></div>
+    <button id="st-mute" class="small">🔊</button><button id="st-quit" class="small">✕</button>
+  </div>
+</div>
+<div id="st-phase" hidden></div>
+<div id="st-say" hidden></div>
+<div id="st-help" hidden><b>🕶️ 潜入アクション</b>　緑の床（出口）まで見つからずに進もう<br>
+黄色い扇形＝見張りの視界。入ると「？」→「！」で見つかる。走ると足音でバレる<br>
+しゃがむ：見つかりにくい＆木箱に隠れられる　壁に向かって押し続けると張り付き<br>
+背後から近づいて<b>眠らせる</b>　💉麻酔銃で遠くから眠らせる　壁を叩いて音でおびき寄せ<br>
+右上のレーダーで見張りの位置と視界がわかる（見つかると使えない）</div>
+<div id="st-pad" hidden>
+  <div id="st-stick"><div id="st-knob"></div></div>
+  <div class="st-btns">
+    <button id="st-crouch">🧎<span>しゃがむ</span></button>
+    <button id="st-shoot">💉<span>麻酔銃</span></button>
+    <button id="st-act" class="off">…<span>アクション</span></button>
+  </div>
+</div>
+<div id="st-result" hidden>
+  <div class="sh-r-title" id="st-r-title">MISSION CLEAR</div>
+  <div class="st-rank"><b id="st-r-rank">S</b><span id="st-r-name"></span></div>
+  <div id="st-r-stats" class="st-r-stats"></div>
+  <div class="row"><button id="st-again" class="accent">もう一回</button><button id="st-end">やめる</button></div>
+</div>
+
 <!-- 遊ぶ -->
 <div id="game-panel" class="panel" hidden>
   <div class="panel-head"><span>🎮 遊ぶ</span><button class="small close">✕</button></div>
@@ -327,6 +361,7 @@
     <button id="btn-play-janken" class="game-card"><span class="ic">✊✌️✋</span><b>じゃんけん</b><small>勝ったらくすぐりの刑！負けたらくすぐられの刑…</small></button>
     <button id="btn-play-endless" class="game-card"><span class="ic">♾️🪶</span><b>くすぐりエンドレス</b><small>時間無制限！ガードを崩してひたすらこちょこちょ</small></button>
     <button id="btn-play-battle" class="game-card"><span class="ic">⚔️</span><b>カンフー対戦</b><small>相方を選んで格ゲー風バトル</small></button>
+    <button id="btn-play-stealth" class="game-card"><span class="ic">🕶️</span><b>潜入アクション</b><small>見つからないように基地を突破！しゃがみ・張り付き・眠らせる</small></button>
     <button id="btn-play-shooter" class="game-card"><span class="ic">🔫</span><b>ガンアクション</b><small>迫りくるロボット軍団をキャラと撃退！ウェーブ制</small></button>
     <button id="btn-play-view" class="game-card small-card"><span class="ic">🎯</span><b>視点をリセット</b></button>
   </div>
