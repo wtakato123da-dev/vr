@@ -33,6 +33,7 @@ function getMap(id){
 function remap(){if(!F.map)return;const id=F.map.id;delete F.mapCache[id];F.map=getMap(id);}
 function enter(id,x,y,dir,o={}){
   const st=S();
+  if(D.config.mapAlias){const a=D.config.mapAlias(id);if(a&&a!==id){for(const k in st.vehicles){const v=st.vehicles[k];if(v.map===id)v.map=a;}id=a;}}
   const M=getMap(id);F.map=M;
   st.map=id;st.x=x;st.y=y;if(dir)st.dir=dir;
   st.visited[id]=true;

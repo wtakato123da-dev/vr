@@ -131,7 +131,7 @@ E.ev_c5_nyankov=[sys('ニャンコフ卿は 玉座の上で\n白い毛玉を 吐
 // ミトラ村
 T('mitra','pepo','ev_c5_pepo',[N('農家ペポ')('カボチャが白くなった。\n……でも甘い！')]);
 T('mitra_chief','johan','ev_c5_johan',[N('村長ヨハン')('ヒビの入った栞が、\n村で一番明るい灯りに\nなりました。')]);
-SPAWN('mitra_church',[{id:'c5_mina',sprite:'mina',x:6,y:4,dir:'up',talk:'ev_c5_s2',if:'!f_s2_5'},{id:'c5_jean',sprite:'jean',x:8,y:4,dir:'up',talk:'ev_c5_s2',if:'!f_s2_5'}]);
+SPAWN('mitra_church',[{id:'c5_mina',sprite:'mina',x:6,y:4,dir:'up',talk:'ev_c5_s2',if:'!f_s2_5'},{id:'c5_jean',sprite:'jean',x:7,y:4,dir:'up',talk:'ev_c5_s2',if:'!f_s2_5'}]);
 E.ev_c5_s2=[
   {if:'!f_s2_3',then:[N('ミーナ','mina')('世界がこんなだから、\n式を挙げたいんだけど……\nまだ、決心がつかなくて。'),{end:true}]},
   N('ミーナ','mina')('来てくれたんですね！\n世界がこんなだから、\n今のうちにって。'),
