@@ -353,6 +353,13 @@
 </div>
 <div id="st-setup" class="panel" hidden>
   <div class="panel-head"><span>🕶️ 潜入アクション</span><button id="st-setup-close" class="small">✕</button></div>
+  <div id="st-mode" class="chip-row">
+    <button class="chip round" data-mode="story">📖 ストーリー</button>
+    <button class="chip round" data-mode="free">🗺️ マップを選ぶ</button>
+  </div>
+  <div id="st-story-head" class="sub-head">📖 ルミナ細胞ぷるぷる事件2　潜入！ぷにぷに団</div>
+  <div id="st-chapters" class="sh-chapters"></div>
+  <div id="st-maps" class="chip-row" hidden></div>
   <div class="sub-head">見張りに使うモデル <span id="st-guardcount"></span></div>
   <div id="st-guardlist" class="sh-bosslist"></div>
   <div class="hint">選ばなかった分はロボット兵になります。モデルが多いほど重くなるので3体までです。</div>
@@ -364,7 +371,7 @@
   <div class="sh-r-title" id="st-r-title">MISSION CLEAR</div>
   <div class="st-rank"><b id="st-r-rank">S</b><span id="st-r-name"></span></div>
   <div id="st-r-stats" class="st-r-stats"></div>
-  <div class="row"><button id="st-again" class="accent">もう一回</button><button id="st-end">やめる</button></div>
+  <div class="row"><button id="st-next" class="accent" hidden>次の話へ ▶</button><button id="st-again">もう一回</button><button id="st-end">やめる</button></div>
 </div>
 
 <!-- 遊ぶ -->

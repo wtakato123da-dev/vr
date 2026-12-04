@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { stand, smooth } from './motions.js';
 import { sfx, unlockAudio, isMuted, setMuted } from './sfx.js';
 import { music } from './music.js';
+import { STEALTH_CHAPTERS } from './stealthStory.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -22,7 +23,7 @@ export const MAPS = {
     name: '基地の外周',
     floor: 0x7d7a68,
     wall: 0x8c8f96,
-    sky: [0x8fb6d8, 0xd8c8a0],
+    sky: [0x8fb6d8],
     grid: [
       '########################',
       '#P.....#.......c.......#',
@@ -52,12 +53,129 @@ export const MAPS = {
     boss: { room: [18, 9, 22, 12], spawn: [21, 10], name: '番犬ロボ ガルム' },
     ammo: [[19, 9], [22, 12]],
   },
+  snow: {
+    name: '雪山の監視所',
+    floor: 0xe9eef5,
+    wall: 0x6c7a8c,
+    sky: [0xbfd3ea],
+    grid: [
+      '########################',
+      '#P....#................#',
+      '#.....#...ccc....##....#',
+      '#..#..#..........##....#',
+      '#..#......##...........#',
+      '#..#......##....cc..####',
+      '#..####.........cc..#..#',
+      '#...........#.......#..#',
+      '#....cc.....#####......#',
+      '#....cc................#',
+      '#........###.....#######',
+      '####.....#.......#.....#',
+      '#........#..cc.........#',
+      '#..cc....#..cc...#..E..#',
+      '#........#.......#.....#',
+      '#..............###.....#',
+      '#......................#',
+      '########################',
+    ],
+    patrols: [[[8, 1], [15, 1], [15, 4], [8, 4]],  [[2, 7], [11, 7], [11, 9], [2, 9]],  [[4, 12], [4, 16], [13, 16], [13, 14]],  [[18, 9], [22, 9]],  [[16, 13]]],
+    boss: { room: [18, 11, 22, 16], spawn: [21, 12], name: '雪原ロボ ユキノシン' },
+    ammo: [[18, 12], [22, 16]],
+  },
+  port: {
+    name: '夜の港',
+    floor: 0x3a4250,
+    wall: 0x9a4a3a,
+    sky: [0x0d1530],
+    palette: [0x9a4a3a, 0x3a6a9a, 0x4a8a4a, 0xb08a30, 0x7a3a7a],
+    grid: [
+      '########################',
+      '#P.........#...........#',
+      '#..........#..##..##...#',
+      '#..##..##..#..##..##...#',
+      '#..##..##..............#',
+      '#..............##..##..#',
+      '######..####...##..##..#',
+      '#...........#..........#',
+      '#..cc..##...#..cc..#####',
+      '#..cc..##...#..cc..#...#',
+      '#...........#......#...#',
+      '#..##..##..........#.E.#',
+      '#..##..##...#..cc......#',
+      '#...........#..cc..#...#',
+      '#####..######......#...#',
+      '#..................#####',
+      '#......................#',
+      '########################',
+    ],
+    patrols: [[[1, 4], [10, 4]],  [[13, 1], [22, 1], [22, 4], [13, 4]],  [[1, 7], [11, 7], [11, 10], [1, 10]],  [[14, 7], [18, 7], [18, 13], [14, 13]],  [[1, 15], [18, 15], [22, 16], [1, 16]],  [[18, 11]]],
+    boss: { room: [20, 9, 22, 13], spawn: [21, 10], name: '港の番人ロボ イカリ' },
+    ammo: [[20, 9], [22, 13]],
+  },
+  inside: {
+    name: '地下基地 研究棟',
+    floor: 0xb8c0c4,
+    wall: 0xe6e8ea,
+    sky: [0x20262c],
+    grid: [
+      '########################',
+      '#P..#......#.......#...#',
+      '#...#......#.......#...#',
+      '#...#..cc..#..cc...#...#',
+      '#..........#...........#',
+      '#...#......#.......#...#',
+      '##.###########.######.##',
+      '#......................#',
+      '#......................#',
+      '##.######.#####.####.###',
+      '#...#.....#...#....#...#',
+      '#...#..cc.#...#.cc.#...#',
+      '#.........#........#...#',
+      '#...#.....#...#........#',
+      '#####.#####...######.###',
+      '#.....................E#',
+      '#......................#',
+      '########################',
+    ],
+    patrols: [[[5, 4], [10, 4], [10, 1], [5, 1]],  [[12, 1], [18, 1], [18, 5], [12, 5]],  [[1, 7], [22, 7]],  [[22, 8], [1, 8]],  [[5, 10], [9, 10], [9, 13], [5, 13]],  [[15, 10], [18, 10], [18, 13], [15, 13]],  [[11, 15], [19, 15]]],
+    boss: { room: [14, 15, 22, 16], spawn: [18, 16], name: '研究棟ロボ ラボリン' },
+    ammo: [[14, 16], [20, 15]],
+  },
+  core: {
+    name: '最上階 総帥の間',
+    floor: 0x3a3548,
+    wall: 0x5a4a78,
+    sky: [0x120c1e],
+    grid: [
+      '########################',
+      '#P.......#....#........#',
+      '#........#....#..cc....#',
+      '#..cc....#....#..cc....#',
+      '#........#.............#',
+      '#.............#....#####',
+      '#####..####...#....#...#',
+      '#........#.........#...#',
+      '#..cc....#...cc........#',
+      '#........#...cc....#...#',
+      '#....#####.........#####',
+      '#........#.....#.......#',
+      '#..........cc..#.......#',
+      '####..#....cc..#...E...#',
+      '#.....#.........#......#',
+      '#.....#................#',
+      '#......................#',
+      '########################',
+    ],
+    patrols: [[[1, 4], [8, 4], [8, 1]],  [[11, 1], [13, 1], [12, 9], [11, 9]],  [[16, 1], [22, 1], [22, 4], [16, 4]],  [[1, 7], [8, 7], [8, 9], [1, 9]],  [[15, 6], [18, 6], [18, 9], [15, 9]],  [[1, 11], [8, 11], [8, 16], [1, 16]],  [[10, 14], [15, 14], [15, 16], [10, 16]],  [[17, 15]]],
+    boss: { room: [17, 11, 22, 16], spawn: [21, 12], name: 'ボディーガードロボ' },
+    ammo: [[17, 11], [22, 16]],
+  },
 };
 
 // ---------- the player's pose ----------
 const S = {
   move: 0, run: false, phase: 0, crouch: 0, wall: 0, wallLook: 0, chop: -1, aim: 0, recoil: 0,
-  flash: [], flashT: 0, dead: -1, cheer: 0, props: [['rightHand', 'gun']],
+  flash: [], flashT: 0, dead: -1, cheer: 0, props: [['rightHand', 'gun']], talkFace: null, talking: false,
 };
 
 function sneakPose(P, t) {
@@ -153,6 +271,8 @@ function sneakPose(P, t) {
     P.face('happy', 0.9 * k);
   }
   if (S.flashT > 0) P.fx.flash = S.flash;
+  if (S.talkFace) P.face(S.talkFace, 0.85);
+  if (S.talking) P.face('aa', 0.25 + 0.35 * Math.abs(Math.sin(t * 16)));
 }
 
 export const SNEAK_MOTION = {
@@ -380,7 +500,40 @@ export class Stealth {
       b.addEventListener('click', onClick);
       return b;
     };
+    this.opts.mode = this.opts.mode || 'story';
+    this.opts.chapter = this.opts.chapter || 0;
+    this.opts.map = this.opts.map || 'outer';
+    const save = this.loadSave();
     const render = () => {
+      document.querySelectorAll('#st-mode .chip').forEach((c) => {
+        c.classList.toggle('active', c.dataset.mode === this.opts.mode);
+        c.onclick = () => ((this.opts.mode = c.dataset.mode), render());
+      });
+      const story = this.opts.mode === 'story';
+      $('st-chapters').hidden = !story;
+      $('st-story-head').hidden = !story;
+      $('st-maps').hidden = story;
+      const cb = $('st-chapters');
+      cb.innerHTML = '';
+      if (this.opts.chapter > save.cleared) this.opts.chapter = Math.min(save.cleared, STEALTH_CHAPTERS.length - 1);
+      STEALTH_CHAPTERS.forEach((ch, i) => {
+        const b = document.createElement('button');
+        const locked = i > save.cleared;
+        b.className = 'sh-ch' + (i === this.opts.chapter ? ' active' : '') + (locked ? ' locked' : '');
+        b.textContent = (locked ? '🔒 ' : i < save.cleared ? '✅ ' : '▶ ') + ch.title;
+        b.disabled = locked;
+        b.onclick = () => ((this.opts.chapter = i), render());
+        cb.append(b);
+      });
+      const mb = $('st-maps');
+      mb.innerHTML = '';
+      for (const [id, m] of Object.entries(MAPS)) {
+        const b = document.createElement('button');
+        b.className = 'chip' + (this.opts.map === id ? ' active' : '');
+        b.textContent = m.name;
+        b.onclick = () => ((this.opts.map = id), render());
+        mb.append(b);
+      }
       const gb = $('st-guardlist');
       gb.innerHTML = '';
       for (const r of recs) {
@@ -430,11 +583,84 @@ export class Stealth {
     btn.disabled = false;
     btn.textContent = 'スタート！';
     $('st-setup').hidden = true;
-    this.start('outer', { guards, boss });
+    this.start(null, { guards, boss });
   }
 
-  start(mapId = 'outer', loaded = null) {
+  loadSave() {
+    try {
+      return { cleared: 0, ...JSON.parse(localStorage.getItem('vrmviewer.stealthSave') || '{}') };
+    } catch {
+      return { cleared: 0 };
+    }
+  }
+
+  heroName() {
+    try {
+      return JSON.parse(localStorage.getItem('vrmviewer.shooterOpts') || '{}').hero || 'ミナ';
+    } catch {
+      return 'ミナ';
+    }
+  }
+
+  // ----- story dialogue (uses the same talk box as the gun game) -----
+  bossName() {
+    const g = this.g;
+    const pt = g.bossPartner;
+    return (pt && pt.rec && (pt.rec.title || pt.rec.fileName)) || (g.map.boss && g.map.boss.name) || 'BOSS';
+  }
+
+  dialog(lines, done) {
+    const g = this.g;
+    if (!g) return;
+    g.talk = { lines, i: -1, done, chars: 0, text: '' };
+    this.input.mx = this.input.my = 0;
+    $('st-pad').hidden = true;
+    $('st-marks').innerHTML = '';
+    $('sh-talk').hidden = false;
+    this.nextLine();
+  }
+
+  nextLine() {
+    const T = this.g.talk;
+    T.i++;
+    if (T.i >= T.lines.length) return this.talkEnd();
+    const [who, face, text] = T.lines[T.i];
+    const me = who === 'ME';
+    const name = me ? this.heroName() : who.replace('{BOSS}', this.bossName());
+    $('sh-talk-name').textContent = (me ? '' : face + ' ') + name;
+    $('sh-talk').classList.toggle('me', me);
+    T.text = text.replace(/\{BOSS\}/g, this.bossName());
+    T.chars = 0;
+    S.talkFace = me && face !== 'neutral' ? face : null;
+    S.talking = me;
+    $('sh-talk-text').textContent = '';
+    sfx.pop();
+  }
+
+  talkTap() {
+    const T = this.g && this.g.talk;
+    if (!T) return;
+    if (T.chars < T.text.length) T.chars = T.text.length;
+    else this.nextLine();
+  }
+
+  talkEnd() {
+    const g = this.g;
+    if (!g || !g.talk) return;
+    const done = g.talk.done;
+    g.talk = null;
+    S.talkFace = null;
+    S.talking = false;
+    $('sh-talk').hidden = true;
+    if (!g.over && !g.clear) $('st-pad').hidden = false;
+    done && done();
+  }
+
+  start(mapId = null, loaded = null) {
     const c = this.ctx;
+    this.opts = this.opts || { mode: 'free', map: 'outer', guards: [], boss: null };
+    const chapter = this.opts.mode === 'story' ? STEALTH_CHAPTERS[this.opts.chapter] : null;
+    mapId = chapter ? chapter.map : mapId || this.opts.map || 'outer';
     if (!loaded && this.lastLoaded) loaded = this.reload();
     this.lastLoaded = loaded;
     if (c.beforeStart) c.beforeStart();
@@ -461,7 +687,8 @@ export class Stealth {
     // save + replace the scene look
     this.savedLook = { bg: c.scene.background, fog: c.scene.fog, grid: c.grid.visible, fov: c.camera.fov };
     c.scene.background = new THREE.Color(map.sky[0]);
-    c.scene.fog = new THREE.Fog(map.sky[0], 22 * u, 60 * u);
+    c.scene.fog = new THREE.Fog(map.sky[0], 24 * u, 60 * u);
+    g.story = chapter ? { ch: this.opts.chapter, radio: new Set() } : null;
     c.grid.visible = false;
     c.camera.fov = 58;
     c.camera.updateProjectionMatrix();
@@ -478,8 +705,15 @@ export class Stealth {
     clearTimeout(this._helpT);
     this._helpT = setTimeout(() => (help.hidden = true), 8000);
     music.play('sneak');
-    this.say(pick(LINES.start));
+    $('st-next').hidden = true;
+    $('st-boss').hidden = true;
+    $('st-phase').hidden = true;
     this.renderHUD();
+    if (chapter) {
+      help.hidden = true;
+      this.say(chapter.title, 2);
+      setTimeout(() => this.g === g && this.dialog(chapter.intro, () => this.say(pick(LINES.start))), 1200);
+    } else this.say(pick(LINES.start));
   }
 
   buildMap() {
@@ -523,10 +757,13 @@ export class Stealth {
     const m4 = new THREE.Matrix4();
     const wallH = 2.0 * u;
     const wm = new THREE.InstancedMesh(new THREE.BoxGeometry(g.cs, wallH, g.cs), new THREE.MeshStandardMaterial({ color: map.wall, roughness: 0.8 }), walls.length);
+    const col = new THREE.Color();
     walls.forEach(([c, r], i) => {
       const p = this.cellCenter(c, r);
       wm.setMatrixAt(i, m4.makeTranslation(p.x, wallH / 2, p.z));
+      if (map.palette) wm.setColorAt(i, col.setHex(map.palette[(c * 7 + r * 3) % map.palette.length]));
     });
+    if (map.palette) wm.material.color.setHex(0xffffff);
     g.root.add(wm);
     // top stripe so walls read well from above
     const tm = new THREE.InstancedMesh(new THREE.BoxGeometry(g.cs * 1.001, 0.06 * u, g.cs * 1.001), new THREE.MeshStandardMaterial({ color: 0x5a5d63 }), walls.length);
@@ -622,7 +859,7 @@ export class Stealth {
     if (c.partnerVrm && c.partnerVrm()) c.partnerVrm().scene.visible = true;
     c.controls.enabled = true;
     document.body.classList.remove('in-battle', 'in-stealth');
-    for (const id of ['st-hud', 'st-pad', 'st-radar', 'st-result', 'st-help', 'st-say', 'st-phase', 'st-boss']) $(id).hidden = true;
+    for (const id of ['st-hud', 'st-pad', 'st-radar', 'st-result', 'st-help', 'st-say', 'st-phase', 'st-boss', 'sh-talk']) $(id).hidden = true;
     $('st-marks').innerHTML = '';
     c.onExit();
   }
@@ -695,6 +932,21 @@ export class Stealth {
     $('st-setup-close').addEventListener('click', () => ($('st-setup').hidden = true));
     $('st-quit').addEventListener('click', () => this.stop());
     $('st-again').addEventListener('click', () => this.start(this.lastMap || 'outer'));
+    $('st-next').addEventListener('click', () => {
+      this.opts.chapter = Math.min(STEALTH_CHAPTERS.length - 1, this.opts.chapter + 1);
+      this.start();
+    });
+    $('sh-talk').addEventListener('pointerdown', (e) => {
+      if (!this.active) return;
+      e.preventDefault();
+      this.talkTap();
+    });
+    $('sh-talk-skip').addEventListener('pointerdown', (e) => {
+      if (!this.active) return;
+      e.preventDefault();
+      e.stopPropagation();
+      this.talkEnd();
+    });
     $('st-end').addEventListener('click', () => this.stop());
     $('st-mute').addEventListener('click', () => {
       setMuted(!isMuted());
@@ -743,6 +995,7 @@ export class Stealth {
     this.renderHUD();
     // dart refills in the room
     for (const [c, r] of g.map.ammo || []) this.addPickup(this.cellCenter(c, r));
+    if (g.story) this.dialog(STEALTH_CHAPTERS[g.story.ch].preBoss);
   }
 
   bossMotion(b, id) {
@@ -1129,6 +1382,21 @@ export class Stealth {
     const c = this.ctx;
     const vrm = c.vrm();
     if (!vrm) return;
+    if (g.talk) {
+      const T = g.talk;
+      if (T.chars < T.text.length) {
+        T.chars = Math.min(T.text.length, T.chars + dt * 32);
+        $('sh-talk-text').textContent = T.text.slice(0, Math.floor(T.chars));
+        if (T.chars >= T.text.length) S.talking = false;
+      }
+      S.move = 0;
+      vrm.scene.position.copy(g.pos);
+      vrm.scene.rotation.y = c.baseRotY() + g.yaw;
+      for (const gd of g.guards) if (gd.partner) gd.partner.update(dt, {});
+      if (g.boss && g.boss.partner) g.boss.partner.update(dt, {});
+      this.updateCamera(dt);
+      return;
+    }
     g.t += dt;
     g.sayCd -= dt;
     g.cool -= dt;
@@ -1248,6 +1516,19 @@ export class Stealth {
     btn.classList.toggle('off', !a);
     btn.firstChild.textContent = a ? (a.kind === 'chop' ? '😴' : '✊') : '…';
     btn.querySelector('span').textContent = a ? (a.kind === 'chop' ? '眠らせる' : '壁を叩く') : 'アクション';
+    // radio calls in story mode
+    if (g.story && !g.over && !g.clear) {
+      const ch = STEALTH_CHAPTERS[g.story.ch];
+      ch.radio.forEach((rd, i) => {
+        if (g.story.radio.has(i)) return;
+        const ctr = this.cellCenter(rd.at[0], rd.at[1]);
+        if (Math.hypot(ctr.x - g.pos.x, ctr.z - g.pos.z) < 1.6 * g.cs && g.phase === 'normal') {
+          g.story.radio.add(i);
+          sfx.lock();
+          this.dialog(rd.lines);
+        }
+      });
+    }
     // the boss room
     const bm = g.map.boss;
     if (bm && !g.bossStarted && !g.over) {
@@ -1595,7 +1876,25 @@ export class Stealth {
     music.jingle('clear', null);
     this.say(pick(LINES.clear), 2);
     $('st-pad').hidden = true;
-    setTimeout(() => this.g === g && this.showResult(true), 2000);
+    if (g.story) {
+      const ch = STEALTH_CHAPTERS[g.story.ch];
+      setTimeout(() => {
+        if (this.g !== g) return;
+        this.dialog(ch.outro, () => {
+          const sv = this.loadSave();
+          sv.cleared = Math.max(sv.cleared, g.story.ch + 1);
+          try {
+            localStorage.setItem('vrmviewer.stealthSave', JSON.stringify(sv));
+          } catch {
+            /* ignore */
+          }
+          this.showResult(true);
+          const last = g.story.ch === STEALTH_CHAPTERS.length - 1;
+          $('st-next').hidden = last;
+          if (last) $('st-r-title').textContent = '🎉 THE END 🎉';
+        });
+      }, 1800);
+    } else setTimeout(() => this.g === g && this.showResult(true), 2000);
   }
 
   rank() {
@@ -1628,14 +1927,14 @@ export class Stealth {
     const look = g.pos.clone().add(new THREE.Vector3(Math.sin(g.yaw), 0, Math.cos(g.yaw)).multiplyScalar(0.8 * u));
     const portrait = window.innerHeight > window.innerWidth;
     const want = look.clone().add(portrait ? new THREE.Vector3(0, 15 * u, 8.5 * u) : new THREE.Vector3(0, 11 * u, 7 * u));
-    if (g.clear || g.over) {
+    if (g.clear || g.over || g.talk) {
       // swing round to the face
       const f = new THREE.Vector3(Math.sin(g.yaw), 0, Math.cos(g.yaw));
       want.copy(g.pos).addScaledVector(f, 2.4 * u).setY((g.over ? 0.9 : 1.5) * u);
       look.copy(g.pos).setY((g.over ? 0.6 : 1.3) * u);
     }
     if (!g.camPos) g.camPos = want.clone();
-    g.camPos.lerp(want, 1 - Math.exp(-dt * (g.clear || g.over ? 3 : 8)));
+    g.camPos.lerp(want, 1 - Math.exp(-dt * (g.clear || g.over || g.talk ? 3 : 8)));
     if (!g.camLook) g.camLook = look.clone();
     g.camLook.lerp(look, 1 - Math.exp(-dt * 8));
     cam.position.copy(g.camPos);
