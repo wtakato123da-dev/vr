@@ -682,7 +682,7 @@ function cmdUpdate(){
     if(G.P('ok')){
       const id=c.cmds[c.sel],cd=D.commands[id]||{};
       if(cd.kind==='attack'){G.sfx('ok');beginTarget(c,{type:'attack'},'enemy');}
-      else if(cd.kind==='spells'||cd.kind==='list'||cd.kind==='summon'){const list=SYS().skillsForCommand(u.ch,id);if(!list.length)return G.sfx('no');if(u.status.silence&&cd.kind!=='list'){G.sfx('no');showMsg('魔法を ふうじられている！',.9);return;}G.sfx('ok');c.stage='skills';c.list=list;c.ssel=0;c.cmdId=id;if(id==='shiori'&&!!G.state.flags.tut_shiori){G.state.flags.tut_shiori=1;showMsg('はさむ＝今の状態を記録　ひらく＝その状態に全員を巻き戻す',3);}}
+      else if(cd.kind==='spells'||cd.kind==='list'||cd.kind==='summon'){const list=SYS().skillsForCommand(u.ch,id);if(!list.length)return G.sfx('no');if(u.status.silence&&cd.kind!=='list'){G.sfx('no');showMsg('魔法を ふうじられている！',.9);return;}G.sfx('ok');c.stage='skills';c.list=list;c.ssel=0;c.cmdId=id;}
       else if(cd.kind==='skill'){const sk=D.skills[cd.skill];if(!sk)return G.sfx('no');if(u.mp<skillMp(u,sk))return G.sfx('no');G.sfx('ok');beginTarget(c,{type:'skill',skill:cd.skill},sk.target||'enemy');}
       else if(cd.kind==='item'){const items=battleItems();if(!items.length)return G.sfx('no');G.sfx('ok');c.stage='items';c.isel=0;c.items=items;}
       else if(cd.kind==='defend'){G.sfx('ok');queueHero(u,{type:'defend'});}
