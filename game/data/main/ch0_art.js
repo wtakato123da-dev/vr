@@ -467,7 +467,7 @@ const TITLE0={name:'title',
     const o=this.opts();o.forEach(([k,s,en],i)=>T().txt(s,W/2-48,396+i*22,en?'#fff':'#8890b0',font(16)));
     if(!this.busy)T().hand(W/2-82,398+this.sel*22);
   }};
-C0.TITLE=TITLE0;
+C0.TITLE=TITLE0;C0.drawFakeTitle=drawFakeTitle;
 D.config.titleScene=TITLE0;
 
 /* ------------------------------------------------------------------ mid-title slam (P-16 / M07) */
