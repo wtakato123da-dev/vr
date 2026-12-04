@@ -374,10 +374,10 @@ C5.makeTitle2=(onYes)=>{
       const ui=G.ui;
       if(this.phase==='menu'||this.phase==='ask'){g.fillStyle='rgba(20,6,20,.55)';g.fillRect(W/2-100,300,200,46);ui.txt('NEW GAME',W/2-48,312,'#fff',FONT(18));
         if(this.sel===0&&this.phase==='menu')ui.hand(W/2-82,314);}
-      if(this.ribbon>0){const len=Math.round(120*this.ribbon);const x=W-34;g.fillStyle=this.sel===1?'#ff6070':'#c81e32';g.fillRect(x,0,8,len);
-        g.beginPath();g.moveTo(x,len);g.lineTo(x+8,len);g.lineTo(x+4,len-6);g.fill();
-        if(this.sel===1){g.globalAlpha=.4+.3*Math.sin(G.time*6);g.fillStyle='#fff0a0';g.fillRect(x-4,0,16,len+6);g.globalAlpha=1;}
-        if(Math.floor(G.time*2)%2&&this.sel===0)ui.txt('↓',x-2,len+8,'#fff',FONT(14));}
+      if(this.ribbon>0){const len=Math.round(110*this.ribbon);const x=W-34,y0=H-150,ye=y0+len;g.fillStyle=this.sel===1?'#ff6070':'#c81e32';g.fillRect(x,y0,8,len);
+        g.fillStyle='#000';g.beginPath();g.moveTo(x,ye);g.lineTo(x+8,ye);g.lineTo(x+4,ye-6);g.fill();
+        if(this.sel===1){g.globalAlpha=.4+.3*Math.sin(G.time*6);g.fillStyle='#fff0a0';g.fillRect(x-4,y0,16,len+6);g.globalAlpha=1;}
+        if(Math.floor(G.time*2)%2&&this.sel===0)ui.txt('↓',x-24,y0+len/2-8,'#fff',FONT(14));}
       if(this.phase==='name'){ui.win(56,150,W-112,120);ui.txt('勇者の名前を入力してください',W/2,170,'#fff',FONT(16),'center');
         g.fillStyle='#000a';g.fillRect(W/2-90,206,180,36);ui.txt(this.typed.split('').join(' '),W/2,214,'#fff',FONT(20),'center');}
       if(this.phase==='lines'){ui.win(16,H-120,W-32,104);ui.txt(this.lines[this.li],40,H-100,'#fff',FONT(18));}
