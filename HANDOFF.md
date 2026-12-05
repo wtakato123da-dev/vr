@@ -44,3 +44,4 @@
 - Battle: skill/item help moved to a full-width top bar (`helpBar`) with 対象 label; しおり shows a ribbon while a bookmark is set, ひらく greyed out / refused without one, context descs for はさむ/ひらく.
 - Menus: description font 13/14 → 15.
 - Rare enemies `data/main/metal.js`: m01–m03 silver inkwells (every hit = 1, crit 3; flee from 2nd action; big EXP/JP), added to encounter tables at low weight.
+- Hidden awakening `data/main/kaikou.js` (keep secret from player): after f_c6_title, a successful ひらく at ≤25% HP (or 3rd successful ひらく) sets f_kaikou with an isekai-style SYSTEM window; adds しおり skill かきかえる (swap HP% between Shiori and one enemy, 1/battle; bosses lose at most 30% max HP).

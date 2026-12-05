@@ -194,6 +194,7 @@ async function run(opts={}){
 BT.run=run;
 function finish(result){const B=BT.B;if(!B||B.result)return;B.result=result;B.phase='done';closeCmd();setTimeout(()=>{if(B.resolve)B.resolve(result);},0);}
 BT.endNow=r=>{const B=BT.B;if(!B)return;B.forcedEnd=r;};
+BT.damage=(t,a,o)=>damage(t,a,o);
 
 /* ---------- messages & pops ---------- */
 function pop(x,y,t,col){BT.B.pops.push({x,y,txt:String(t),col,t:0});}
