@@ -668,3 +668,5 @@ body.in-stealth #battle-hud, body.in-stealth #battle-pad { display: none; }
 #st-setup .sh-bosslist { max-height: 22vh; }
 #st-setup { max-height: calc(100vh - 120px); overflow-y: auto; }
 #st-maps[hidden], #st-chapters[hidden], #st-story-head[hidden] { display: none; }
+#st-weapon { grid-column: 1; grid-row: 1; }
+#st-shoot.real { background: rgba(230,90,60,0.65); }
