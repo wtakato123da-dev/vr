@@ -45,3 +45,4 @@
 - Menus: description font 13/14 → 15.
 - Rare enemies `data/main/metal.js`: m01–m03 silver inkwells (every hit = 1, crit 3; flee from 2nd action; big EXP/JP), added to encounter tables at low weight.
 - Hidden awakening `data/main/kaikou.js` (keep secret from player): after f_c6_title, a successful ひらく at ≤25% HP (or 3rd successful ひらく) sets f_kaikou with an isekai-style SYSTEM window; adds しおり skill かきかえる (swap HP% between Shiori and one enemy, 1/battle; bosses lose at most 30% max HP).
+- Game speed: F key / ≫ pad button / コンフィグ「ゲーム倍速」 cycles ×1/×2/×3 (G.timeScale, saved in localStorage 'gameSpeed'); input repeat uses real dt.

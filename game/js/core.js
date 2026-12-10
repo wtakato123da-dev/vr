@@ -58,6 +58,10 @@ U.wait=ms=>new Promise(r=>timers.push({t:(ms||0)/1000,r}));
 U.waitSec=s=>U.wait((s||0)*1000);
 U.nextFrame=()=>U.wait(0);
 G.timeScale=1;
+G.speeds=[1,2,3];
+try{const v=+localStorage.getItem('gameSpeed');if([1,2,3].includes(v))G.timeScale=v;}catch(e){}
+G.setSpeed=v=>{G.timeScale=v;G.speedToastT=1.5;try{localStorage.setItem('gameSpeed',String(v));}catch(e){}};
+G.cycleSpeed=()=>{const i=G.speeds.indexOf(G.timeScale);G.setSpeed(G.speeds[(i+1)%G.speeds.length]);};
 
 /* ---------- input ---------- */
 const held={},pressed={},rep={};
@@ -77,6 +81,7 @@ const I=G.input={held,pressed,
 };
 G.P=I.P;
 addEventListener('keydown',e=>{
+  if(e.code==='KeyF'){if(!e.repeat)G.cycleSpeed();e.preventDefault();return;}
   if(e.code==='KeyM'){if(G.audio)G.audio.toggleMute();e.preventDefault();return;}
   if(e.code==='Backquote'||e.code==='F9'){if(G.debug)G.debug.toggleOverlay();e.preventDefault();return;}
   const k=KEYMAP[e.code];if(!k)return;e.preventDefault();I.press(k);
@@ -160,10 +165,10 @@ let errCount=0;
 function safe(fn){try{fn();}catch(e){if(errCount++<20)console.error(e);}}
 let last=0,fpsAcc=0,fpsN=0;
 function frame(now){
-  const dt=Math.min(.05,Math.max(0,(now-last)/1000))*G.timeScale;last=now;
+  const rdt=Math.min(.05,Math.max(0,(now-last)/1000)),dt=rdt*G.timeScale;last=now;
   G.time+=dt;G.dt=dt;G.frameCount++;
-  fpsAcc+=dt;fpsN++;if(fpsAcc>=.5){G.fps=Math.round(fpsN/fpsAcc);fpsAcc=0;fpsN=0;}
-  I.tick(dt);
+  fpsAcc+=rdt;fpsN++;if(fpsAcc>=.5){G.fps=Math.round(fpsN/fpsAcc);fpsAcc=0;fpsN=0;}
+  I.tick(rdt);if(G.speedToastT>0)G.speedToastT-=rdt;
   for(let i=timers.length-1;i>=0;i--){timers[i].t-=dt;if(timers[i].t<=0){const r=timers[i].r;timers.splice(i,1);r();}}
   FX.update(dt);
   if(G.state&&G.scene&&G.scene.playtime)G.state.playtime+=dt;
@@ -185,6 +190,10 @@ function frame(now){
     if(G.ui)G.ui.drawStack(ctx,'under');
     FX.draw(ctx);
     if(G.ui)G.ui.drawStack(ctx,'over');
+    if(G.timeScale!==1||G.speedToastT>0){const big=G.speedToastT>0,t='▶'.repeat(Math.min(3,G.timeScale))+' ×'+G.timeScale;
+      ctx.save();ctx.font=(big?'bold 16px':'bold 12px')+' sans-serif';const w=ctx.measureText(t).width+14,h=big?26:18,x=6,y=G.H-h-6;
+      ctx.globalAlpha=big?1:.7;ctx.fillStyle='rgba(10,16,48,.8)';ctx.fillRect(x,y,w,h);ctx.strokeStyle='#ffe890';ctx.lineWidth=1;ctx.strokeRect(x+.5,y+.5,w-1,h-1);
+      ctx.fillStyle='#ffe890';ctx.textBaseline='middle';ctx.fillText(t,x+7,y+h/2+1);ctx.restore();}
     if(G.debug)G.debug.draw(ctx);
   });
   requestAnimationFrame(frame);
@@ -195,6 +204,7 @@ G.initCanvas=()=>{
   G.cv=document.getElementById('scr');G.ctx=G.cv.getContext('2d');G.ctx.imageSmoothingEnabled=false;
   document.querySelectorAll('#pad button').forEach(b=>{
     const k=b.dataset.k;
+    if(k==='speed'){b.addEventListener('pointerdown',e=>{e.preventDefault();G.cycleSpeed();});return;}
     b.addEventListener('pointerdown',e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId);}catch(_){ }b.classList.add('on');I.press(k);});
     const up=()=>{b.classList.remove('on');I.release(k);};
     b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('lostpointercapture',up);

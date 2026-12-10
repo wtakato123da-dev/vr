@@ -320,6 +320,7 @@ function configScreen(){
   const st=S();
   const rows=[
     ['ATBモード',()=>st.config.atb==='wait'?'ウェイト':'アクティブ',d=>{st.config.atb=st.config.atb==='wait'?'active':'wait';}],
+    ['ゲーム倍速（F）',()=>'×'+G.timeScale,d=>{const L=G.speeds,i=L.indexOf(G.timeScale);G.setSpeed(L[U.clamp(i+d,0,L.length-1)]);}],
     ['戦闘スピード',()=>'●'.repeat(st.config.battleSpeed)+'○'.repeat(5-st.config.battleSpeed),d=>{st.config.battleSpeed=U.clamp(st.config.battleSpeed+d,1,5);}],
     ['メッセージ速度',()=>'●'.repeat(st.config.textSpeed)+'○'.repeat(5-st.config.textSpeed),d=>{st.config.textSpeed=U.clamp(st.config.textSpeed+d,1,5);}],
     ['サウンド',()=>st.config.sound!==false?'オン':'オフ',d=>{st.config.sound=st.config.sound===false;G.audio.refreshVolume();}],
