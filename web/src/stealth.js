@@ -141,6 +141,38 @@ export const MAPS = {
     boss: { room: [14, 15, 22, 16], spawn: [18, 16], name: '研究棟ロボ ラボリン' },
     ammo: [[14, 16], [20, 15]],
   },
+  canyon: {
+    name: '渓谷の狙撃ポイント',
+    floor: 0x8a6a48,
+    wall: 0x7a4a2e,
+    high: 0x5e3e26,
+    highTop: 0xd8b888,
+    sky: [0xe8a878],
+    start: [3, 2],
+    grid: [
+      '##########################',
+      '#hhhhhhh.................#',
+      '#hhhhhhh..cc.......cc....#',
+      '#hhhhhhh.................#',
+      '#hhhhhhr.......##........#',
+      '#hhhhhhh.......##...hhhhh#',
+      '#hhhhhhh............hhhhh#',
+      '#hhhhhhh....cc......hhhhh#',
+      '########....cc......hhhhh#',
+      '#...................r....#',
+      '#......##.......cc.......#',
+      '#......##.......cc.......#',
+      '#..cc..........#####..####',
+      '#..cc..........#.........#',
+      '#..............#.........#',
+      '#.....................E..#',
+      '#..............#.........#',
+      '##########################',
+    ],
+    patrols: [[[9, 1], [18, 1], [18, 3], [9, 3]], [[10, 6], [18, 6]], [[22, 6]], [[1, 9], [14, 9], [14, 11], [1, 11]], [[5, 13], [13, 13], [13, 16], [3, 16]], [[23, 9], [23, 11]]],
+    boss: { room: [16, 13, 24, 16], spawn: [21, 14], name: '狙撃ロボ スコープン' },
+    ammo: [[16, 13], [24, 16]],
+  },
   core: {
     name: '最上階 総帥の間',
     floor: 0x3a3548,
@@ -177,8 +209,9 @@ export const ST_WEAPONS = {
   tranq: { name: '麻酔銃', icon: '💉', max: 20, snd: null },
   pistol: { name: 'ハンドガン', icon: '🔫', max: 30, dmg: 45, burst: 1, snd: 'pistol' },
   smg: { name: 'サブマシンガン', icon: '💥', max: 90, dmg: 22, burst: 3, snd: 'mg' },
+  sniper: { name: 'スナイパー', icon: '🎯', max: 12, dmg: 300, snd: 'shotgun', scope: true },
 };
-const ST_ORDER = ['tranq', 'pistol', 'smg'];
+const ST_ORDER = ['tranq', 'pistol', 'smg', 'sniper'];
 
 // ---------- the player's pose ----------
 const S = {
@@ -404,7 +437,31 @@ export class Stealth {
   }
   cellCenter(col, row) {
     const g = this.g;
-    return new THREE.Vector3((col - g.cols / 2 + 0.5) * g.cs, 0, (row - g.rows / 2 + 0.5) * g.cs);
+    const v = new THREE.Vector3((col - g.cols / 2 + 0.5) * g.cs, 0, (row - g.rows / 2 + 0.5) * g.cs);
+    v.y = this.floorAt(v.x, v.z);
+    return v;
+  }
+  // height of the floor: 'h' = high ground, 'r' = ramp up to the neighbouring 'h'
+  rampDir(col, row) {
+    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (this.tile(col + dc, row + dr) === 'h') return [dc, dr];
+    return [0, 0];
+  }
+  floorAt(x, z) {
+    const g = this.g;
+    if (!g) return 0;
+    const [c, r] = this.cellAt(x, z);
+    const t = this.tile(c, r);
+    if (t === 'h') return g.H;
+    if (t !== 'r') return 0;
+    const [dc, dr] = this.rampDir(c, r);
+    const fx = x / g.cs + g.cols / 2 - c; // 0..1 inside the cell
+    const fz = z / g.cs + g.rows / 2 - r;
+    const k = dc > 0 ? fx : dc < 0 ? 1 - fx : dr > 0 ? fz : dr < 0 ? 1 - fz : 0;
+    return g.H * clamp01(k);
+  }
+  level(col, row) {
+    const t = this.tile(col, row);
+    return t === 'h' ? 1 : t === 'r' ? 0.5 : 0;
   }
   tile(col, row) {
     const g = this.g;
@@ -415,18 +472,23 @@ export class Stealth {
     const t = this.tile(col, row);
     return t === '#' || (crateToo && t === 'c');
   }
-  // line of sight on the grid (walls always block, crates block only low targets)
-  sees(a, b, low) {
+  // something at point p blocks a line of sight / a bullet?
+  blocksAt(p) {
+    const [c, r] = this.cellAt(p.x, p.z);
+    const t = this.tile(c, r);
+    if (t === '#') return true;
+    if (t === 'c' && p.y < 0.95 * this.g.u) return true;
+    return p.y < this.floorAt(p.x, p.z) - 0.05 * this.g.u;
+  }
+  // 3D line of sight on the grid (walls, crates and high ground block)
+  sees(a, b) {
     const g = this.g;
     const d = b.clone().sub(a);
     const len = Math.hypot(d.x, d.z);
-    const steps = Math.ceil(len / (g.cs * 0.2));
+    const steps = Math.ceil(len / (g.cs * 0.15));
     for (let i = 1; i < steps; i++) {
       const p = a.clone().addScaledVector(d, i / steps);
-      const [c, r] = this.cellAt(p.x, p.z);
-      const t = this.tile(c, r);
-      if (t === '#') return false;
-      if (t === 'c' && low && i / steps > 0.15) return false;
+      if (this.blocksAt(p)) return false;
     }
     return true;
   }
@@ -445,6 +507,9 @@ export class Stealth {
         const nc = c + dc;
         const nr = r + dr;
         if (this.solid(nc, nr) || prev.has(key(nc, nr))) continue;
+        const la = this.level(c, r);
+        const lb = this.level(nc, nr);
+        if (la !== lb && la !== 0.5 && lb !== 0.5) continue; // high ground ↔ ground only by ramps
         prev.set(key(nc, nr), key(c, r));
         q.push([nc, nr]);
       }
@@ -466,7 +531,8 @@ export class Stealth {
       for (let dc = -1; dc <= 1; dc++) {
         const cc = c + dc;
         const rr = rw + dr;
-        if (!this.solid(cc, rr)) continue;
+        const high = this.tile(cc, rr) === 'h' && pos.y < g.H - 0.4 * g.u && this.tile(c, rw) !== 'r';
+        if (!this.solid(cc, rr) && !high) continue;
         const ctr = this.cellCenter(cc, rr);
         const h = g.cs / 2;
         const qx = clamp(pos.x, ctr.x - h, ctr.x + h);
@@ -523,12 +589,14 @@ export class Stealth {
       $('st-maps').hidden = story;
       const cb = $('st-chapters');
       cb.innerHTML = '';
-      if (this.opts.chapter > save.cleared) this.opts.chapter = Math.min(save.cleared, STEALTH_CHAPTERS.length - 1);
+      const chOk = (i) => (STEALTH_CHAPTERS[i] && STEALTH_CHAPTERS[i].extra ? save.cleared >= STEALTH_CHAPTERS[i].unlock : i <= save.cleared);
+      if (!chOk(this.opts.chapter)) this.opts.chapter = 0;
       STEALTH_CHAPTERS.forEach((ch, i) => {
         const b = document.createElement('button');
-        const locked = i > save.cleared;
+        const locked = ch.extra ? save.cleared < ch.unlock : i > save.cleared;
+        const done = ch.extra ? save.extra && save.extra[ch.map] : i < save.cleared;
         b.className = 'sh-ch' + (i === this.opts.chapter ? ' active' : '') + (locked ? ' locked' : '');
-        b.textContent = (locked ? '🔒 ' : i < save.cleared ? '✅ ' : '▶ ') + ch.title;
+        b.textContent = (locked ? '🔒 ' : done ? '✅ ' : '▶ ') + ch.title + (locked && ch.extra ? `（第${ch.unlock}話クリアで解放）` : '');
         b.disabled = locked;
         b.onclick = () => ((this.opts.chapter = i), render());
         cb.append(b);
@@ -620,6 +688,7 @@ export class Stealth {
   dialog(lines, done) {
     const g = this.g;
     if (!g) return;
+    this.exitScope();
     g.talk = { lines, i: -1, done, chars: 0, text: '' };
     this.input.mx = this.input.my = 0;
     $('st-pad').hidden = true;
@@ -683,9 +752,9 @@ export class Stealth {
     c.scene.add(root);
     this.active = true;
     const g = (this.g = {
-      u, map, root, cs: 2 * u, rows: map.grid.length, cols: map.grid[0].length, t: 0,
+      u, map, root, cs: 2 * u, H: 1.6 * u, rows: map.grid.length, cols: map.grid[0].length, t: 0,
       pos: new THREE.Vector3(), yaw: 0, hp: 100, maxHp: 100, ammo: 8, crouch: false, wall: null, wallT: 0,
-      weapon: 'tranq', real: { pistol: 15, smg: 45 }, kills: 0,
+      weapon: 'tranq', real: { pistol: 15, smg: 45, sniper: 6 }, kills: 0, scope: null, headshots: 0,
       chopT: -1, aimT: 0, cool: 0, guards: [], bullets: [], marks: [], phase: 'normal', phaseT: 0,
       alerts: 0, slept: 0, damage: 0, over: false, overT: 0, clear: false, sayCd: 0, noiseT: 0,
       lastSeen: null, camPos: null, exit: null, hurtT: 0,
@@ -717,6 +786,7 @@ export class Stealth {
     $('st-next').hidden = true;
     $('st-boss').hidden = true;
     $('st-phase').hidden = true;
+    $('st-scope').hidden = true;
     this.renderHUD();
     if (chapter) {
       help.hidden = true;
@@ -755,21 +825,32 @@ export class Stealth {
     // walls and crates as instanced boxes
     const walls = [];
     const crates = [];
+    const highs = [];
+    const ramps = [];
     map.grid.forEach((line, r) =>
       [...line].forEach((ch, c) => {
         if (ch === '#') walls.push([c, r]);
         else if (ch === 'c') crates.push([c, r]);
+        else if (ch === 'h') highs.push([c, r]);
+        else if (ch === 'r') ramps.push([c, r]);
         else if (ch === 'P') g.pos.copy(this.cellCenter(c, r));
         else if (ch === 'E') g.exit = this.cellCenter(c, r);
       })
     );
+    if (map.start) g.pos.copy(this.cellCenter(map.start[0], map.start[1]));
     const m4 = new THREE.Matrix4();
     const wallH = 2.0 * u;
-    const wm = new THREE.InstancedMesh(new THREE.BoxGeometry(g.cs, wallH, g.cs), new THREE.MeshStandardMaterial({ color: map.wall, roughness: 0.8 }), walls.length);
+    // walls next to high ground are taller
+    const nearHigh = (c, r) => [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].some(([a, b]) => this.tile(c + a, r + b) === 'h');
+    const wallTop = (c, r) => wallH + (nearHigh(c, r) ? g.H : 0);
+    const unitBox = new THREE.BoxGeometry(1, 1, 1);
+    const wm = new THREE.InstancedMesh(unitBox, new THREE.MeshStandardMaterial({ color: map.wall, roughness: 0.8 }), walls.length);
     const col = new THREE.Color();
+    const q0 = new THREE.Quaternion();
     walls.forEach(([c, r], i) => {
       const p = this.cellCenter(c, r);
-      wm.setMatrixAt(i, m4.makeTranslation(p.x, wallH / 2, p.z));
+      const hgt = wallTop(c, r);
+      wm.setMatrixAt(i, m4.compose(new THREE.Vector3(p.x, hgt / 2, p.z), q0, new THREE.Vector3(g.cs, hgt, g.cs)));
       if (map.palette) wm.setColorAt(i, col.setHex(map.palette[(c * 7 + r * 3) % map.palette.length]));
     });
     if (map.palette) wm.material.color.setHex(0xffffff);
@@ -778,9 +859,38 @@ export class Stealth {
     const tm = new THREE.InstancedMesh(new THREE.BoxGeometry(g.cs * 1.001, 0.06 * u, g.cs * 1.001), new THREE.MeshStandardMaterial({ color: 0x5a5d63 }), walls.length);
     walls.forEach(([c, r], i) => {
       const p = this.cellCenter(c, r);
-      tm.setMatrixAt(i, m4.makeTranslation(p.x, wallH, p.z));
+      tm.setMatrixAt(i, m4.makeTranslation(p.x, wallTop(c, r), p.z));
     });
     g.root.add(tm);
+    // high ground: solid blocks with a lighter top, and ramps
+    if (highs.length) {
+      const hm = new THREE.InstancedMesh(new THREE.BoxGeometry(g.cs, g.H, g.cs), new THREE.MeshStandardMaterial({ color: map.high || 0x8a7d66, roughness: 0.9 }), highs.length);
+      const topM = new THREE.InstancedMesh(new THREE.BoxGeometry(g.cs * 0.98, 0.04 * u, g.cs * 0.98), new THREE.MeshStandardMaterial({ color: map.highTop || 0xa89a7e, roughness: 0.9 }), highs.length);
+      highs.forEach(([c, r], i) => {
+        const p = this.cellCenter(c, r);
+        hm.setMatrixAt(i, m4.makeTranslation(p.x, g.H / 2, p.z));
+        topM.setMatrixAt(i, m4.makeTranslation(p.x, g.H + 0.01 * u, p.z));
+      });
+      g.root.add(hm, topM);
+    }
+    for (const [c, r] of ramps) {
+      const [dc, dr] = this.rampDir(c, r);
+      const ctr = this.cellCenter(c, r);
+      const len = Math.hypot(g.cs, g.H);
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(g.cs, 0.12 * u, len), new THREE.MeshStandardMaterial({ color: 0x9a8a6a, roughness: 0.8 }));
+      slab.position.set(ctr.x, g.H / 2, ctr.z);
+      slab.rotation.order = 'YXZ';
+      slab.rotation.y = Math.atan2(dc, dr);
+      slab.rotation.x = -Math.atan2(g.H, g.cs);
+      g.root.add(slab);
+      // fill under the slope
+      const wedgeShape = new THREE.Shape([new THREE.Vector2(-g.cs / 2, 0), new THREE.Vector2(g.cs / 2, 0), new THREE.Vector2(g.cs / 2, g.H)]);
+      const wedge = new THREE.Mesh(new THREE.ExtrudeGeometry(wedgeShape, { depth: g.cs * 0.98, bevelEnabled: false }), new THREE.MeshStandardMaterial({ color: 0x7a6a50, roughness: 0.9 }));
+      wedge.rotation.y = Math.atan2(dc, dr) - Math.PI / 2;
+      const off = new THREE.Vector3(0, 0, -g.cs * 0.49).applyAxisAngle(new THREE.Vector3(0, 1, 0), wedge.rotation.y);
+      wedge.position.set(ctr.x + off.x, 0, ctr.z + off.z);
+      g.root.add(wedge);
+    }
     if (crates.length) {
       const ch = 0.95 * u;
       const cm = new THREE.InstancedMesh(new THREE.BoxGeometry(g.cs * 0.92, ch, g.cs * 0.92), new THREE.MeshStandardMaterial({ color: 0x8a6a3e, roughness: 0.85 }), crates.length);
@@ -796,7 +906,7 @@ export class Stealth {
         new THREE.CylinderGeometry(0.8 * u, 0.8 * u, 0.06 * u, 32),
         new THREE.MeshStandardMaterial({ color: 0x3ddc84, emissive: 0x1a8a44, emissiveIntensity: 1.2, transparent: true, opacity: 0.85 })
       );
-      pad.position.copy(g.exit).setY(0.03 * u);
+      pad.position.copy(g.exit).setY(g.exit.y + 0.03 * u);
       g.root.add(pad);
       g.exitPad = pad;
     }
@@ -820,7 +930,8 @@ export class Stealth {
       m = { obj: partner.vrm.scene, torso: null, legs: null, visor: null, partner, top: 2.0 * pu, rotBase: partner.baseRotY };
       partner.setMotion(this.ctx.motion('idle'), true);
     } else m = { ...guardMesh(u), top: 2.1 * u, rotBase: 0 };
-    const cone = coneMesh(7 * u, 1.45);
+    const onHigh = points[0].y > g.H * 0.8;
+    const cone = coneMesh(7 * u * (onHigh ? 1.8 : 1), 1.45);
     if (!m.partner) g.root.add(m.obj);
     g.root.add(cone);
     m.obj.position.copy(points[0]);
@@ -868,7 +979,7 @@ export class Stealth {
     if (c.partnerVrm && c.partnerVrm()) c.partnerVrm().scene.visible = true;
     c.controls.enabled = true;
     document.body.classList.remove('in-battle', 'in-stealth');
-    for (const id of ['st-hud', 'st-pad', 'st-radar', 'st-result', 'st-help', 'st-say', 'st-phase', 'st-boss', 'sh-talk']) $(id).hidden = true;
+    for (const id of ['st-hud', 'st-pad', 'st-radar', 'st-result', 'st-help', 'st-say', 'st-phase', 'st-boss', 'sh-talk', 'st-scope']) $(id).hidden = true;
     $('st-marks').innerHTML = '';
     c.onExit();
   }
@@ -938,6 +1049,35 @@ export class Stealth {
     tap('st-shoot', () => this.shoot());
     tap('st-hide', () => this.toggleDisguise());
     tap('st-weapon', () => this.nextWeapon());
+    tap('st-sfire', () => this.fireSniper());
+    tap('st-sexit', () => this.exitScope());
+    tap('st-szoom', () => {
+      if (!this.g || !this.g.scope) return;
+      this.g.scope.zoom = this.g.scope.zoom === 1 ? 2 : 1;
+      this.renderScope();
+    });
+    {
+      const el = $('st-sdrag');
+      const ptrs = new Map();
+      el.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        el.setPointerCapture && el.setPointerCapture(e.pointerId);
+      });
+      el.addEventListener('pointermove', (e) => {
+        const p = ptrs.get(e.pointerId);
+        const g = this.g;
+        if (!p || !g || !g.scope) return;
+        const k = (g.scope.zoom === 1 ? 0.0024 : 0.0012);
+        g.scope.yaw -= (e.clientX - p.x) * k;
+        g.scope.pitch = clamp(g.scope.pitch - (e.clientY - p.y) * k, -0.9, 0.6);
+        p.x = e.clientX;
+        p.y = e.clientY;
+      });
+      const up = (e) => ptrs.delete(e.pointerId);
+      el.addEventListener('pointerup', up);
+      el.addEventListener('pointercancel', up);
+    }
     $('st-start').addEventListener('click', () => this.startFromSetup());
     $('st-setup-close').addEventListener('click', () => ($('st-setup').hidden = true));
     $('st-quit').addEventListener('click', () => this.stop());
@@ -1020,7 +1160,7 @@ export class Stealth {
       new THREE.BoxGeometry(0.35 * g.u, 0.25 * g.u, 0.25 * g.u),
       new THREE.MeshStandardMaterial({ color: 0x3ddc84, emissive: 0x1a8a44, emissiveIntensity: 1 })
     );
-    m.position.copy(pos).setY(0.3 * g.u);
+    m.position.copy(pos).setY(pos.y + 0.3 * g.u);
     g.root.add(m);
     g.pickups.push({ obj: m, pos: pos.clone(), cd: 0 });
   }
@@ -1038,10 +1178,11 @@ export class Stealth {
         g.ammo = Math.min(20, g.ammo + 3);
         g.real.pistol = Math.min(ST_WEAPONS.pistol.max, g.real.pistol + 6);
         g.real.smg = Math.min(ST_WEAPONS.smg.max, g.real.smg + 18);
+        g.real.sniper = Math.min(ST_WEAPONS.sniper.max, g.real.sniper + 2);
         pk.cd = 10;
         pk.obj.visible = false;
         sfx.pickup();
-        this.popMark(g.pos.clone().setY(2 * g.u), '💉+3 🔫+6 💥+18', 'knock');
+        this.popMark(g.pos.clone().setY(g.pos.y + 2 * g.u), '💉+3 🔫+6 💥+18 🎯+2', 'knock');
         this.renderHUD();
       }
     }
@@ -1086,7 +1227,7 @@ export class Stealth {
     b.sayT -= dt;
     if (b.partner) b.partner.update(dt, { lookTarget: b.down ? null : this.ctx.vrm().humanoid.getNormalizedBoneNode('head') });
     if (b.down) {
-      if (Math.random() < dt * 0.8) this.popMark(b.obj.position.clone().setY(0.8 * u), 'Zzz', 'zzz');
+      if (Math.random() < dt * 0.8) this.popMark(b.obj.position.clone().setY(b.obj.position.y + 0.8 * u), 'Zzz', 'zzz');
       return;
     }
     if (g.over || g.clear) return;
@@ -1118,7 +1259,7 @@ export class Stealth {
         } else if (r < 0.85) {
           b.state = 'windup';
           b.stT = 0.5;
-          this.popMark(p.clone().setY(b.top), '！', 'alert');
+          this.popMark(p.clone().setY(p.y + b.top), '！', 'alert');
           sfx.huh();
         } else {
           b.state = 'taunt';
@@ -1133,7 +1274,7 @@ export class Stealth {
       if (b.shootT <= 0) {
         b.shootT = 0.4;
         for (const a of [-0.25, 0, 0.25]) {
-          const from = p.clone().setY(1.25 * u).addScaledVector(to, 0.5 * u);
+          const from = p.clone().setY(p.y + 1.25 * u).addScaledVector(to, 0.5 * u);
           const dir = to.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), a);
           const s = this.ctx.fx.sprite(this.ctx.fx.glowGold, 0xff60a0, 0.26 * u, from);
           g.bullets.push({ obj: s, vel: dir.multiplyScalar(7 * u), t: 0 });
@@ -1175,7 +1316,7 @@ export class Stealth {
         b.stT = 1.5;
       }
     } else if (b.state === 'dizzy') {
-      if (Math.random() < dt * 2) this.popMark(p.clone().setY(b.top), '💫', 'zzz');
+      if (Math.random() < dt * 2) this.popMark(p.clone().setY(p.y + b.top), '💫', 'zzz');
       if (b.stT <= 0) {
         b.state = 'move';
         b.stT = 1;
@@ -1188,6 +1329,7 @@ export class Stealth {
     p.x = clamp(p.x, a.x, z.x);
     p.z = clamp(p.z, a.z, z.z);
     this.collide(p, 0.35 * u);
+    p.y = this.floorAt(p.x, p.z);
     b.obj.rotation.y = (b.rotBase || 0) + b.yaw;
     if (b.legs) {
       const sw = b.state === 'move' || b.state === 'dash' ? Math.sin(g.t * 12) * 0.6 : 0;
@@ -1275,7 +1417,7 @@ export class Stealth {
     } else {
       sfx.knock();
       this.noise(g.pos.clone(), 7 * g.u, true);
-      this.popMark(g.pos.clone().setY(2 * g.u), 'コンコン', 'knock');
+      this.popMark(g.pos.clone().setY(g.pos.y + 2 * g.u), 'コンコン', 'knock');
     }
   }
 
@@ -1305,7 +1447,7 @@ export class Stealth {
     if (!g || g.over || g.clear) return;
     g.weapon = ST_ORDER[(ST_ORDER.indexOf(g.weapon) + 1) % ST_ORDER.length];
     sfx.reload(0.3);
-    this.popMark(g.pos.clone().setY(2.1 * g.u), ST_WEAPONS[g.weapon].name, 'knock');
+    this.popMark(g.pos.clone().setY(g.pos.y + 2.1 * g.u), ST_WEAPONS[g.weapon].name, 'knock');
     S.props = g.weapon === 'smg' ? [['rightHand', 'gun'], ['leftHand', 'gun']] : [['rightHand', 'gun']];
     this.renderHUD();
   }
@@ -1314,7 +1456,7 @@ export class Stealth {
   aimTarget(range) {
     const g = this.g;
     const fwd = new THREE.Vector3(Math.sin(g.yaw), 0, Math.cos(g.yaw));
-    const eye = g.pos.clone().setY(1.2 * g.u);
+    const eye = g.pos.clone().setY(g.pos.y + 1.2 * g.u);
     let best = null;
     let bestS = Infinity;
     for (const gd of [...g.guards, g.boss].filter(Boolean)) {
@@ -1324,7 +1466,7 @@ export class Stealth {
       const d = Math.hypot(to.x, to.z);
       if (d > range * g.u) continue;
       const ang = Math.acos(clamp(fwd.dot(to.clone().setY(0).normalize()), -1, 1));
-      if (ang > 1.0 || !this.sees(eye, gd.obj.position.clone().setY(1.2 * g.u), false)) continue;
+      if (ang > 1.0 || !this.sees(eye, gd.obj.position.clone().setY(gd.obj.position.y + 1.2 * g.u), false)) continue;
       const sc = ang * 4 + d / g.u + (gd.state === 'sleep' ? 20 : 0);
       if (sc < bestS) {
         bestS = sc;
@@ -1350,14 +1492,14 @@ export class Stealth {
       if (this.g !== g || g.over || g.real[g.weapon] <= 0) return;
       g.real[g.weapon]--;
       const fwd = new THREE.Vector3(Math.sin(g.yaw), 0, Math.cos(g.yaw));
-      const from = g.pos.clone().setY(1.2 * g.u).addScaledVector(fwd, 0.4 * g.u);
+      const from = g.pos.clone().setY(g.pos.y + 1.2 * g.u).addScaledVector(fwd, 0.4 * g.u);
       S.recoil = 1;
       S.flash = w.burst > 1 ? [i % 2 ? 'leftHand' : 'rightHand'] : ['rightHand'];
       S.flashT = 0.05;
       sfx.shot(w.snd);
       let to;
       if (best && !(best.state === 'down' || best.down)) {
-        to = best.obj.position.clone().setY(1.2 * g.u).add(new THREE.Vector3(rand(-0.15, 0.15), rand(-0.1, 0.2), rand(-0.15, 0.15)).multiplyScalar(g.u));
+        to = best.obj.position.clone().setY(best.obj.position.y + 1.2 * g.u).add(new THREE.Vector3(rand(-0.15, 0.15), rand(-0.1, 0.2), rand(-0.15, 0.15)).multiplyScalar(g.u));
         this.ctx.fx.spark(to, 1, 'hit');
         this.damageGuard(best, w.dmg);
       } else to = from.clone().addScaledVector(fwd, 10 * g.u);
@@ -1367,6 +1509,128 @@ export class Stealth {
     for (let i = 0; i < w.burst; i++) setTimeout(() => fire(i), i * 90);
     // gunshots are loud
     this.noise(g.pos.clone(), 10 * g.u);
+  }
+
+  // ----- sniper scope (first person) -----
+  enterScope() {
+    const g = this.g;
+    if (g.real.sniper <= 0) {
+      sfx.empty();
+      this.say('ライフルの弾がない！', 1.2);
+      return;
+    }
+    g.scope = { yaw: g.yaw, pitch: -0.08, zoom: 1, cool: 0 };
+    g.wall = null;
+    const vrm = this.ctx.vrm();
+    if (vrm) vrm.scene.visible = false;
+    $('st-pad').hidden = true;
+    $('st-scope').hidden = false;
+    this.renderScope();
+    sfx.reload(0.3);
+  }
+
+  exitScope() {
+    const g = this.g;
+    if (!g || !g.scope) return;
+    g.yaw = g.scope.yaw;
+    g.scope = null;
+    const vrm = this.ctx.vrm();
+    if (vrm && !g.disguise) vrm.scene.visible = true;
+    $('st-scope').hidden = true;
+    if (!g.over && !g.clear && !g.talk) $('st-pad').hidden = false;
+    const cam = this.ctx.camera;
+    cam.fov = 58;
+    cam.updateProjectionMatrix();
+    g.camPos = null;
+    g.camLook = null;
+  }
+
+  renderScope() {
+    const g = this.g;
+    if (!g || !g.scope) return;
+    $('st-sammo').textContent = `🎯 ${g.real.sniper}`;
+    $('st-szoom').querySelector('span').textContent = g.scope.zoom === 1 ? '×4' : '×8';
+  }
+
+  scopeEye() {
+    const g = this.g;
+    return g.pos.clone().setY(g.pos.y + (g.crouch ? 0.85 : 1.5) * g.u);
+  }
+
+  scopeDir() {
+    const sc = this.g.scope;
+    const sway = this.g.t;
+    const k = sc.zoom === 1 ? 0.004 : 0.0025;
+    const yaw = sc.yaw + Math.sin(sway * 0.9) * k;
+    const pitch = sc.pitch + Math.sin(sway * 1.3) * k;
+    return new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+  }
+
+  fireSniper() {
+    const g = this.g;
+    if (!g || !g.scope || g.scope.cool > 0) return;
+    if (g.real.sniper <= 0) {
+      sfx.empty();
+      return;
+    }
+    g.real.sniper--;
+    g.scope.cool = 1.3;
+    sfx.shot('shotgun');
+    sfx.dart();
+    const u = g.u;
+    const eye = this.scopeEye();
+    const dir = this.scopeDir();
+    let hit = null;
+    let head = false;
+    let point = null;
+    const step = 0.2 * u;
+    for (let d = 0.6 * u; d < 45 * u; d += step) {
+      const p = eye.clone().addScaledVector(dir, d);
+      for (const gd of [...g.guards, g.boss].filter(Boolean)) {
+        if (gd.state === 'down' || gd.down) continue;
+        const base = gd.obj.position;
+        const top = gd.top || 2.1 * u;
+        const lying = gd.state === 'sleep';
+        const dx = p.x - base.x;
+        const dz = p.z - base.z;
+        const hr = Math.hypot(dx, dz);
+        const yy = p.y - base.y;
+        if (lying ? hr < 0.6 * u && yy < 0.5 * u && yy > 0 : hr < 0.3 * u && yy > 0 && yy < top) {
+          hit = gd;
+          head = !lying && yy > top * 0.8;
+          break;
+        }
+      }
+      if (hit) {
+        point = p;
+        break;
+      }
+      if (this.blocksAt(p) || p.y < 0) {
+        point = p;
+        break;
+      }
+    }
+    if (!point) point = eye.clone().addScaledVector(dir, 45 * u);
+    this.tracer(eye.clone().addScaledVector(dir, 0.5 * u).add(new THREE.Vector3(0, -0.15 * u, 0)), point, 0xfff0b0);
+    this.ctx.fx.spark(point, hit ? 2 : 1, hit ? 'hit' : 'guard');
+    if (hit) {
+      if (hit === g.boss) this.damageBoss(head ? 35 : 20);
+      else {
+        this.damageGuard(hit, ST_WEAPONS.sniper.dmg);
+        if (head) {
+          g.headshots++;
+          this.popMark(point.clone().setY(point.y + 0.4 * u), 'HEADSHOT!', 'alert');
+        }
+      }
+    }
+    // the shot echoes: guards near the impact hear it, and a little around you
+    this.noise(point.clone(), 5 * u);
+    this.noise(g.pos.clone(), 5 * u);
+    $('st-scope').classList.remove('kick');
+    void $('st-scope').offsetWidth;
+    $('st-scope').classList.add('kick');
+    this.renderScope();
+    this.renderHUD();
   }
 
   damageGuard(gd, dmg) {
@@ -1380,7 +1644,7 @@ export class Stealth {
       gd.cone.visible = false;
       g.kills++;
       sfx.ko();
-      this.ctx.fx.spark(gd.obj.position.clone().setY(1.2 * g.u), 3, 'hit');
+      this.ctx.fx.spark(gd.obj.position.clone().setY(gd.obj.position.y + 1.2 * g.u), 3, 'hit');
       if (gd.partner) {
         gd.motionId = null;
         this.guardMotion(gd, 'b_ko');
@@ -1390,7 +1654,7 @@ export class Stealth {
       if (gd.state === 'sleep') {
         gd.state = 'sus';
         gd.obj.rotation.x = 0;
-        gd.obj.position.y = 0;
+        gd.obj.position.y = this.floorAt(gd.obj.position.x, gd.obj.position.z);
         gd.cone.visible = true;
       }
       gd.aware = 1;
@@ -1402,6 +1666,7 @@ export class Stealth {
     const g = this.g;
     if (!g || g.over || g.clear || g.cool > 0) return;
     if (g.disguise) this.toggleDisguise(false);
+    if (g.weapon === 'sniper') return this.enterScope();
     if (g.weapon !== 'tranq') return this.shootReal();
     if (g.ammo <= 0) {
       sfx.empty();
@@ -1412,14 +1677,14 @@ export class Stealth {
     const fwd = new THREE.Vector3(Math.sin(g.yaw), 0, Math.cos(g.yaw));
     let best = null;
     let bestS = Infinity;
-    const eye = g.pos.clone().setY(1.2 * g.u);
+    const eye = g.pos.clone().setY(g.pos.y + 1.2 * g.u);
     for (const gd of [...g.guards, g.boss].filter(Boolean)) {
       if (gd.state === 'sleep' || gd.down) continue;
       const to = gd.obj.position.clone().sub(g.pos);
       const d = Math.hypot(to.x, to.z);
       if (d > 10 * g.u) continue;
       const ang = Math.acos(clamp(fwd.dot(to.clone().setY(0).normalize()), -1, 1));
-      if (ang > 1.0 || !this.sees(eye, gd.obj.position.clone().setY(1.2 * g.u), false)) continue;
+      if (ang > 1.0 || !this.sees(eye, gd.obj.position.clone().setY(gd.obj.position.y + 1.2 * g.u), false)) continue;
       const sc = ang * 4 + d / g.u;
       if (sc < bestS) {
         bestS = sc;
@@ -1437,7 +1702,7 @@ export class Stealth {
     let to;
     if (best) {
       g.yaw = Math.atan2(best.obj.position.x - g.pos.x, best.obj.position.z - g.pos.z);
-      to = best.obj.position.clone().setY(1.3 * g.u);
+      to = best.obj.position.clone().setY(best.obj.position.y + 1.3 * g.u);
       setTimeout(() => {
         if (this.g !== g) return;
         if (best === g.boss) this.damageBoss(10);
@@ -1516,6 +1781,11 @@ export class Stealth {
     g.t += dt;
     g.sayCd -= dt;
     g.cool -= dt;
+    if (g.scope) {
+      g.scope.cool -= dt;
+      this.input.mx = this.input.my = 0;
+      g.yaw = g.scope.yaw;
+    }
     this.updatePlayer(dt, vrm);
     this.updateGuards(dt);
     this.updateBullets(dt);
@@ -1581,6 +1851,18 @@ export class Stealth {
     }
     if (g.wall) g.yaw = Math.atan2(g.wall.n.x, g.wall.n.z);
     this.collide(g.pos, 0.3 * u);
+    const fy = this.floorAt(g.pos.x, g.pos.z);
+    if (g.pos.y > fy + 0.05 * u) {
+      g.vy = (g.vy || 0) - 14 * u * dt; // falling off a ledge
+      g.pos.y = Math.max(fy, g.pos.y + g.vy * dt);
+      if (g.pos.y === fy) {
+        g.vy = 0;
+        sfx.land();
+      }
+    } else {
+      g.pos.y = fy;
+      g.vy = 0;
+    }
     // running is noisy
     g.noiseT -= dt;
     if (run && amt > 0.1 && g.noiseT <= 0) {
@@ -1597,12 +1879,12 @@ export class Stealth {
         if (gd === g.boss) {
           if (gd.obj.position.distanceTo(g.pos) < 2 * u) {
             sfx.hit(2);
-            this.ctx.fx.spark(gd.obj.position.clone().setY(1.4 * u), 2, 'hit');
+            this.ctx.fx.spark(gd.obj.position.clone().setY(gd.obj.position.y + 1.4 * u), 2, 'hit');
             this.damageBoss(30);
           }
         } else if (gd.state !== 'alert' && gd.obj.position.distanceTo(g.pos) < 1.8 * u) {
           sfx.hit(1);
-          this.ctx.fx.spark(gd.obj.position.clone().setY(1.6 * u), 1, 'hit');
+          this.ctx.fx.spark(gd.obj.position.clone().setY(gd.obj.position.y + 1.6 * u), 1, 'hit');
           this.sleepGuard(gd, false);
         }
       }
@@ -1624,7 +1906,7 @@ export class Stealth {
     if (g.disguise) {
       g.plant.position.copy(g.pos);
       g.plant.rotation.y = g.yaw;
-      g.plant.position.y = S.move > 0.05 ? Math.abs(Math.sin(g.t * 9)) * 0.06 * u : 0;
+      g.plant.position.y = g.pos.y + (S.move > 0.05 ? Math.abs(Math.sin(g.t * 9)) * 0.06 * u : 0);
     }
     // the context button label
     const a = !g.over && !g.clear ? this.contextAction() : null;
@@ -1662,13 +1944,14 @@ export class Stealth {
     const u = g.u;
     const to = g.pos.clone().sub(gd.obj.position);
     const d = Math.hypot(to.x, to.z);
-    const range = (gd.state === 'alert' ? 10 : gd.state === 'sus' ? 8 : 7) * u * (g.crouch ? 0.65 : 1);
+    const high = gd.obj.position.y > g.H * 0.8;
+    const range = (gd.state === 'alert' ? 10 : gd.state === 'sus' ? 8 : 7) * u * (g.crouch ? 0.65 : 1) * (high ? 1.8 : 1);
     if (d > range) return 0;
     const ang = Math.abs(wrapAng(Math.atan2(to.x, to.z) - gd.yaw));
     const fov = gd.state === 'alert' ? 1.2 : 0.73;
     if (ang > fov) return 0;
-    const eye = gd.obj.position.clone().setY(1.65 * u);
-    const target = g.pos.clone().setY((g.crouch ? 0.6 : 1.3) * u);
+    const eye = gd.obj.position.clone().setY(gd.obj.position.y + 1.65 * u);
+    const target = g.pos.clone().setY(g.pos.y + (g.crouch ? 0.6 : 1.3) * u);
     if (!this.sees(eye, target, g.crouch)) return 0;
     if (g.disguise) {
       // a plant that stands still is just a plant
@@ -1696,7 +1979,7 @@ export class Stealth {
       if (gd.state === 'down') {
         if (!gd.partner) {
           gd.obj.rotation.x = THREE.MathUtils.lerp(gd.obj.rotation.x, Math.PI / 2, 1 - Math.exp(-dt * 6));
-          gd.obj.position.y = 0.15 * u;
+          gd.obj.position.y = this.floorAt(gd.obj.position.x, gd.obj.position.z) + 0.15 * u;
         }
         gd.cone.visible = false;
         continue;
@@ -1706,17 +1989,17 @@ export class Stealth {
         if (gd.partner) this.guardMotion(gd, 'sidelie');
         else {
           gd.obj.rotation.x = THREE.MathUtils.lerp(gd.obj.rotation.x, -Math.PI / 2, 1 - Math.exp(-dt * 6));
-          gd.obj.position.y = 0.15 * u;
+          gd.obj.position.y = this.floorAt(gd.obj.position.x, gd.obj.position.z) + 0.15 * u;
         }
         gd.cone.visible = false;
-        if (Math.random() < dt * 0.8) this.popMark(p.clone().setY(0.8 * u), 'Zzz', 'zzz');
+        if (Math.random() < dt * 0.8) this.popMark(p.clone().setY(p.y + 0.8 * u), 'Zzz', 'zzz');
         if (gd.sleepT <= 0) {
           gd.state = 'sus';
           gd.stateT = 5;
           gd.target = p.clone();
           gd.pathPts = [];
           if (!gd.partner) gd.obj.rotation.x = 0;
-          gd.obj.position.y = 0;
+          gd.obj.position.y = this.floorAt(gd.obj.position.x, gd.obj.position.z);
           gd.cone.visible = true;
           this.guardSay(gd, pick(GUARD_LINES.wake));
         }
@@ -1763,7 +2046,7 @@ export class Stealth {
             this.guardSay(gd, 'おい、起きろ！');
           } else if (gd.state === 'patrol' && d < 6 * u) {
             const to = o.obj.position.clone().sub(p);
-            if (Math.abs(wrapAng(Math.atan2(to.x, to.z) - gd.yaw)) < 0.73 && this.sees(p.clone().setY(1.6 * u), o.obj.position.clone().setY(0.3 * u), false)) {
+            if (Math.abs(wrapAng(Math.atan2(to.x, to.z) - gd.yaw)) < 0.73 && this.sees(p.clone().setY(p.y + 1.6 * u), o.obj.position.clone().setY(o.obj.position.y + 0.3 * u), false)) {
               this.suspect(gd, o.obj.position, 'body');
               gd.wakeTarget = o;
               this.guardSay(gd, pick(GUARD_LINES.body));
@@ -1797,7 +2080,7 @@ export class Stealth {
         if (gd.pathPts.length) {
           moveTo = gd.pathPts[0];
           if (p.distanceTo(moveTo) < 0.2 * u) gd.pathPts.shift();
-        } else if (gd.target && p.distanceTo(gd.target) > 0.6 * u && this.sees(p.clone().setY(1 * u), gd.target.clone().setY(1 * u), false)) {
+        } else if (gd.target && p.distanceTo(gd.target) > 0.6 * u && this.sees(p.clone().setY(p.y + 1 * u), gd.target.clone().setY(gd.target.y + 1 * u), false)) {
           moveTo = gd.target;
         } else {
           gd.yaw += dt * 1.6; // look around
@@ -1857,8 +2140,9 @@ export class Stealth {
         this.guardMotion(gd, gd.state === 'alert' ? 'gun' : gd.state === 'sus' ? 'look' : 'idle');
       }
       this.collide(p, 0.3 * u);
+      p.y = this.floorAt(p.x, p.z);
       gd.obj.rotation.y = (gd.rotBase || 0) + gd.yaw;
-      gd.cone.position.set(p.x, 0.03, p.z);
+      gd.cone.position.set(p.x, p.y + 0.03, p.z);
       gd.cone.rotation.z = gd.yaw;
       const col = gd.state === 'alert' ? 0xff3030 : gd.state === 'sus' ? 0xffa030 : 0xffe060;
       gd.cone.material.color.setHex(col);
@@ -1956,8 +2240,8 @@ export class Stealth {
   guardShoot(gd) {
     const g = this.g;
     const u = g.u;
-    const from = gd.obj.position.clone().setY(1.25 * u).add(new THREE.Vector3(Math.sin(gd.yaw), 0, Math.cos(gd.yaw)).multiplyScalar(0.45 * u));
-    const target = g.pos.clone().setY((g.crouch ? 0.6 : 1.1) * u).add(new THREE.Vector3(rand(-0.4, 0.4), 0, rand(-0.4, 0.4)).multiplyScalar(u));
+    const from = gd.obj.position.clone().setY(gd.obj.position.y + 1.25 * u).add(new THREE.Vector3(Math.sin(gd.yaw), 0, Math.cos(gd.yaw)).multiplyScalar(0.45 * u));
+    const target = g.pos.clone().setY(g.pos.y + (g.crouch ? 0.6 : 1.1) * u).add(new THREE.Vector3(rand(-0.4, 0.4), 0, rand(-0.4, 0.4)).multiplyScalar(u));
     const vel = target.sub(from).normalize().multiplyScalar(9 * u);
     const s = this.ctx.fx.sprite(this.ctx.fx.glowGold, 0xffa040, 0.22 * u, from);
     g.bullets.push({ obj: s, vel, t: 0 });
@@ -1971,10 +2255,9 @@ export class Stealth {
       b.t += dt;
       b.obj.position.addScaledVector(b.vel, dt);
       const p = b.obj.position;
-      const [c, r] = this.cellAt(p.x, p.z);
-      let gone = b.t > 3 || this.tile(c, r) === '#' || (this.tile(c, r) === 'c' && p.y < 0.95 * u);
+      let gone = b.t > 3 || this.blocksAt(p);
       const top = (g.crouch ? 0.9 : 1.6) * u;
-      if (!gone && !g.over && Math.hypot(p.x - g.pos.x, p.z - g.pos.z) < 0.3 * u && p.y < top) {
+      if (!gone && !g.over && !g.clear && Math.hypot(p.x - g.pos.x, p.z - g.pos.z) < 0.3 * u && p.y > g.pos.y && p.y < g.pos.y + top) {
         gone = true;
         this.hurt(12);
       }
@@ -1989,6 +2272,7 @@ export class Stealth {
   hurt(dmg) {
     const g = this.g;
     if (g.over || g.clear) return;
+    if (g.scope) this.exitScope();
     g.hp -= dmg;
     g.damage += dmg;
     g.hurtT = 0.45;
@@ -2008,6 +2292,7 @@ export class Stealth {
 
   missionClear() {
     const g = this.g;
+    this.exitScope();
     g.clear = true;
     S.cheer = 1;
     sfx.win();
@@ -2020,16 +2305,18 @@ export class Stealth {
         if (this.g !== g) return;
         this.dialog(ch.outro, () => {
           const sv = this.loadSave();
-          sv.cleared = Math.max(sv.cleared, g.story.ch + 1);
+          if (ch.extra) sv.extra = { ...(sv.extra || {}), [ch.map]: true };
+          else sv.cleared = Math.max(sv.cleared, g.story.ch + 1);
           try {
             localStorage.setItem('vrmviewer.stealthSave', JSON.stringify(sv));
           } catch {
             /* ignore */
           }
           this.showResult(true);
-          const last = g.story.ch === STEALTH_CHAPTERS.length - 1;
+          const nx = STEALTH_CHAPTERS[g.story.ch + 1];
+          const last = !nx || nx.extra || ch.extra;
           $('st-next').hidden = last;
-          if (last) $('st-r-title').textContent = '🎉 THE END 🎉';
+          if (!ch.extra && (!nx || nx.extra)) $('st-r-title').textContent = '🎉 THE END 🎉';
         });
       }, 1800);
     } else setTimeout(() => this.g === g && this.showResult(true), 2000);
@@ -2053,7 +2340,7 @@ export class Stealth {
     $('st-r-name').textContent = title;
     const m = Math.floor(g.t / 60);
     const s = Math.floor(g.t % 60);
-    $('st-r-stats').innerHTML = `タイム ${m}:${String(s).padStart(2, '0')}<br>発見された回数 ${g.alerts}　眠らせた数 ${g.slept}　倒した数 ${g.kills}<br>受けたダメージ ${Math.round(g.damage)}`;
+    $('st-r-stats').innerHTML = `タイム ${m}:${String(s).padStart(2, '0')}<br>発見された回数 ${g.alerts}　眠らせた数 ${g.slept}　倒した数 ${g.kills}${g.headshots ? `（ヘッドショット ${g.headshots}）` : ''}<br>受けたダメージ ${Math.round(g.damage)}`;
     $('st-result').hidden = false;
   }
 
@@ -2061,6 +2348,17 @@ export class Stealth {
     const g = this.g;
     const u = g.u;
     const cam = this.ctx.camera;
+    if (g.scope) {
+      const eye = this.scopeEye();
+      cam.position.copy(eye);
+      cam.lookAt(eye.clone().add(this.scopeDir()));
+      const fov = g.scope.zoom === 1 ? 16 : 8;
+      if (cam.fov !== fov) {
+        cam.fov = fov;
+        cam.updateProjectionMatrix();
+      }
+      return;
+    }
     // high three-quarter view from the south, slightly ahead of where you face
     const look = g.pos.clone().add(new THREE.Vector3(Math.sin(g.yaw), 0, Math.cos(g.yaw)).multiplyScalar(0.8 * u));
     const portrait = window.innerHeight > window.innerWidth;
@@ -2068,8 +2366,8 @@ export class Stealth {
     if (g.clear || g.over || g.talk) {
       // swing round to the face
       const f = new THREE.Vector3(Math.sin(g.yaw), 0, Math.cos(g.yaw));
-      want.copy(g.pos).addScaledVector(f, 2.4 * u).setY((g.over ? 0.9 : 1.5) * u);
-      look.copy(g.pos).setY((g.over ? 0.6 : 1.3) * u);
+      want.copy(g.pos).addScaledVector(f, 2.4 * u).setY(g.pos.y + (g.over ? 0.9 : 1.5) * u);
+      look.copy(g.pos).setY(g.pos.y + (g.over ? 0.6 : 1.3) * u);
     }
     if (!g.camPos) g.camPos = want.clone();
     g.camPos.lerp(want, 1 - Math.exp(-dt * (g.clear || g.over || g.talk ? 3 : 8)));
@@ -2088,13 +2386,13 @@ export class Stealth {
     const H = window.innerHeight;
     const items = [];
     for (const gd of g.guards) {
-      const top = gd.obj.position.clone().setY(gd.top || 2.1 * g.u);
+      const top = gd.obj.position.clone().setY(gd.obj.position.y + (gd.top || 2.1 * g.u));
       if (gd.state === 'alert') items.push([top, '！', 'alert']);
       else if (gd.state === 'sus') items.push([top, '？', 'sus']);
       if (gd.sayT > 0 && gd.sayText) items.push([top.clone().setY(top.y + 0.5 * g.u), gd.sayText, 'talk']);
     }
     const b = g.boss;
-    if (b && b.sayT > 0 && b.sayText) items.push([b.obj.position.clone().setY(b.top + 0.4 * g.u), b.sayText, 'talk boss']);
+    if (b && b.sayT > 0 && b.sayText) items.push([b.obj.position.clone().setY(b.obj.position.y + b.top + 0.4 * g.u), b.sayText, 'talk boss']);
     g.marks = g.marks.filter((m) => (m.t -= 1 / 60) > 0);
     for (const m of g.marks) items.push([m.pos, m.text, m.cls]);
     let i = 0;
@@ -2130,6 +2428,8 @@ export class Stealth {
         if (ch === '#') cx.fillStyle = 'rgba(120,255,180,0.55)';
         else if (ch === 'c') cx.fillStyle = 'rgba(120,255,180,0.25)';
         else if (ch === 'E') cx.fillStyle = 'rgba(255,255,120,0.8)';
+        else if (ch === 'h') cx.fillStyle = 'rgba(120,200,255,0.25)';
+        else if (ch === 'r') cx.fillStyle = 'rgba(120,200,255,0.15)';
         else return;
         cx.fillRect(c * k, r * k, k, k);
       })
