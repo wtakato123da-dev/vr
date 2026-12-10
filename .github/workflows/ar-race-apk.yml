@@ -41,10 +41,10 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ar-race-${{ github.ref_name }}
-          name: ARレース APK (${{ github.ref_name }})
+          name: ARゲーム集 APK (${{ github.ref_name }})
           prerelease: true
           files: ar-race.apk
           body: |
-            AR レースゲームのテスト版です。スマホでこのページを開き、ar-race.apk をダウンロードしてインストールしてください。
+            AR ゲーム集（ARレース・おばけ屋敷シューター）のテスト版です。スマホでこのページを開き、ar-race.apk をダウンロードしてインストールしてください。
             ARCore 対応の Android 端末が必要です。
             （ビルド元コミット: ${{ github.sha }}）

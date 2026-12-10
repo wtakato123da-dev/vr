@@ -39,4 +39,4 @@ HTTPS で開いたあと、ホーム画面に追加するとアプリとして�
 
 ## ほかのアプリ
 
-- [ARレース](ar-race/README.md)：床や机の上で遊ぶ AR レースゲーム（`ar-race/`）
+- [ARゲーム集](ar-race/README.md)：AR レースと、おばけ屋敷シューター（`ar-race/`）

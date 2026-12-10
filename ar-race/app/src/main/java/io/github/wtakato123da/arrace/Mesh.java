@@ -81,6 +81,53 @@ final class Mesh {
             }
         }
 
+        /** だ円体（球）。法線はなめらか。 */
+        void ellipsoid(float cx, float cy, float cz, float rx, float ry, float rz, int seg,
+                       float r, float g, float b) {
+            int stacks = Math.max(4, seg / 2);
+            for (int i = 0; i < stacks; i++) {
+                double t0 = Math.PI * i / stacks, t1 = Math.PI * (i + 1) / stacks;
+                for (int j = 0; j < seg; j++) {
+                    double p0 = 2 * Math.PI * j / seg, p1 = 2 * Math.PI * (j + 1) / seg;
+                    ev(cx, cy, cz, rx, ry, rz, t0, p0, r, g, b);
+                    ev(cx, cy, cz, rx, ry, rz, t1, p0, r, g, b);
+                    ev(cx, cy, cz, rx, ry, rz, t1, p1, r, g, b);
+                    ev(cx, cy, cz, rx, ry, rz, t0, p0, r, g, b);
+                    ev(cx, cy, cz, rx, ry, rz, t1, p1, r, g, b);
+                    ev(cx, cy, cz, rx, ry, rz, t0, p1, r, g, b);
+                }
+            }
+        }
+
+        private void ev(float cx, float cy, float cz, float rx, float ry, float rz,
+                        double theta, double phi, float r, float g, float b) {
+            float ux = (float) (Math.sin(theta) * Math.cos(phi));
+            float uy = (float) Math.cos(theta);
+            float uz = (float) (Math.sin(theta) * Math.sin(phi));
+            float nx = ux / rx, ny = uy / ry, nz = uz / rz;
+            float l = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
+            vert(cx + ux * rx, cy + uy * ry, cz + uz * rz, nx / l, ny / l, nz / l, r, g, b);
+        }
+
+        /** 円すい台（上の半径 rTop、下の半径 rBottom）。側面だけ。 */
+        void frustum(float cx, float yBottom, float yTop, float cz, float rBottom, float rTop, int seg,
+                     float r, float g, float b) {
+            float slope = (rBottom - rTop) / (yTop - yBottom);
+            for (int i = 0; i < seg; i++) {
+                double a0 = 2 * Math.PI * i / seg, a1 = 2 * Math.PI * (i + 1) / seg;
+                float c0 = (float) Math.cos(a0), s0 = (float) Math.sin(a0);
+                float c1 = (float) Math.cos(a1), s1 = (float) Math.sin(a1);
+                float l = (float) Math.sqrt(1 + slope * slope);
+                float n0x = c0 / l, n0z = s0 / l, n1x = c1 / l, n1z = s1 / l, ny = slope / l;
+                vert(cx + c0 * rBottom, yBottom, cz + s0 * rBottom, n0x, ny, n0z, r, g, b);
+                vert(cx + c1 * rBottom, yBottom, cz + s1 * rBottom, n1x, ny, n1z, r, g, b);
+                vert(cx + c1 * rTop, yTop, cz + s1 * rTop, n1x, ny, n1z, r, g, b);
+                vert(cx + c0 * rBottom, yBottom, cz + s0 * rBottom, n0x, ny, n0z, r, g, b);
+                vert(cx + c1 * rTop, yTop, cz + s1 * rTop, n1x, ny, n1z, r, g, b);
+                vert(cx + c0 * rTop, yTop, cz + s0 * rTop, n0x, ny, n0z, r, g, b);
+            }
+        }
+
         Mesh build() {
             return new Mesh(d, n);
         }
@@ -136,15 +183,16 @@ final class Mesh {
                         + "uniform vec3 u_Light;\n"
                         + "uniform float u_Alpha;\n"
                         + "uniform float u_Unlit;\n"
+                        + "uniform vec3 u_Tint;\n"
                         + "varying vec3 v_Color;\n"
                         + "varying vec3 v_N;\n"
                         + "void main() {\n"
                         + "  float d = max(dot(normalize(v_N), u_Light), 0.0);\n"
                         + "  float l = mix(0.5 + 0.6 * d, 1.0, u_Unlit);\n"
-                        + "  gl_FragColor = vec4(v_Color * l, u_Alpha);\n"
+                        + "  gl_FragColor = vec4(v_Color * l + u_Tint, u_Alpha);\n"
                         + "}\n";
 
-        private int prog, aPos, aNormal, aColor, uMvp, uModel, uLight, uAlpha, uUnlit;
+        private int prog, aPos, aNormal, aColor, uMvp, uModel, uLight, uAlpha, uUnlit, uTint;
         private final float[] mvp = new float[16];
 
         void create() {
@@ -160,6 +208,7 @@ final class Mesh {
             uLight = GLES20.glGetUniformLocation(prog, "u_Light");
             uAlpha = GLES20.glGetUniformLocation(prog, "u_Alpha");
             uUnlit = GLES20.glGetUniformLocation(prog, "u_Unlit");
+            uTint = GLES20.glGetUniformLocation(prog, "u_Tint");
         }
 
         void begin() {
@@ -172,7 +221,13 @@ final class Mesh {
         }
 
         void draw(Mesh m, float[] model, float[] viewProj, float alpha, boolean unlit) {
+            draw(m, model, viewProj, alpha, unlit, 0f, 0f, 0f);
+        }
+
+        /** tr,tg,tb は色に足す明るさ（被弾の光り方など）。 */
+        void draw(Mesh m, float[] model, float[] viewProj, float alpha, boolean unlit, float tr, float tg, float tb) {
             Matrix.multiplyMM(mvp, 0, viewProj, 0, model, 0);
+            GLES20.glUniform3f(uTint, tr, tg, tb);
             GLES20.glUniformMatrix4fv(uMvp, 1, false, mvp, 0);
             GLES20.glUniformMatrix4fv(uModel, 1, false, model, 0);
             GLES20.glUniform1f(uAlpha, alpha);
