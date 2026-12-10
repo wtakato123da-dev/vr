@@ -184,6 +184,10 @@ export const sfx = {
       tone(320, 80, 0.08, 0.3, 'square');
     }
   },
+  elev() {
+    tone(220, 330, 0.5, 0.12, 'sawtooth');
+    tone(660, 660, 0.12, 0.12, 'triangle', 0.05);
+  },
   knock() {
     burst(300, 2, 0.06, 0.5, 'bandpass');
     burst(300, 2, 0.06, 0.5, 'bandpass');

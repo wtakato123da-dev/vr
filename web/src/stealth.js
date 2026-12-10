@@ -114,6 +114,7 @@ export const MAPS = {
   },
   inside: {
     name: '地下基地 研究棟',
+    indoor: true,
     floor: 0xb8c0c4,
     wall: 0xe6e8ea,
     sky: [0x20262c],
@@ -173,8 +174,42 @@ export const MAPS = {
     boss: { room: [16, 13, 24, 16], spawn: [21, 14], name: '狙撃ロボ スコープン' },
     ammo: [[16, 13], [24, 16]],
   },
+  facility: {
+    name: '研究所の倉庫区画',
+    floor: 0x6f747a,
+    wall: 0xb9bec4,
+    high: 0x4a5560,
+    highTop: 0x8fa0b0,
+    sky: [0x1c232b],
+    indoor: true,
+    start: [3, 15],
+    grid: [
+      '##########################',
+      '#hhhhhhhhhh#.............#',
+      '#hhhhhhhhhh#...TT........#',
+      '#hh######hh#........cc...#',
+      '#l..LLL..ss..............#',
+      '#........................#',
+      '#..........###.###.##....#',
+      '#........................#',
+      '#...c........D.D.......hh#',
+      '#...c.................vhh#',
+      '#............D.D.......hh#',
+      '#...............####.#####',
+      '#L....##.......#.........#',
+      '#L....##.cc....#.........#',
+      '#..............#......E..#',
+      '#..............#.........#',
+      '#..............#.........#',
+      '##########################',
+    ],
+    patrols: [[[3, 1], [9, 1]],  [[13, 1], [23, 1], [23, 4], [13, 4]],  [[2, 7], [9, 7], [9, 10], [2, 10]],  [[12, 7], [17, 7], [17, 10], [12, 10]],  [[18, 8], [20, 8], [20, 10], [18, 10]],  [[2, 14], [12, 14], [12, 16], [2, 16]],  [[24, 9]]],
+    boss: { room: [16, 12, 24, 16], spawn: [21, 13], name: '倉庫番ロボ ハコビー' },
+    ammo: [[16, 12], [24, 16], [24, 8]],
+  },
   core: {
     name: '最上階 総帥の間',
+    indoor: true,
     floor: 0x3a3548,
     wall: 0x5a4a78,
     sky: [0x120c1e],
@@ -217,6 +252,7 @@ const ST_ORDER = ['tranq', 'pistol', 'smg', 'sniper'];
 const S = {
   move: 0, run: false, phase: 0, crouch: 0, wall: 0, wallLook: 0, chop: -1, aim: 0, recoil: 0,
   flash: [], flashT: 0, dead: -1, cheer: 0, props: [['rightHand', 'gun']], talkFace: null, talking: false,
+  hold: 0, drag: 0, climb: 0, climbPhase: 0,
 };
 
 function sneakPose(P, t) {
@@ -303,6 +339,37 @@ function sneakPose(P, t) {
     P.set('leftLowerArm', 0, -0.6, 0);
     P.hand('right', 'open');
     P.face('angry', 0.8);
+  }
+  if (S.hold > 0) {
+    const k = S.hold;
+    P.set('rightUpperArm', -0.1 * k, 1.1 * k, 1.25 * (1 - k) + 0.2 * k);
+    P.set('leftUpperArm', -0.1 * k, -1.1 * k, -1.25 * (1 - k) - 0.2 * k);
+    P.set('rightLowerArm', 0, 1.2 * k, 0);
+    P.set('leftLowerArm', 0, -1.2 * k, 0);
+    P.hand('both', 'fist');
+    P.face('angry', 0.6 * k);
+  }
+  if (S.drag) {
+    P.set('rightUpperArm', 0.6, 0, 1.0);
+    P.set('leftUpperArm', 0.6, 0, -1.0);
+    P.set('rightLowerArm', 0, 0.3, 0);
+    P.set('leftLowerArm', 0, -0.3, 0);
+    P.add('spine', 0.25, 0, 0);
+    P.hand('both', 'fist');
+    P.face('surprised', 0.3);
+  }
+  if (S.climb) {
+    const ph = S.climbPhase;
+    const a = Math.sin(ph);
+    P.set('rightUpperArm', -1.0 - 0.6 * a, 0.2, 0.3);
+    P.set('leftUpperArm', -1.0 + 0.6 * a, -0.2, -0.3);
+    P.set('rightLowerArm', 0, 0.9, 0);
+    P.set('leftLowerArm', 0, -0.9, 0);
+    P.set('rightUpperLeg', -0.6 - 0.5 * Math.max(0, -a), 0, 0);
+    P.set('leftUpperLeg', -0.6 - 0.5 * Math.max(0, a), 0, 0);
+    P.set('rightLowerLeg', 0.9, 0, 0);
+    P.set('leftLowerLeg', 0.9, 0, 0);
+    P.hand('both', 'fist');
   }
   if (S.cheer > 0) {
     const k = Math.sin(clamp01(S.cheer) * Math.PI);
@@ -452,7 +519,8 @@ export class Stealth {
     const [c, r] = this.cellAt(x, z);
     const t = this.tile(c, r);
     if (t === 'h') return g.H;
-    if (t !== 'r') return 0;
+    if (t === 'v') return g.elev ? g.elev.h : 0;
+    if (t !== 'r' && t !== 's') return 0;
     const [dc, dr] = this.rampDir(c, r);
     const fx = x / g.cs + g.cols / 2 - c; // 0..1 inside the cell
     const fz = z / g.cs + g.rows / 2 - r;
@@ -461,7 +529,7 @@ export class Stealth {
   }
   level(col, row) {
     const t = this.tile(col, row);
-    return t === 'h' ? 1 : t === 'r' ? 0.5 : 0;
+    return t === 'h' ? 1 : t === 'r' || t === 's' ? 0.5 : t === 'v' ? 9 : 0;
   }
   tile(col, row) {
     const g = this.g;
@@ -470,7 +538,7 @@ export class Stealth {
   }
   solid(col, row, crateToo = true) {
     const t = this.tile(col, row);
-    return t === '#' || (crateToo && t === 'c');
+    return t === '#' || (crateToo && (t === 'c' || t === 'L' || t === 'D' || t === 'T'));
   }
   // something at point p blocks a line of sight / a bullet?
   blocksAt(p) {
@@ -478,6 +546,9 @@ export class Stealth {
     const t = this.tile(c, r);
     if (t === '#') return true;
     if (t === 'c' && p.y < 0.95 * this.g.u) return true;
+    if (t === 'L' && p.y < 2.0 * this.g.u) return true;
+    if (t === 'D' && p.y < 0.8 * this.g.u) return true;
+    if (t === 'T' && p.y < 1.9 * this.g.u) return true;
     return p.y < this.floorAt(p.x, p.z) - 0.05 * this.g.u;
   }
   // 3D line of sight on the grid (walls, crates and high ground block)
@@ -509,7 +580,8 @@ export class Stealth {
         if (this.solid(nc, nr) || prev.has(key(nc, nr))) continue;
         const la = this.level(c, r);
         const lb = this.level(nc, nr);
-        if (la !== lb && la !== 0.5 && lb !== 0.5) continue; // high ground ↔ ground only by ramps
+        if (lb === 9) continue; // guards don't ride the elevator
+        if (la !== lb && la !== 0.5 && lb !== 0.5) continue; // high ground ↔ ground only by ramps / stairs
         prev.set(key(nc, nr), key(c, r));
         q.push([nc, nr]);
       }
@@ -531,7 +603,8 @@ export class Stealth {
       for (let dc = -1; dc <= 1; dc++) {
         const cc = c + dc;
         const rr = rw + dr;
-        const high = this.tile(cc, rr) === 'h' && pos.y < g.H - 0.4 * g.u && this.tile(c, rw) !== 'r';
+        const here = this.tile(c, rw);
+        const high = this.tile(cc, rr) === 'h' && pos.y < g.H - 0.4 * g.u && here !== 'r' && here !== 's';
         if (!this.solid(cc, rr) && !high) continue;
         const ctr = this.cellCenter(cc, rr);
         const h = g.cs / 2;
@@ -772,7 +845,7 @@ export class Stealth {
     c.camera.updateProjectionMatrix();
     c.controls.enabled = false;
     if (c.partnerVrm && c.partnerVrm()) c.partnerVrm().scene.visible = false;
-    Object.assign(S, { move: 0, crouch: 0, wall: 0, chop: -1, aim: 0, recoil: 0, dead: -1, cheer: 0, flashT: 0, props: [['rightHand', 'gun']] });
+    Object.assign(S, { move: 0, crouch: 0, wall: 0, chop: -1, aim: 0, recoil: 0, dead: -1, cheer: 0, flashT: 0, props: [['rightHand', 'gun']], hold: 0, drag: 0, climb: 0 });
     c.setMotion(SNEAK_MOTION);
     document.body.classList.add('in-battle', 'in-stealth');
     for (const id of ['st-hud', 'st-pad', 'st-radar']) $(id).hidden = false;
@@ -787,6 +860,8 @@ export class Stealth {
     $('st-boss').hidden = true;
     $('st-phase').hidden = true;
     $('st-scope').hidden = true;
+    $('st-peek').hidden = true;
+    $('st-letterbox').classList.remove('on');
     this.renderHUD();
     if (chapter) {
       help.hidden = true;
@@ -827,12 +902,20 @@ export class Stealth {
     const crates = [];
     const highs = [];
     const ramps = [];
+    const stairs = [];
+    const props = [];
+    const ladders = [];
+    g.spots = [];
     map.grid.forEach((line, r) =>
       [...line].forEach((ch, c) => {
         if (ch === '#') walls.push([c, r]);
         else if (ch === 'c') crates.push([c, r]);
         else if (ch === 'h') highs.push([c, r]);
         else if (ch === 'r') ramps.push([c, r]);
+        else if (ch === 's') stairs.push([c, r]);
+        else if (ch === 'L' || ch === 'D' || ch === 'T') props.push([c, r, ch]);
+        else if (ch === 'l') ladders.push([c, r]);
+        else if (ch === 'v') g.elev = { c, r, h: 0, target: 0, obj: null };
         else if (ch === 'P') g.pos.copy(this.cellCenter(c, r));
         else if (ch === 'E') g.exit = this.cellCenter(c, r);
       })
@@ -900,6 +983,7 @@ export class Stealth {
       });
       g.root.add(cm);
     }
+    this.buildProps(stairs, props, ladders);
     // exit pad
     if (g.exit) {
       const pad = new THREE.Mesh(
@@ -918,6 +1002,113 @@ export class Stealth {
     g.root.add(g.plant);
     // radar background
     this.drawRadarBase();
+  }
+
+  // stairs, ladders, the elevator and hiding places (lockers, desks, trucks)
+  buildProps(stairs, props, ladders) {
+    const g = this.g;
+    const u = g.u;
+    const M = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.7, ...extra });
+    const box = (parent, w, h, d, x, y, z, mat) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.set(x, y, z);
+      parent.add(m);
+      return m;
+    };
+    // stairs: steps that climb towards the neighbouring high ground
+    for (const [c, r] of stairs) {
+      const [dc, dr] = this.rampDir(c, r);
+      const ctr = this.cellCenter(c, r);
+      const grp = new THREE.Group();
+      grp.position.set(ctr.x, 0, ctr.z);
+      grp.rotation.y = Math.atan2(dc, dr);
+      const n = 6;
+      for (let i = 0; i < n; i++) {
+        const hh = (g.H * (i + 1)) / n;
+        box(grp, g.cs, hh, g.cs / n, 0, hh / 2, -g.cs / 2 + (g.cs / n) * (i + 0.5), M(i % 2 ? 0x9aa0a8 : 0x8a9098));
+      }
+      g.root.add(grp);
+    }
+    // ladders lean against the high ground
+    for (const [c, r] of ladders) {
+      const [dc, dr] = this.rampDir(c, r);
+      const ctr = this.cellCenter(c, r);
+      const grp = new THREE.Group();
+      grp.position.set(ctr.x + (dc * g.cs) / 2 - dc * 0.08 * u, 0, ctr.z + (dr * g.cs) / 2 - dr * 0.08 * u);
+      grp.rotation.y = Math.atan2(dc, dr);
+      const metal = M(0xd8b030, { metalness: 0.5 });
+      for (const x of [-0.25, 0.25]) box(grp, 0.05 * u, g.H + 0.6 * u, 0.05 * u, x * u, (g.H + 0.6 * u) / 2, 0, metal);
+      for (let y = 0.25; y < g.H / u + 0.5; y += 0.3) box(grp, 0.5 * u, 0.04 * u, 0.04 * u, 0, y * u, 0, metal);
+      g.root.add(grp);
+    }
+    // the elevator: a platform inside a frame
+    if (g.elev) {
+      const ctr = this.cellCenter(g.elev.c, g.elev.r);
+      const frameM = M(0x404850, { metalness: 0.6 });
+      const top = g.H + 2.2 * u;
+      for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(g.root, 0.08 * u, top, 0.08 * u, ctr.x + sx * g.cs * 0.47, top / 2, ctr.z + sz * g.cs * 0.47, frameM);
+      const plat = new THREE.Group();
+      box(plat, g.cs * 0.94, 0.12 * u, g.cs * 0.94, 0, -0.06 * u, 0, M(0x606a74, { metalness: 0.5 }));
+      const lamp = box(plat, 0.25 * u, 0.06 * u, 0.25 * u, 0, 0.03 * u, 0, M(0x40ff90, { emissive: 0x40ff90, emissiveIntensity: 1.2 }));
+      plat.position.set(ctr.x, 0, ctr.z);
+      g.root.add(plat);
+      g.elev.obj = plat;
+      g.elev.lamp = lamp;
+    }
+    // hiding places
+    const truckDone = new Set();
+    for (const [c, r, ch] of props) {
+      const ctr = this.cellCenter(c, r);
+      if (ch === 'L') {
+        const grp = new THREE.Group();
+        grp.position.copy(ctr);
+        box(grp, g.cs * 0.9, 2.0 * u, g.cs * 0.8, 0, u, 0, M(0x5a7a9a, { metalness: 0.4 }));
+        for (let i = 0; i < 4; i++) box(grp, g.cs * 0.5, 0.03 * u, 0.02 * u, 0, (1.3 + i * 0.12) * u, g.cs * 0.41, M(0x2a3a4a));
+        box(grp, 0.03 * u, 1.8 * u, 0.02 * u, 0, u, g.cs * 0.41, M(0x2a3a4a));
+        g.root.add(grp);
+        this.faceOpen(grp, c, r);
+      } else if (ch === 'D') {
+        const grp = new THREE.Group();
+        grp.position.copy(ctr);
+        const wood = M(0x8a6a48);
+        box(grp, g.cs * 0.95, 0.08 * u, g.cs * 0.7, 0, 0.78 * u, 0, wood);
+        for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(grp, 0.06 * u, 0.78 * u, 0.06 * u, x * g.cs * 0.42, 0.39 * u, z * g.cs * 0.3, wood);
+        box(grp, 0.5 * u, 0.32 * u, 0.04 * u, 0, 1.0 * u, -0.1 * u, M(0x222831)); // monitor
+        box(grp, 0.44 * u, 0.26 * u, 0.01 * u, 0, 1.0 * u, -0.075 * u, M(0x4a9adf, { emissive: 0x2a6aaf, emissiveIntensity: 0.8 }));
+        g.root.add(grp);
+      } else if (ch === 'T' && !truckDone.has(`${c},${r}`)) {
+        // a truck made from two cells side by side
+        const horiz = this.tile(c + 1, r) === 'T';
+        truckDone.add(`${c},${r}`).add(horiz ? `${c + 1},${r}` : `${c},${r + 1}`);
+        const other = horiz ? this.cellCenter(c + 1, r) : this.cellCenter(c, r + 1);
+        const mid = ctr.clone().add(other).multiplyScalar(0.5);
+        const grp = new THREE.Group();
+        grp.position.copy(mid);
+        grp.rotation.y = horiz ? Math.PI / 2 : 0;
+        const L = g.cs * 2 * 0.95;
+        box(grp, g.cs * 0.85, 1.5 * u, L * 0.62, 0, 1.15 * u, -L * 0.17, M(0x4a6a3a)); // cargo with tarp
+        box(grp, g.cs * 0.85, 1.2 * u, L * 0.3, 0, 0.95 * u, L * 0.33, M(0x5a7a4a)); // cab
+        box(grp, g.cs * 0.7, 0.4 * u, 0.02 * u, 0, 1.25 * u, L * 0.48, M(0x9fd8ff, { emissive: 0x204060 })); // windshield
+        for (const zz of [-0.35, 0.3]) for (const xx of [-1, 1]) {
+          const w = new THREE.Mesh(new THREE.CylinderGeometry(0.32 * u, 0.32 * u, 0.2 * u, 14), M(0x1a1a1a));
+          w.rotation.z = Math.PI / 2;
+          w.position.set(xx * g.cs * 0.43, 0.32 * u, zz * L);
+          grp.add(w);
+        }
+        g.root.add(grp);
+      }
+      g.spots.push({ c, r, kind: ch, used: null });
+    }
+  }
+
+  // turn a locker's door towards its open side
+  faceOpen(grp, c, r) {
+    for (const [dc, dr] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+      if (!this.solid(c + dc, r + dr) && this.tile(c + dc, r + dr) !== 'h') {
+        grp.rotation.y = Math.atan2(dc, dr);
+        return;
+      }
+    }
   }
 
   addGuard(points, partner = null) {
@@ -979,7 +1170,8 @@ export class Stealth {
     if (c.partnerVrm && c.partnerVrm()) c.partnerVrm().scene.visible = true;
     c.controls.enabled = true;
     document.body.classList.remove('in-battle', 'in-stealth');
-    for (const id of ['st-hud', 'st-pad', 'st-radar', 'st-result', 'st-help', 'st-say', 'st-phase', 'st-boss', 'sh-talk', 'st-scope']) $(id).hidden = true;
+    for (const id of ['st-hud', 'st-pad', 'st-radar', 'st-result', 'st-help', 'st-say', 'st-phase', 'st-boss', 'sh-talk', 'st-scope', 'st-peek']) $(id).hidden = true;
+    $('st-letterbox').classList.remove('on');
     $('st-marks').innerHTML = '';
     c.onExit();
   }
@@ -1145,7 +1337,14 @@ export class Stealth {
     this.renderHUD();
     // dart refills in the room
     for (const [c, r] of g.map.ammo || []) this.addPickup(this.cellCenter(c, r));
-    if (g.story) this.dialog(STEALTH_CHAPTERS[g.story.ch].preBoss);
+    const toP = g.pos.clone().sub(b.obj.position);
+    g.cine = {
+      type: 'boss', b, t: 0, dur: 2.8, base: Math.atan2(toP.x, toP.z),
+      done: () => g.story && this.dialog(STEALTH_CHAPTERS[g.story.ch].preBoss),
+    };
+    if (g.drag) g.drag = null;
+    if (g.hold) this.releaseHold(false);
+    this.exitScope();
   }
 
   bossMotion(b, id) {
@@ -1356,6 +1555,8 @@ export class Stealth {
   toggleDisguise(force) {
     const g = this.g;
     if (!g || g.over || g.clear) return;
+    if (g.hold && force === undefined) return this.interrogate();
+    if ((g.hide || g.climb || g.hold || g.drag) && force === undefined) return;
     g.disguise = force !== undefined ? force : !g.disguise;
     if (g.disguise) g.crouch = false;
     const vrm = this.ctx.vrm();
@@ -1370,55 +1571,271 @@ export class Stealth {
   toggleCrouch() {
     const g = this.g;
     if (!g || g.over || g.clear) return;
+    if (g.hold) {
+      this.guardSay(g.hold.gd, 'た、助かった…？ …あっ！');
+      this.releaseHold(true);
+      return;
+    }
+    if (g.hide || g.climb) return;
     if (g.disguise) this.toggleDisguise(false);
     g.crouch = !g.crouch;
     this.renderHUD();
   }
 
   // the context button: sleep chop from behind / knock on a wall
+  setActionButton(a) {
+    const btn = $('st-act');
+    btn.classList.toggle('off', !a);
+    const [ic, label] = this.actionLabel(a);
+    btn.firstChild.textContent = ic;
+    btn.querySelector('span').textContent = label;
+    const g = this.g;
+    // while holding a guard, two more buttons change meaning
+    $('st-hide').firstChild.textContent = g.hold ? '💬' : '🪴';
+    $('st-hide').querySelector('span').textContent = g.hold ? '聞き出す' : '植木';
+    $('st-crouch').firstChild.textContent = g.hold ? '✋' : '🧎';
+    $('st-crouch').querySelector('span').textContent = g.hold ? '放す' : g.crouch ? 'たつ' : 'しゃがむ';
+  }
+
+  updateClimb(dt, vrm) {
+    const g = this.g;
+    const C = g.climb;
+    C.t += dt / 1.6;
+    const k = clamp01(C.t);
+    const p = C.up ? k : 1 - k;
+    // walk to the ladder, climb it, then step off onto the top
+    const a = C.bottom;
+    const e = C.edge;
+    const top = C.top;
+    if (p < 0.15) g.pos.lerpVectors(a, e, p / 0.15).setY(0);
+    else if (p < 0.85) g.pos.copy(e).setY(g.H * ((p - 0.15) / 0.7));
+    else g.pos.lerpVectors(e.clone().setY(g.H), top, (p - 0.85) / 0.15);
+    g.yaw = C.yaw;
+    S.climb = p > 0.12 && p < 0.88 ? 1 : 0;
+    S.climbPhase = p * 14;
+    S.move = 0;
+    vrm.scene.position.copy(g.pos);
+    vrm.scene.rotation.y = this.ctx.baseRotY() + g.yaw;
+    if (k >= 1) {
+      g.climb = null;
+      S.climb = 0;
+      g.vy = 0;
+    }
+    this.setActionButton(null);
+  }
+
+  // the nearest hiding place next to you
+  nearSpot(kinds) {
+    const g = this.g;
+    let best = null;
+    let bd = 0.9 * g.u;
+    for (const sp of g.spots) {
+      if (!kinds.includes(sp.kind)) continue;
+      const ctr = this.cellCenter(sp.c, sp.r);
+      const d = Math.max(Math.abs(ctr.x - g.pos.x), Math.abs(ctr.z - g.pos.z)) - g.cs / 2;
+      if (d < bd && Math.abs(g.pos.y - this.floorAt(ctr.x + 0.01, ctr.z)) < 0.5 * g.u) {
+        bd = d;
+        best = sp;
+      }
+    }
+    return best;
+  }
+
   contextAction() {
     const g = this.g;
+    const u = g.u;
+    if (g.climb) return null;
+    if (g.hide) return { kind: 'unhide' };
+    if (g.hold) return { kind: 'holdSleep' };
+    if (g.drag) {
+      const sp = this.nearSpot(['L']);
+      if (sp && !sp.used) return { kind: 'stash', spot: sp };
+      return { kind: 'drop' };
+    }
     const fwd = new THREE.Vector3(Math.sin(g.yaw), 0, Math.cos(g.yaw));
-    if (g.boss && !g.boss.down && g.boss.state === 'dizzy' && g.boss.obj.position.distanceTo(g.pos) < 1.6 * g.u) return { kind: 'chop', gd: g.boss };
+    if (g.boss && !g.boss.down && g.boss.state === 'dizzy' && g.boss.obj.position.distanceTo(g.pos) < 1.6 * u) return { kind: 'chop', gd: g.boss };
     for (const gd of g.guards) {
-      if (gd.state === 'sleep' || gd.state === 'down') continue;
+      if (gd.state === 'sleep' || gd.state === 'down' || gd.state === 'held' || gd.stashed) continue;
       const to = gd.obj.position.clone().sub(g.pos);
       const d = Math.hypot(to.x, to.z);
-      if (d > 1.35 * g.u) continue;
+      if (d > 1.35 * u || Math.abs(to.y) > 0.5 * u) continue;
       // must be roughly behind the guard and facing it
       const gf = new THREE.Vector3(Math.sin(gd.yaw), 0, Math.cos(gd.yaw));
-      const behind = gf.dot(to.clone().normalize()) > 0.2; // guard looks away from us
-      const facing = fwd.dot(to.clone().normalize()) > 0.3;
-      if ((behind || gd.state === 'sus') && facing && gd.state !== 'alert') return { kind: 'chop', gd };
+      const behind = gf.dot(to.clone().setY(0).normalize()) > 0.2; // guard looks away from us
+      const facing = fwd.dot(to.clone().setY(0).normalize()) > 0.3;
+      if ((behind || gd.state === 'sus') && facing && gd.state !== 'alert') return { kind: 'grab', gd };
     }
-    // near a wall → knock
+    // a body to drag
+    for (const gd of g.guards) {
+      if ((gd.state !== 'sleep' && gd.state !== 'down') || gd.stashed) continue;
+      if (gd.obj.position.distanceTo(g.pos) < 1.3 * u) return { kind: 'drag', gd };
+    }
+    // ladders
     const [c, r] = this.cellAt(g.pos.x, g.pos.z);
+    if (this.tile(c, r) === 'l' && g.pos.y < 0.3 * u) return { kind: 'climbUp', c, r };
+    if (this.tile(c, r) === 'h') {
+      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        if (this.tile(c + dc, r + dr) !== 'l') continue;
+        const lc = this.cellCenter(c + dc, r + dr);
+        if (Math.hypot(lc.x - g.pos.x, lc.z - g.pos.z) < 2.3 * u) return { kind: 'climbDown', c: c + dc, r: r + dr };
+      }
+    }
+    // the elevator
+    if (this.tile(c, r) === 'v' && g.elev && Math.abs(g.elev.h - g.elev.target) < 0.01) return { kind: 'elev' };
+    // hiding places
+    const sp = this.nearSpot(['L', 'D', 'T']);
+    if (sp && !sp.used) return { kind: 'hide', spot: sp };
+    // near a wall → knock
     for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       if (this.tile(c + dc, r + dr) !== '#') continue;
       const ctr = this.cellCenter(c + dc, r + dr);
       const d = Math.max(Math.abs(ctr.x - g.pos.x), Math.abs(ctr.z - g.pos.z)) - g.cs / 2;
-      if (d < 0.45 * g.u) return { kind: 'knock' };
+      if (d < 0.45 * u) return { kind: 'knock' };
     }
     return null;
   }
 
+  actionLabel(a) {
+    if (!a) return ['…', 'アクション'];
+    const hideName = { L: ['🗄️', 'ロッカーに隠れる'], D: ['🪑', '机の下へ'], T: ['🚚', '荷台に隠れる'] };
+    return {
+      chop: ['😴', '眠らせる'], grab: ['🤼', 'つかむ'], holdSleep: ['😴', '眠らせる'], drag: ['🫳', '引きずる'], drop: ['⬇️', '置く'],
+      stash: ['🗄️', 'ロッカーへ'], climbUp: ['🪜', 'のぼる'], climbDown: ['🪜', 'おりる'], elev: ['🛗', 'エレベーター'],
+      unhide: ['🚪', '出る'], knock: ['✊', '壁を叩く'],
+    }[a.kind] || (a.kind === 'hide' ? hideName[a.spot.kind] : ['…', 'アクション']);
+  }
+
   action() {
     const g = this.g;
-    if (!g || g.over || g.clear || g.chopT >= 0) return;
+    if (!g || g.over || g.clear || g.chopT >= 0 || g.cine) return;
     if (g.disguise) this.toggleDisguise(false);
     const a = this.contextAction();
     if (!a) return;
-    if (a.kind === 'chop') {
+    const u = g.u;
+    if (a.kind === 'chop' || a.kind === 'holdSleep') {
+      const gd = a.kind === 'holdSleep' ? g.hold.gd : a.gd;
+      if (a.kind === 'holdSleep') this.releaseHold(false);
       g.chopT = 0;
-      g.chopTarget = a.gd;
-      const to = a.gd.obj.position.clone().sub(g.pos);
+      g.chopTarget = gd;
+      const to = gd.obj.position.clone().sub(g.pos);
       g.yaw = Math.atan2(to.x, to.z);
       sfx.whoosh(1);
+    } else if (a.kind === 'grab') {
+      const gd = a.gd;
+      g.hold = { gd, t: 0 };
+      gd.state = 'held';
+      gd.pathPts = [];
+      gd.motionId = null;
+      g.yaw = Math.atan2(gd.obj.position.x - g.pos.x, gd.obj.position.z - g.pos.z);
+      sfx.hit(1);
+      this.guardSay(gd, pick(['うわっ！？', 'な、なにを…！', 'ひぃっ！']));
+      if (g.sayCd <= 0) this.say('動かないで…', 1.2);
+    } else if (a.kind === 'drag') {
+      g.drag = a.gd;
+      sfx.whoosh(1);
+    } else if (a.kind === 'drop') {
+      g.drag = null;
+      sfx.land();
+    } else if (a.kind === 'stash') {
+      const gd = g.drag;
+      g.drag = null;
+      gd.stashed = a.spot;
+      a.spot.used = 'body';
+      gd.obj.visible = false;
+      gd.cone.visible = false;
+      sfx.knock();
+      this.say('ロッカーにしまっておこう…', 1.4);
+    } else if (a.kind === 'hide') {
+      this.enterHide(a.spot);
+    } else if (a.kind === 'unhide') {
+      this.exitHide();
+    } else if (a.kind === 'climbUp' || a.kind === 'climbDown') {
+      const [dc, dr] = this.rampDir(a.c, a.r);
+      const bottom = this.cellCenter(a.c, a.r);
+      bottom.y = 0;
+      const top = this.cellCenter(a.c + dc, a.r + dr);
+      top.y = g.H;
+      const edge = bottom.clone().add(new THREE.Vector3(dc, 0, dr).multiplyScalar(g.cs * 0.38));
+      g.climb = { t: 0, up: a.kind === 'climbUp', bottom, top, edge, yaw: Math.atan2(dc, dr) };
+      g.crouch = false;
+      g.wall = null;
+    } else if (a.kind === 'elev') {
+      g.elev.target = g.elev.h < 0.1 ? g.H : 0;
+      sfx.elev();
     } else {
       sfx.knock();
-      this.noise(g.pos.clone(), 7 * g.u, true);
-      this.popMark(g.pos.clone().setY(g.pos.y + 2 * g.u), 'コンコン', 'knock');
+      this.noise(g.pos.clone(), 7 * u, true);
+      this.popMark(g.pos.clone().setY(g.pos.y + 2 * u), 'コンコン', 'knock');
     }
+  }
+
+  releaseHold(alertIt) {
+    const g = this.g;
+    if (!g.hold) return;
+    const gd = g.hold.gd;
+    g.hold = null;
+    gd.motionId = null;
+    if (alertIt) {
+      gd.state = 'sus';
+      gd.aware = 1;
+      this.spotted(gd);
+    } else gd.state = 'patrol';
+  }
+
+  interrogate() {
+    const g = this.g;
+    const gd = g.hold.gd;
+    if (gd.talked) {
+      this.guardSay(gd, 'も、もう何も知らない…！');
+      return;
+    }
+    gd.talked = true;
+    const tips = [
+      ['ボスは甘いものに弱いらしい…', 0],
+      ['ロッカーの中は意外と快適だぞ…', 0],
+      ['麻酔弾ならポケットに…持ってけ！', 3],
+      ['総帥のペンギン、実はカナヅチなんだ…', 0],
+      ['実弾もあるぞ…これで許して…', 6],
+    ];
+    const [line, ammo] = pick(tips);
+    this.guardSay(gd, line);
+    if (ammo) {
+      if (ammo === 3) g.ammo = Math.min(20, g.ammo + 3);
+      else g.real.pistol = Math.min(ST_WEAPONS.pistol.max, g.real.pistol + ammo);
+      this.popMark(g.pos.clone().setY(g.pos.y + 2 * g.u), ammo === 3 ? '💉+3' : '🔫+6', 'knock');
+      sfx.pickup();
+      this.renderHUD();
+    }
+  }
+
+  // ----- hiding places -----
+  enterHide(sp) {
+    const g = this.g;
+    const ctr = this.cellCenter(sp.c, sp.r);
+    g.hide = { spot: sp, exitPos: g.pos.clone(), look: Math.atan2(g.pos.x - ctr.x, g.pos.z - ctr.z), seen: g.guards.some((gd) => gd.state !== 'sleep' && gd.state !== 'down' && this.visibility(gd) > 0) };
+    sp.used = 'me';
+    const vrm = this.ctx.vrm();
+    if (vrm) vrm.scene.visible = false;
+    g.crouch = false;
+    g.wall = null;
+    sfx.knock();
+    $('st-peek').className = `peek-${sp.kind}`;
+    $('st-peek').hidden = false;
+    if (g.sayCd <= 0) this.say({ L: 'ロッカーの中…せまい…', D: '机の下でじっと…', T: '荷台にこっそり…' }[sp.kind], 1.4);
+    // seen going in: they'll come and check
+    if (g.hide.seen) for (const gd of g.guards) if (gd.state === 'sus' || gd.state === 'alert') gd.checkSpot = true;
+  }
+
+  exitHide() {
+    const g = this.g;
+    if (!g.hide) return;
+    g.hide.spot.used = null;
+    g.pos.copy(g.hide.exitPos);
+    g.hide = null;
+    const vrm = this.ctx.vrm();
+    if (vrm && !g.disguise) vrm.scene.visible = true;
+    $('st-peek').hidden = true;
+    sfx.knock();
   }
 
   noise(pos, radius, knock = false) {
@@ -1664,7 +2081,8 @@ export class Stealth {
 
   shoot() {
     const g = this.g;
-    if (!g || g.over || g.clear || g.cool > 0) return;
+    if (!g || g.over || g.clear || g.cool > 0 || g.hide || g.climb || g.hold || g.cine) return;
+    if (g.drag) g.drag = null;
     if (g.disguise) this.toggleDisguise(false);
     if (g.weapon === 'sniper') return this.enterScope();
     if (g.weapon !== 'tranq') return this.shootReal();
@@ -1778,6 +2196,21 @@ export class Stealth {
       this.updateCamera(dt);
       return;
     }
+    if (g.cine) {
+      const C = g.cine;
+      C.t += dt;
+      S.move = 0;
+      vrm.scene.position.copy(g.pos);
+      for (const gd of g.guards) if (gd.partner) gd.partner.update(dt * 0.4, {});
+      if (g.boss && g.boss.partner) g.boss.partner.update(dt, {});
+      this.updateCamera(dt);
+      this.updateMarks();
+      if (C.t >= C.dur) {
+        g.cine = null;
+        C.done && C.done();
+      }
+      return;
+    }
     g.t += dt;
     g.sayCd -= dt;
     g.cool -= dt;
@@ -1819,11 +2252,30 @@ export class Stealth {
   updatePlayer(dt, vrm) {
     const g = this.g;
     const u = g.u;
+    // the elevator moves on its own once started
+    if (g.elev) {
+      const e = g.elev;
+      if (Math.abs(e.h - e.target) > 1e-3) {
+        const step = (g.H / 2.4) * dt;
+        e.h = e.h < e.target ? Math.min(e.target, e.h + step) : Math.max(e.target, e.h - step);
+      }
+      e.obj.position.y = e.h;
+      e.lamp.material.emissive.setHex(Math.abs(e.h - e.target) > 1e-3 ? 0xffb020 : 0x40ff90);
+    }
+    if (g.climb) return this.updateClimb(dt, vrm);
+    if (g.hide) {
+      S.move = 0;
+      vrm.scene.position.copy(g.pos);
+      const a = this.contextAction();
+      this.setActionButton(a);
+      return;
+    }
     let mv = new THREE.Vector3(this.input.mx, 0, -this.input.my); // screen up = -Z
     const amt = Math.min(1, mv.length());
     if (g.over || g.clear || g.chopT >= 0) mv.set(0, 0, 0);
-    const run = amt > 0.85 && !g.crouch && !g.disguise;
-    const speed = (g.disguise ? 0.9 : g.crouch ? 1.4 : run ? 3.6 : 2.2) * u * (g.over || g.clear ? 0 : amt);
+    const run = amt > 0.85 && !g.crouch && !g.disguise && !g.hold && !g.drag;
+    const slow = g.hold ? 1.0 : g.drag ? 1.1 : g.disguise ? 0.9 : g.crouch ? 1.4 : run ? 3.6 : 2.2;
+    const speed = slow * u * (g.over || g.clear ? 0 : amt);
     // wall press: pushing into a wall for a moment sticks your back to it
     const [pc, pr] = this.cellAt(g.pos.x, g.pos.z);
     if (amt > 0.3 && !g.over && !g.clear) {
@@ -1908,12 +2360,35 @@ export class Stealth {
       g.plant.rotation.y = g.yaw;
       g.plant.position.y = g.pos.y + (S.move > 0.05 ? Math.abs(Math.sin(g.t * 9)) * 0.06 * u : 0);
     }
+    // holding a guard in front of you / dragging a body behind you
+    if (g.hold) {
+      const gd = g.hold.gd;
+      g.hold.t += dt;
+      const fwd = new THREE.Vector3(Math.sin(g.yaw), 0, Math.cos(g.yaw));
+      gd.obj.position.copy(g.pos).addScaledVector(fwd, 0.5 * u);
+      gd.yaw = g.yaw;
+      gd.obj.rotation.y = (gd.rotBase || 0) + gd.yaw;
+      gd.cone.visible = false;
+      if (g.hold.t > 7) {
+        this.guardSay(gd, 'えいっ！ 離せ！');
+        this.releaseHold(true);
+      } else if (g.hold.t > 5 && Math.random() < dt * 2) this.popMark(gd.obj.position.clone().setY(gd.obj.position.y + 1.9 * u), 'ジタバタ', 'knock');
+    }
+    if (g.drag) {
+      const gd = g.drag;
+      if (gd.state !== 'sleep' && gd.state !== 'down') g.drag = null;
+      else {
+        const back = new THREE.Vector3(Math.sin(g.yaw), 0, Math.cos(g.yaw)).multiplyScalar(-0.95 * u);
+        const want = g.pos.clone().add(back);
+        gd.obj.position.lerp(want, 1 - Math.exp(-dt * 8));
+        gd.obj.position.y = this.floorAt(gd.obj.position.x, gd.obj.position.z) + (gd.partner ? 0 : 0.15 * u);
+      }
+    }
+    S.hold = g.hold ? 1 : Math.max(0, S.hold - dt * 4);
+    S.drag = g.drag ? 1 : 0;
     // the context button label
     const a = !g.over && !g.clear ? this.contextAction() : null;
-    const btn = $('st-act');
-    btn.classList.toggle('off', !a);
-    btn.firstChild.textContent = a ? (a.kind === 'chop' ? '😴' : '✊') : '…';
-    btn.querySelector('span').textContent = a ? (a.kind === 'chop' ? '眠らせる' : '壁を叩く') : 'アクション';
+    this.setActionButton(a);
     // radio calls in story mode
     if (g.story && !g.over && !g.clear) {
       const ch = STEALTH_CHAPTERS[g.story.ch];
@@ -1942,6 +2417,7 @@ export class Stealth {
   visibility(gd) {
     const g = this.g;
     const u = g.u;
+    if (g.hide || gd.state === 'held') return 0;
     const to = g.pos.clone().sub(gd.obj.position);
     const d = Math.hypot(to.x, to.z);
     const high = gd.obj.position.y > g.H * 0.8;
@@ -1975,7 +2451,54 @@ export class Stealth {
       const p = gd.obj.position;
       let moveTo = null;
       let speed = 1.3 * u;
-      if (gd.partner) gd.partner.update(dt, { lookTarget: gd.state === 'patrol' || gd.state === 'sleep' ? null : this.ctx.vrm().humanoid.getNormalizedBoneNode('head') });
+      if (gd.stashed) {
+        // asleep in a locker; when it wakes up it climbs out
+        if (gd.state === 'sleep') gd.sleepT -= dt;
+        if (gd.state === 'sleep' && gd.sleepT <= 0) {
+          const sp = gd.stashed;
+          gd.stashed = null;
+          sp.used = null;
+          gd.obj.visible = true;
+          let out = this.cellCenter(sp.c, sp.r);
+          for (const [dc, dr] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) if (!this.solid(sp.c + dc, sp.r + dr)) {
+            out = this.cellCenter(sp.c + dc, sp.r + dr);
+            break;
+          }
+          gd.obj.position.copy(out);
+          if (!gd.partner) gd.obj.rotation.x = 0;
+          gd.state = 'sus';
+          gd.stateT = 5;
+          gd.target = out.clone();
+          gd.pathPts = [];
+          gd.cone.visible = true;
+          this.guardSay(gd, 'せまっ！ ここどこ！？');
+        }
+        continue;
+      }
+      if (gd.partner) gd.partner.update(dt, { lookTarget: gd.state === 'patrol' || gd.state === 'sleep' || gd.state === 'held' ? null : this.ctx.vrm().humanoid.getNormalizedBoneNode('head') });
+      if (gd.state === 'held') {
+        this.guardMotion(gd, 'banzai');
+        if (gd.legs) gd.legs[0].rotation.x = gd.legs[1].rotation.x = Math.sin(g.t * 20) * 0.2;
+        continue;
+      }
+      // looking inside hiding places
+      if (g.hide && (gd.state === 'sus' || gd.state === 'alert')) {
+        const d = Math.hypot(gd.obj.position.x - g.hide.exitPos.x, gd.obj.position.z - g.hide.exitPos.z);
+        if (d < 1.4 * u) {
+          if (gd.checkSpot || g.hide.seen || (!gd.rolled && Math.random() < 0.35)) {
+            this.guardSay(gd, pick(['みーつけた！', 'そこだな！', 'ここに隠れてたか！']));
+            this.exitHide();
+            gd.aware = 1;
+            gd.checkSpot = false;
+            this.spotted(gd);
+          }
+          gd.rolled = true;
+        } else if (d > 3 * u) gd.rolled = false;
+        if (gd.checkSpot && gd.state === 'sus') {
+          gd.target = g.hide.exitPos.clone();
+          if (!gd.pathPts.length) gd.pathPts = this.path(gd.obj.position, gd.target);
+        }
+      }
       if (gd.state === 'down') {
         if (!gd.partner) {
           gd.obj.rotation.x = THREE.MathUtils.lerp(gd.obj.rotation.x, Math.PI / 2, 1 - Math.exp(-dt * 6));
@@ -2024,7 +2547,7 @@ export class Stealth {
 
       if (gd.state === 'patrol' || gd.state === 'sus') {
         for (const o of g.guards) {
-          if (o === gd || (o.state !== 'sleep' && o.state !== 'down')) continue;
+          if (o === gd || (o.state !== 'sleep' && o.state !== 'down') || o.stashed || (g.drag === o && o.obj.position.distanceTo(g.pos) < 1.5 * u && false)) continue;
           const d = o.obj.position.distanceTo(p);
           if (o.state === 'down') {
             if (o.found) continue;
@@ -2168,6 +2691,9 @@ export class Stealth {
     this.guardSay(gd, pick(GUARD_LINES.alert));
     if (g.phase !== 'alert') {
       g.alerts++;
+      if (g.hold && g.hold.gd !== gd) this.releaseHold(false);
+      this.exitScope();
+      g.cine = { type: 'spot', gd, t: 0, dur: 1.1 };
       sfx.spotted();
       music.play('boss');
       this.say(pick(LINES.spotted), 1.4);
@@ -2359,22 +2885,91 @@ export class Stealth {
       }
       return;
     }
-    // high three-quarter view from the south, slightly ahead of where you face
-    const look = g.pos.clone().add(new THREE.Vector3(Math.sin(g.yaw), 0, Math.cos(g.yaw)).multiplyScalar(0.8 * u));
+    const fwd = new THREE.Vector3(Math.sin(g.yaw), 0, Math.cos(g.yaw));
     const portrait = window.innerHeight > window.innerWidth;
-    const want = look.clone().add(portrait ? new THREE.Vector3(0, 15 * u, 8.5 * u) : new THREE.Vector3(0, 11 * u, 7 * u));
-    if (g.clear || g.over || g.talk) {
+    let want;
+    let look;
+    let rate = 6;
+    let fov = 58;
+    const head = g.pos.clone().setY(g.pos.y + 1.3 * u);
+    if (g.cine) {
+      // cinematic cuts: someone spots you, or the boss walks in
+      const C = g.cine;
+      const k = clamp01(C.t / C.dur);
+      if (C.type === 'spot') {
+        const gp = C.gd.obj.position;
+        const toP = g.pos.clone().sub(gp).setY(0).normalize();
+        want = gp.clone().addScaledVector(toP, -1.4 * u).add(new THREE.Vector3(-toP.z, 0, toP.x).multiplyScalar(0.7 * u)).setY(gp.y + 1.9 * u);
+        look = gp.clone().lerp(g.pos, 0.35 + 0.4 * k).setY(gp.y + 1.5 * u);
+        fov = 45 - 12 * k;
+        rate = 10;
+      } else {
+        const bp = C.b.obj.position;
+        const a = -0.9 + k * 1.8 + C.base;
+        want = bp.clone().add(new THREE.Vector3(Math.sin(a) * 3.2 * u, 0, Math.cos(a) * 3.2 * u)).setY(bp.y + (1.0 + k * 0.6) * u);
+        look = bp.clone().setY(bp.y + 1.25 * u);
+        fov = 42;
+        rate = 4;
+      }
+    } else if (g.clear || g.over || g.talk) {
       // swing round to the face
-      const f = new THREE.Vector3(Math.sin(g.yaw), 0, Math.cos(g.yaw));
-      want.copy(g.pos).addScaledVector(f, 2.4 * u).setY(g.pos.y + (g.over ? 0.9 : 1.5) * u);
-      look.copy(g.pos).setY(g.pos.y + (g.over ? 0.6 : 1.3) * u);
+      want = g.pos.clone().addScaledVector(fwd, 2.4 * u).setY(g.pos.y + (g.over ? 0.9 : 1.5) * u);
+      look = g.pos.clone().setY(g.pos.y + (g.over ? 0.6 : 1.3) * u);
+      rate = 3;
+    } else if (g.hide) {
+      // peek out from inside the hiding place (first person)
+      const sp = g.hide.spot;
+      const ctr = this.cellCenter(sp.c, sp.r);
+      const out = new THREE.Vector3(Math.sin(g.hide.look), 0, Math.cos(g.hide.look));
+      const eyeH = { L: 1.55, D: 0.45, T: 1.35 }[sp.kind] * u;
+      want = ctr.clone().addScaledVector(out, g.cs * 0.42).setY(ctr.y + eyeH);
+      look = want.clone().addScaledVector(out, 4 * u).setY(want.y - (sp.kind === 'D' ? -0.1 : 0.35) * u);
+      fov = 70;
+      rate = 12;
+    } else if (g.climb) {
+      // from behind and a little to the side, looking up the ladder
+      const side = new THREE.Vector3(Math.cos(g.climb.yaw), 0, -Math.sin(g.climb.yaw));
+      want = g.climb.bottom.clone().addScaledVector(fwd, -4.2 * u).addScaledVector(side, 1.2 * u).setY(g.pos.y + 2.2 * u);
+      look = head.clone().setY(head.y + 0.4 * u);
+      fov = 55;
+      rate = 5;
+    } else if (g.wall) {
+      // back to the wall: a low camera that looks along the wall, to peek round the corner
+      const n = g.wall.n;
+      const along = new THREE.Vector3().crossVectors(n, new THREE.Vector3(0, 1, 0)).multiplyScalar(g.wallLook || 1);
+      want = g.pos.clone().addScaledVector(n, 2.6 * u).addScaledVector(along, -1.6 * u).setY(g.pos.y + 1.9 * u);
+      look = g.pos.clone().addScaledVector(along, 2.8 * u).setY(g.pos.y + 1.0 * u);
+      fov = 60;
+      rate = 5;
+    } else if (g.elev && Math.abs(g.elev.h - g.elev.target) > 1e-3 && this.tile(...this.cellAt(g.pos.x, g.pos.z)) === 'v') {
+      // a wide shot from below while the elevator moves
+      want = g.pos.clone().add(new THREE.Vector3(-3.5 * u, 0, 5.5 * u)).setY(2.2 * u + g.pos.y * 0.5);
+      look = head;
+      fov = 55;
+      rate = 3;
+    } else {
+      // high three-quarter view, closer indoors, tighter while you hold someone or in an alert
+      look = g.pos.clone().addScaledVector(fwd, 0.8 * u);
+      let off = portrait ? new THREE.Vector3(0, 15, 8.5) : new THREE.Vector3(0, 11, 7);
+      if (g.map.indoor) off.multiplyScalar(0.8);
+      if (g.hold || g.drag) off.multiplyScalar(0.6);
+      if (g.phase === 'alert') off.multiplyScalar(0.85);
+      want = look.clone().add(off.multiplyScalar(u));
+      rate = 6;
+    }
+    if (cam.fov !== fov) {
+      cam.fov += (fov - cam.fov) * (1 - Math.exp(-dt * 6));
+      if (Math.abs(cam.fov - fov) < 0.05) cam.fov = fov;
+      cam.updateProjectionMatrix();
     }
     if (!g.camPos) g.camPos = want.clone();
-    g.camPos.lerp(want, 1 - Math.exp(-dt * (g.clear || g.over || g.talk ? 3 : 8)));
+    g.camPos.lerp(want, 1 - Math.exp(-dt * rate));
     if (!g.camLook) g.camLook = look.clone();
-    g.camLook.lerp(look, 1 - Math.exp(-dt * 8));
+    g.camLook.lerp(look, 1 - Math.exp(-dt * rate * 1.3));
     cam.position.copy(g.camPos);
+    if (g.phase === 'alert' && !g.cine && !g.hide) cam.position.add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), 0).multiplyScalar(0.015 * u));
     cam.lookAt(g.camLook);
+    $('st-letterbox').classList.toggle('on', !!(g.cine || g.talk));
   }
 
   // "?" "!" marks and speech above guards

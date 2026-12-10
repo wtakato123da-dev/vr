@@ -692,3 +692,15 @@ body.in-stealth #battle-hud, body.in-stealth #battle-pad { display: none; }
 .st-sbtns button span { font-size: 10px; font-weight: 800; }
 #st-sfire { width: 86px; height: 86px; font-size: 28px; background: rgba(230,80,60,0.75); border-color: #fff; }
 .st-shint { position: absolute; left: 12px; bottom: calc(env(safe-area-inset-bottom) + 20px); color: #ccc; font-size: 12px; pointer-events: none; }
+
+#st-letterbox { position: fixed; inset: 0; pointer-events: none; z-index: 6; }
+#st-letterbox div { position: absolute; left: 0; right: 0; height: 0; background: #000; transition: height 0.35s ease; }
+#st-letterbox div:first-child { top: 0; }
+#st-letterbox div:last-child { bottom: 0; }
+#st-letterbox.on div { height: 11vh; }
+#st-peek { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+#st-peek[hidden] { display: none; }
+#st-peek.peek-L { background: repeating-linear-gradient(180deg, rgba(20,26,34,0.96) 0 22px, rgba(20,26,34,0) 22px 34px);
+  -webkit-mask: radial-gradient(ellipse 60% 40% at 50% 45%, #000 0, #000 55%, #000 100%); }
+#st-peek.peek-D { background: linear-gradient(180deg, rgba(40,28,18,0.97) 0 30%, rgba(0,0,0,0) 38%, rgba(0,0,0,0) 85%, rgba(0,0,0,0.8) 100%); }
+#st-peek.peek-T { background: radial-gradient(ellipse 45% 35% at 50% 50%, rgba(0,0,0,0) 60%, rgba(40,52,30,0.97) 100%); }
