@@ -492,6 +492,12 @@ export class Stealth {
     this.g = null;
     this.input = { mx: 0, my: 0 };
     this.music = music;
+    this.cam = { yaw: 0, tilt: 0, zoom: 1, manual: false, override: 0 };
+    try {
+      this.cam.manual = localStorage.getItem('vrmviewer.stealthCamManual') === '1';
+    } catch {
+      /* ignore */
+    }
     this.bindUI();
   }
 
@@ -848,7 +854,9 @@ export class Stealth {
     Object.assign(S, { move: 0, crouch: 0, wall: 0, chop: -1, aim: 0, recoil: 0, dead: -1, cheer: 0, flashT: 0, props: [['rightHand', 'gun']], hold: 0, drag: 0, climb: 0 });
     c.setMotion(SNEAK_MOTION);
     document.body.classList.add('in-battle', 'in-stealth');
-    for (const id of ['st-hud', 'st-pad', 'st-radar']) $(id).hidden = false;
+    for (const id of ['st-hud', 'st-pad', 'st-radar', 'st-touch']) $(id).hidden = false;
+    this.cam.override = 0;
+    this.renderCamBtn();
     $('st-result').hidden = true;
     $('st-mute').textContent = isMuted() ? '🔇' : '🔊';
     const help = $('st-help');
@@ -1170,7 +1178,7 @@ export class Stealth {
     if (c.partnerVrm && c.partnerVrm()) c.partnerVrm().scene.visible = true;
     c.controls.enabled = true;
     document.body.classList.remove('in-battle', 'in-stealth');
-    for (const id of ['st-hud', 'st-pad', 'st-radar', 'st-result', 'st-help', 'st-say', 'st-phase', 'st-boss', 'sh-talk', 'st-scope', 'st-peek']) $(id).hidden = true;
+    for (const id of ['st-hud', 'st-pad', 'st-radar', 'st-result', 'st-help', 'st-say', 'st-phase', 'st-boss', 'sh-talk', 'st-scope', 'st-peek', 'st-touch']) $(id).hidden = true;
     $('st-letterbox').classList.remove('on');
     $('st-marks').innerHTML = '';
     c.onExit();
@@ -1241,6 +1249,58 @@ export class Stealth {
     tap('st-shoot', () => this.shoot());
     tap('st-hide', () => this.toggleDisguise());
     tap('st-weapon', () => this.nextWeapon());
+    {
+      // swipe anywhere on the screen to move the camera; pinch to zoom; double tap to reset
+      const el = $('st-touch');
+      const ptrs = new Map();
+      let pinch = 0;
+      let lastTap = 0;
+      el.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        el.setPointerCapture && el.setPointerCapture(e.pointerId);
+        if (ptrs.size === 2) {
+          const [a, b] = [...ptrs.values()];
+          pinch = Math.hypot(a.x - b.x, a.y - b.y);
+        }
+        const now = performance.now();
+        if (ptrs.size === 1 && now - lastTap < 280) this.resetCam();
+        lastTap = now;
+      });
+      el.addEventListener('pointermove', (e) => {
+        const p = ptrs.get(e.pointerId);
+        if (!p) return;
+        const dx = e.clientX - p.x;
+        const dy = e.clientY - p.y;
+        p.x = e.clientX;
+        p.y = e.clientY;
+        if (ptrs.size >= 2) {
+          const [a, b] = [...ptrs.values()];
+          const d = Math.hypot(a.x - b.x, a.y - b.y);
+          if (pinch > 0) this.cam.zoom = clamp(this.cam.zoom * (pinch / d), 0.45, 1.6);
+          pinch = d;
+          return;
+        }
+        this.cam.yaw -= dx * 0.008;
+        this.cam.tilt = clamp(this.cam.tilt + dy * 0.004, -0.5, 1);
+        if (Math.abs(dx) + Math.abs(dy) > 2) this.cam.override = 3;
+      });
+      const up = (e) => {
+        ptrs.delete(e.pointerId);
+        if (ptrs.size < 2) pinch = 0;
+      };
+      el.addEventListener('pointerup', up);
+      el.addEventListener('pointercancel', up);
+    }
+    $('st-camauto').addEventListener('click', () => {
+      this.cam.manual = !this.cam.manual;
+      try {
+        localStorage.setItem('vrmviewer.stealthCamManual', this.cam.manual ? '1' : '0');
+      } catch {
+        /* ignore */
+      }
+      this.renderCamBtn();
+    });
     tap('st-sfire', () => this.fireSniper());
     tap('st-sexit', () => this.exitScope());
     tap('st-szoom', () => {
@@ -1294,6 +1354,15 @@ export class Stealth {
       setMuted(!isMuted());
       $('st-mute').textContent = isMuted() ? '🔇' : '🔊';
     });
+  }
+
+  resetCam() {
+    Object.assign(this.cam, { yaw: 0, tilt: 0, zoom: 1, override: 0 });
+    sfx.pop();
+  }
+
+  renderCamBtn() {
+    $('st-camauto').textContent = this.cam.manual ? '🎥手動' : '🎥自動';
   }
 
   say(text, sec = 2) {
@@ -2214,6 +2283,7 @@ export class Stealth {
     g.t += dt;
     g.sayCd -= dt;
     g.cool -= dt;
+    this.cam.override -= dt;
     if (g.scope) {
       g.scope.cool -= dt;
       this.input.mx = this.input.my = 0;
@@ -2270,7 +2340,8 @@ export class Stealth {
       this.setActionButton(a);
       return;
     }
-    let mv = new THREE.Vector3(this.input.mx, 0, -this.input.my); // screen up = -Z
+    // screen up = away from the camera (the camera can be swung round with a swipe)
+    let mv = new THREE.Vector3(this.input.mx, 0, -this.input.my).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.cam.yaw);
     const amt = Math.min(1, mv.length());
     if (g.over || g.clear || g.chopT >= 0) mv.set(0, 0, 0);
     const run = amt > 0.85 && !g.crouch && !g.disguise && !g.hold && !g.drag;
@@ -2926,14 +2997,14 @@ export class Stealth {
       look = want.clone().addScaledVector(out, 4 * u).setY(want.y - (sp.kind === 'D' ? -0.1 : 0.35) * u);
       fov = 70;
       rate = 12;
-    } else if (g.climb) {
+    } else if (g.climb && !(this.cam.manual || this.cam.override > 0)) {
       // from behind and a little to the side, looking up the ladder
       const side = new THREE.Vector3(Math.cos(g.climb.yaw), 0, -Math.sin(g.climb.yaw));
       want = g.climb.bottom.clone().addScaledVector(fwd, -4.2 * u).addScaledVector(side, 1.2 * u).setY(g.pos.y + 2.2 * u);
       look = head.clone().setY(head.y + 0.4 * u);
       fov = 55;
       rate = 5;
-    } else if (g.wall) {
+    } else if (g.wall && !(this.cam.manual || this.cam.override > 0)) {
       // back to the wall: a low camera that looks along the wall, to peek round the corner
       const n = g.wall.n;
       const along = new THREE.Vector3().crossVectors(n, new THREE.Vector3(0, 1, 0)).multiplyScalar(g.wallLook || 1);
@@ -2941,7 +3012,7 @@ export class Stealth {
       look = g.pos.clone().addScaledVector(along, 2.8 * u).setY(g.pos.y + 1.0 * u);
       fov = 60;
       rate = 5;
-    } else if (g.elev && Math.abs(g.elev.h - g.elev.target) > 1e-3 && this.tile(...this.cellAt(g.pos.x, g.pos.z)) === 'v') {
+    } else if (!(this.cam.manual || this.cam.override > 0) && g.elev && Math.abs(g.elev.h - g.elev.target) > 1e-3 && this.tile(...this.cellAt(g.pos.x, g.pos.z)) === 'v') {
       // a wide shot from below while the elevator moves
       want = g.pos.clone().add(new THREE.Vector3(-3.5 * u, 0, 5.5 * u)).setY(2.2 * u + g.pos.y * 0.5);
       look = head;
@@ -2950,10 +3021,16 @@ export class Stealth {
     } else {
       // high three-quarter view, closer indoors, tighter while you hold someone or in an alert
       look = g.pos.clone().addScaledVector(fwd, 0.8 * u);
-      let off = portrait ? new THREE.Vector3(0, 15, 8.5) : new THREE.Vector3(0, 11, 7);
+      const cm = this.cam;
+      // swipe: left/right swings round, up/down tilts between high and low, pinch zooms
+      const dist = portrait ? 17.3 : 13;
+      const elev = clamp(1.05 - cm.tilt * 0.75, 0.25, 1.4); // angle above the horizon
+      let off = new THREE.Vector3(0, Math.sin(elev) * dist, Math.cos(elev) * dist).applyAxisAngle(new THREE.Vector3(0, 1, 0), cm.yaw);
+      off.multiplyScalar(cm.zoom);
       if (g.map.indoor) off.multiplyScalar(0.8);
-      if (g.hold || g.drag) off.multiplyScalar(0.6);
-      if (g.phase === 'alert') off.multiplyScalar(0.85);
+      if ((g.hold || g.drag) && !cm.manual) off.multiplyScalar(0.6);
+      if (g.phase === 'alert' && !cm.manual) off.multiplyScalar(0.85);
+      if (elev < 0.6) look.y += (0.6 - elev) * 1.5 * u;
       want = look.clone().add(off.multiplyScalar(u));
       rate = 6;
     }
