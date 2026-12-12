@@ -1,3 +1,4 @@
+<meta charset="utf-8">
 <title>ブレイヴ・クラウン</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
@@ -14,13 +15,15 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font);displ
 canvas{display:block;width:100%;max-width:100%;aspect-ratio:512/448;image-rendering:pixelated;background:#000;border-radius:3px;box-shadow:0 0 0 2px #24214a,0 12px 40px #000c}
 .hint{font-size:13px;color:var(--dim);text-align:center;letter-spacing:.04em;line-height:1.6;margin:0}
 .hint b{color:var(--fg);font-weight:normal}
-#pad{display:none;width:100%;max-width:520px;justify-content:space-between;align-items:center;user-select:none;-webkit-user-select:none;touch-action:none}
-.dpad{display:grid;grid-template-columns:repeat(3,56px);grid-template-rows:repeat(3,56px);gap:4px}
-.ab{display:flex;gap:14px;align-items:center}
+#pad{display:none;width:100%;max-width:520px;box-sizing:border-box;padding:0 4px;gap:8px;justify-content:space-between;align-items:center;user-select:none;-webkit-user-select:none;touch-action:none}
+.dpad{display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,52px);gap:4px;flex:none}
+.abw{display:flex;flex-direction:column;align-items:flex-end;gap:10px}.sm{display:flex;gap:12px}.ab{display:flex;gap:14px;align-items:center}
+#pad .round.mini{width:48px;height:48px;font-size:14px}
 #pad button{font-family:var(--font);font-size:18px;color:var(--fg);background:var(--pad);border:2px solid var(--pad-hi);border-radius:10px;touch-action:none}
 #pad button:active,#pad button.on{background:var(--pad-hi)}
 #pad .round{width:68px;height:68px;border-radius:50%}
 #pad .a{color:var(--gold)}
+@media (max-width:400px){.dpad{grid-template-columns:repeat(3,46px);grid-template-rows:repeat(3,46px)}#pad .round{width:60px;height:60px}#pad .round.mini{width:42px;height:42px}.ab{gap:10px}}
 @media (pointer:coarse){#pad{display:flex}.hint.keys{display:none}#wrap{max-width:100%}}
 </style>
 
@@ -32,7 +35,7 @@ canvas{display:block;width:100%;max-width:100%;aspect-ratio:512/448;image-render
     <button data-k="left" aria-label="左">◀</button><span></span><button data-k="right" aria-label="右">▶</button>
     <span></span><button data-k="down" aria-label="下">▼</button><span></span>
   </div>
-  <div class="ab"><button class="round" data-k="repeat" aria-label="くりかえす" style="font-size:14px;width:46px;height:46px">R</button><button class="round" data-k="speed" aria-label="倍速" style="font-size:14px;width:46px;height:46px">≫</button><button class="round" data-k="cancel">B</button><button class="round a" data-k="ok">A</button></div>
+  <div class="abw"><div class="sm"><button class="round mini" data-k="repeat" aria-label="くりかえす">R</button><button class="round mini" data-k="speed" aria-label="倍速">≫</button></div><div class="ab"><button class="round" data-k="cancel">B</button><button class="round a" data-k="ok">A</button></div></div>
 </div>
 
 <!-- engine modules (order matters) -->

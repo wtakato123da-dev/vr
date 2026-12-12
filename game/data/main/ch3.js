@@ -469,7 +469,7 @@ E.ev_c3_article=[
 
 /* ================================================================ C3-07 栞神殿 1F（索引）・2F（原典書庫） */
 // index letter tiles (あいうえ on the four index plates; the door itself is 「お」)
-const LET={あ:13,い:17,う:11,え:15};
+const LET={'あ':13,'い':17,'う':11,'え':15};
 for(const ch in LET){D.tilesets.ts_shrine.tiles[ch]={under:'o',noEnc:true,draw:(g,x,y)=>{g.font='bold 18px '+G.FF;g.textAlign='center';g.textBaseline='middle';
   g.fillStyle='rgba(30,20,60,.55)';g.fillText(ch,x+17,y+17);g.fillStyle='#fff6c8';g.fillText(ch,x+16,y+16);g.textAlign='left';}};}
 D.maps.shrine_1f.tileIf=[...(D.maps.shrine_1f.tileIf||[]),{if:true,tiles:Object.entries(LET).map(([c,x])=>[x,9,c])}];
