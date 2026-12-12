@@ -50,3 +50,4 @@
 - Battle repeat: R key / pad R → repeat the character's last action (LASTACT in battle.js; re-targets if the old target died; checks MP/items/silence). Hint line shown on the command window.
 - Menu そうだん (data/main/hint.js): party member names the place of the next main-story step (STEPS lists per chapter; event/map located at runtime).
 - Gold: D.rules.goldMul 1.3 → 2.
+- Mobile: landscape layout (dpad left / buttons right of the canvas, CSS in index.html); portrait shows #rot overlay (try fullscreen+orientation lock, or 縦のまま遊ぶ).
