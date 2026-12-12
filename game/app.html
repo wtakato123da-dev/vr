@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ja"><head>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#07060f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta charset="utf-8">
+<title>ブレイヴ・クラウン</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
+<style>
+/* Layout: one centered 512x448 game screen (SNES 8:7), hint strip and touch pad below. Single dark look by design. */
+:root{
+  --bg:#07060f; --fg:#d8d4f0; --dim:#8a84b0; --pad:#1c1a33; --pad-hi:#34306a; --gold:#f0c84a;
+  --font:"DotGothic16","Hiragino Kaku Gothic ProN","Yu Gothic",monospace;
+  color-scheme:dark;
+}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font);display:flex;flex-direction:column;align-items:center;gap:10px;box-sizing:border-box;padding-block:12px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+#wrap{width:100%;max-width:min(1024px,calc((100dvh - 64px) * 512 / 448))}
+canvas{display:block;width:100%;max-width:100%;aspect-ratio:512/448;image-rendering:pixelated;background:#000;border-radius:3px;box-shadow:0 0 0 2px #24214a,0 12px 40px #000c}
+.hint{font-size:13px;color:var(--dim);text-align:center;letter-spacing:.04em;line-height:1.6;margin:0}
+.hint b{color:var(--fg);font-weight:normal}
+#pad{display:none;width:100%;max-width:520px;box-sizing:border-box;padding:0 4px;gap:8px;justify-content:space-between;align-items:center;user-select:none;-webkit-user-select:none;touch-action:none}
+.dpad{display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,52px);gap:4px;flex:none}
+.abw{display:flex;flex-direction:column;align-items:flex-end;gap:10px}.sm{display:flex;gap:12px}.ab{display:flex;gap:14px;align-items:center}
+#pad .round.mini{width:48px;height:48px;font-size:14px}
+#pad button{font-family:var(--font);font-size:18px;color:var(--fg);background:var(--pad);border:2px solid var(--pad-hi);border-radius:10px;touch-action:none}
+#pad button:active,#pad button.on{background:var(--pad-hi)}
+#pad .round{width:68px;height:68px;border-radius:50%}
+#pad .a{color:var(--gold)}
+@media (max-width:400px){.dpad{grid-template-columns:repeat(3,46px);grid-template-rows:repeat(3,46px)}#pad .round{width:60px;height:60px}#pad .round.mini{width:42px;height:42px}.ab{gap:10px}}
+@media (pointer:coarse){#pad{display:flex}.hint.keys{display:none}#wrap{max-width:100%}}
+
+@media (pointer:coarse) and (orientation:landscape){
+  body{--cw:min(calc((100dvh - 8px) * 1.142857),calc(100vw - 250px));--side:calc((100vw - var(--cw)) / 2);--cell:clamp(34px,calc((var(--side) - 24px) / 3.3),56px);--rb:clamp(44px,calc((var(--side) - 30px) / 2.25),70px);
+    padding:4px;gap:0;justify-content:center}
+  #wrap{width:var(--cw);max-width:none;height:auto;aspect-ratio:512/448}
+  canvas{width:100%;height:auto}
+  #pad{position:fixed;inset:0;max-width:none;pointer-events:none;justify-content:space-between;align-items:center;
+    padding:0 max(8px,env(safe-area-inset-right,0px)) 0 max(8px,env(safe-area-inset-left,0px))}
+  #pad>*{pointer-events:auto}
+  .dpad{grid-template-columns:repeat(3,var(--cell));grid-template-rows:repeat(3,var(--cell))}
+  #pad .round{width:var(--rb);height:var(--rb)}
+  #pad .round.mini{width:calc(var(--rb) * .7);height:calc(var(--rb) * .7)}
+  .ab{gap:8px}.abw{gap:8px}
+  .hint{display:none}
+  html,body{overflow:hidden}
+  #musicBtn{position:fixed!important;top:6px;right:max(8px,env(safe-area-inset-right,0px));margin:0!important;font-size:12px!important;padding:4px 8px!important;z-index:5}
+}
+#rot{display:none;position:fixed;inset:0;z-index:50;background:rgba(7,6,15,.94);flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;padding:24px;box-sizing:border-box}
+#rot .ico{font-size:56px;animation:tilt 1.6s ease-in-out infinite}
+@keyframes tilt{0%,20%{transform:rotate(0)}50%,80%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
+#rot button{font-family:var(--font);font-size:16px;color:var(--fg);background:var(--pad);border:2px solid var(--pad-hi);border-radius:10px;padding:10px 18px}
+#rot button.go{color:var(--gold)}
+@media (pointer:coarse) and (orientation:portrait){body:not(.portrait-ok) #rot{display:flex}}
+</style>
+
+<div id="rot" role="dialog" aria-label="横画面のおすすめ"><div class="ico">📱</div><div>スマホは <b>横向き</b> で遊んでね</div>
+<button class="go" id="rotGo">横画面にする</button><button id="rotNo">縦のまま遊ぶ</button></div>
+<script>
+(function(){const go=document.getElementById('rotGo'),no=document.getElementById('rotNo');
+go.addEventListener('click',async()=>{try{const el=document.documentElement;if(!document.fullscreenElement&&el.requestFullscreen)await el.requestFullscreen();await screen.orientation.lock('landscape');}catch(e){go.textContent='端末を横に回してください';}});
+no.addEventListener('click',()=>document.body.classList.add('portrait-ok'));})();
+</script>
+<div id="wrap"><canvas id="scr" width="512" height="448" aria-label="ゲーム画面"></canvas></div>
+<p class="hint keys"><b>矢印/WASD</b> 移動・選択　<b>Z / Enter</b> 決定・話す　<b>X / Esc</b> キャンセル・メニュー　<b>Shift</b> ダッシュ　<b>Q/E</b> キャラ切替　<b>M</b> 音　<b>F</b> 倍速　<b>R</b> くりかえす（戦闘）</p>
+<div id="pad" aria-label="タッチ操作">
+  <div class="dpad">
+    <span></span><button data-k="up" aria-label="上">▲</button><span></span>
+    <button data-k="left" aria-label="左">◀</button><span></span><button data-k="right" aria-label="右">▶</button>
+    <span></span><button data-k="down" aria-label="下">▼</button><span></span>
+  </div>
+  <div class="abw"><div class="sm"><button class="round mini" data-k="repeat" aria-label="くりかえす">R</button><button class="round mini" data-k="speed" aria-label="倍速">≫</button></div><div class="ab"><button class="round" data-k="cancel">B</button><button class="round a" data-k="ok">A</button></div></div>
+</div>
+
+<!-- engine modules (order matters) -->
+<script src="js/core.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/sprites.js"></script>
+<script src="js/art.js"></script>
+<script src="js/tiles.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/systems.js"></script>
+<script src="js/field.js"></script>
+<script src="js/events.js"></script>
+<script src="js/battle.js"></script>
+<script src="js/menus.js"></script>
+<script src="js/music_ui.js"></script>
+<script src="js/scenes.js"></script>
+<script src="js/debug.js"></script>
+<!-- content pack manifest: lists the data files of each pack; boot.js loads the selected pack in order -->
+<script src="data/manifest.js"></script>
+<script src="js/boot.js"></script>
+
+<script>if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
+</html>

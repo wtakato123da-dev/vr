@@ -51,3 +51,4 @@
 - Menu そうだん (data/main/hint.js): party member names the place of the next main-story step (STEPS lists per chapter; event/map located at runtime).
 - Gold: D.rules.goldMul 1.3 → 2.
 - Mobile: landscape layout (dpad left / buttons right of the canvas, CSS in index.html); portrait shows #rot overlay (try fullscreen+orientation lock, or 縦のまま遊ぶ).
+- App (PWA): `python3 tools/build_app.py` regenerates game/app.html (doctype+viewport+manifest+SW register) and game/sw.js (offline cache, versioned by content hash). Re-run after any game change. Manifest: fullscreen + landscape. Root index.html redirects to game/app.html for GitHub Pages.
