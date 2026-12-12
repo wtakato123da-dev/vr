@@ -47,3 +47,6 @@
 - Hidden awakening `data/main/kaikou.js` (keep secret from player): after f_c6_title, a successful ひらく at ≤25% HP (or 3rd successful ひらく) sets f_kaikou with an isekai-style SYSTEM window; adds しおり skill かきかえる (swap HP% between Shiori and one enemy, 1/battle; bosses lose at most 30% max HP).
 - Game speed: F key / ≫ pad button / コンフィグ「ゲーム倍速」 cycles ×1/×2/×3 (G.timeScale, saved in localStorage 'gameSpeed'); input repeat uses real dt.
 - Config カーソル位置 記憶/初期化 (st.config.cursor='memory'): battle remembers per-character last command, skill per command, item, enemy target (CMEM in battle.js, session-only).
+- Battle repeat: R key / pad R → repeat the character's last action (LASTACT in battle.js; re-targets if the old target died; checks MP/items/silence). Hint line shown on the command window.
+- Menu そうだん (data/main/hint.js): party member names the place of the next main-story step (STEPS lists per chapter; event/map located at runtime).
+- Gold: D.rules.goldMul 1.3 → 2.

@@ -67,7 +67,7 @@ G.cycleSpeed=()=>{const i=G.speeds.indexOf(G.timeScale);G.setSpeed(G.speeds[(i+1
 const held={},pressed={},rep={};
 const KEYMAP={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',
   KeyZ:'ok',Enter:'ok',Space:'ok',NumpadEnter:'ok',KeyX:'cancel',Escape:'cancel',Backspace:'cancel',
-  ShiftLeft:'run',ShiftRight:'run',KeyQ:'prev',PageUp:'prev',KeyE:'next',PageDown:'next',KeyC:'menu'};
+  ShiftLeft:'run',ShiftRight:'run',KeyQ:'prev',PageUp:'prev',KeyE:'next',PageDown:'next',KeyC:'menu',KeyR:'repeat'};
 const I=G.input={held,pressed,
   press(k){if(!held[k]){pressed[k]=true;rep[k]=0;}held[k]=true;if(G.audio)G.audio.init();},
   release(k){held[k]=false;},

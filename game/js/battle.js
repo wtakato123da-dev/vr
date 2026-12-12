@@ -672,15 +672,27 @@ function statusTick(dt){
   }
 }
 /* ---------- command menu ---------- */
-const CMEM={};const memOn=()=>G.state&&G.state.config.cursor==='memory';const cmem=u=>CMEM[u.id]||(CMEM[u.id]={sk:{}});
+const CMEM={},LASTACT={};
+function lastLabel(u){const L=LASTACT[u.id];if(!L)return null;const a=L.act;return a.type==='attack'?'たたかう':a.type==='defend'?'ぼうぎょ':a.type==='row'?'列移動':a.type==='skill'?(D.skills[a.skill]||{}).name:a.type==='item'?SYS().nameOf(a.item):null;}
+function repeatLast(u){const B=BT.B,L=LASTACT[u.id];if(!L)return false;const a=L.act;
+  if(a.type==='skill'){const sk=D.skills[a.skill];if(!sk||u.mp<skillMp(u,sk))return false;const known=SYS().commandsOf(u.ch).some(k=>{const cd=D.commands[k]||{};return cd.skill===a.skill||SYS().skillsForCommand(u.ch,k).some(x=>x.id===a.skill);});if(!known)return false;
+    if(u.status.silence&&sk.cat&&sk.cat!=='shiori'&&SYS().commandsOf(u.ch).some(k=>(D.commands[k]||{}).kind==='spells'&&SYS().skillsForCommand(u.ch,k).some(x=>x.id===a.skill)))return false;if(a.skill==='t_hiraku'&&!B.shioriSnap)return false;}
+  if(a.type==='item'&&!SYS().count(a.item))return false;
+  const tg=L.tg;let targets;const E=liveEnemies(),H=liveHeroes();
+  if(tg==='none')targets=[];else if(tg==='self')targets=[u];else if(tg==='everyone')targets=[...H,...E];else if(tg==='enemies')targets=E.slice();else if(tg==='allies'||tg==='allAllies')targets=H.slice();
+  else if(tg==='dead'){const dd=B.heroes.filter(h=>!alive(h)&&!h.status.petrify);targets=dd.includes(L.t)?[L.t]:dd.slice(0,1);}
+  else{const side=L.t&&L.t.side==='hero'?'hero':'enemy';const list=side==='enemy'?E:H;if(L.all)targets=list.slice();else if(L.t&&list.includes(L.t))targets=[L.t];else if(side==='enemy')targets=list.slice(0,1);else{let lo=list[0];for(const x of list)if(x.hp/x.mhp<lo.hp/lo.mhp)lo=x;targets=lo?[lo]:[];}}
+  if(tg!=='none'&&!targets.length)return false;
+  G.sfx('ok');queueHero(u,{...a,targets,all:L.all,tgt:tg,repeat:true});return true;}const memOn=()=>G.state&&G.state.config.cursor==='memory';const cmem=u=>CMEM[u.id]||(CMEM[u.id]={sk:{}});
 function openCmd(u){const B=BT.B;const nc=SYS().commandsOf(u.ch).length;B.cmd={u,stage:'main',sel:memOn()&&cmem(u).cmd!=null?Math.min(cmem(u).cmd,nc-1):(u._lastCmd||0),cmds:SYS().commandsOf(u.ch)};u.tox=-20;G.sfx('cur');}
 function closeCmd(){const B=BT.B;if(B&&B.cmd){B.cmd.u.tox=0;B.cmd=null;}}
-function queueHero(u,act){u.queued=true;BT.B.queue.push({src:u,...act});const c=BT.B.cmd;if(c){c.u._lastCmd=c.sel;const m=cmem(c.u);m.cmd=c.sel;if(c.cmdId&&c.ssel!=null&&(c.prev==='skills'||c.stage==='skills'))m.sk[c.cmdId]=c.ssel;if(c.items&&c.isel!=null&&(c.prev==='items'||c.stage==='items'))m.item=c.items[c.isel];if(c.stage==='target'&&c.side==='enemy'&&!c.all)m.tgt=c.tsel;}closeCmd();}
+function queueHero(u,act){if(act&&act.type!=='flee'&&!act.repeat)LASTACT[u.id]={act:{...act,targets:undefined},tg:act.tgt||(act.type==='defend'||act.type==='row'?'none':'enemy'),all:!!act.all,t:(act.targets||[])[0],sel:BT.B.cmd?BT.B.cmd.sel:0};u.queued=true;BT.B.queue.push({src:u,...act});const c=BT.B.cmd;if(c){c.u._lastCmd=c.sel;const m=cmem(c.u);m.cmd=c.sel;if(c.cmdId&&c.ssel!=null&&(c.prev==='skills'||c.stage==='skills'))m.sk[c.cmdId]=c.ssel;if(c.items&&c.isel!=null&&(c.prev==='items'||c.stage==='items'))m.item=c.items[c.isel];if(c.stage==='target'&&c.side==='enemy'&&!c.all)m.tgt=c.tsel;}closeCmd();}
 function cmdUpdate(){
   const B=BT.B,c=B.cmd,u=c.u;
   if(c.stage==='main'){
     const n=c.cmds.length,cols=n>5?2:1;c.sel=ui().nav(U.clamp(c.sel,0,n-1),n,cols);
     if(G.P('cancel')){const others=B.heroes.filter(x=>x!==u&&!x.guest&&canAct(x)&&x.atb>=100&&!x.queued&&!x.status.confuse&&!x.status.berserk);if(others.length){u.tox=0;B.ready=B.ready.filter(x=>x!==others[0]);B.ready.push(u);openCmd(others[0]);}return;}
+    if(G.P('repeat')){if(!repeatLast(u))G.sfx('no');return;}
     if(G.P('ok')){
       const id=c.cmds[c.sel],cd=D.commands[id]||{};
       if(cd.kind==='attack'){G.sfx('ok');beginTarget(c,{type:'attack'},'enemy');}
@@ -858,7 +870,8 @@ function drawCmd(ctx,B,wy){drawShiori(ctx,B);
     c.cmds.forEach((k,i)=>{const cd=D.commands[k]||{};const x=40+(i%cols)*cw,y=wy+8+Math.floor(i/cols)*26;
       const dis=(cd.kind==='flee'&&!B.canFlee)||((cd.kind==='spells'||cd.kind==='summon')&&(u.status.silence||!SYS().skillsForCommand(u.ch,k).length));
       T.fit(cd.name||k,x,y,cw-36,dis?'#8890b0':'#fff');});
-    if(c.stage==='main')T.hand(12+(c.sel%cols)*cw,wy+8+Math.floor(c.sel/cols)*26);}
+    if(c.stage==='main')T.hand(12+(c.sel%cols)*cw,wy+8+Math.floor(c.sel/cols)*26);
+    const ll=lastLabel(u);if(ll&&c.stage==='main')T.fit('R：くりかえす（'+ll+'）',16,wy+Math.max(152,rows*26+24)-30,ww-20,'#ffe890',13);}
   if(c.stage==='skills'||(c.stage==='target'&&c.prev==='skills')){
     T.win(0,wy-8,330,152);const top=Math.max(0,Math.floor(c.ssel/2)-2)*2;
     c.list.slice(top,top+8).forEach((s,k)=>{const i=top+k;const sk=D.skills[s.id],x=36+(i%2)*150,y=wy+8+Math.floor(k/2)*24;const mp=skillMp(u,sk);const sdis=u.mp<mp||(s.id==='t_hiraku'&&(!B.shioriSnap||(B.shioriUsed||0)>=(SYS().countAll('a_goldmark')?2:1)));T.fit(sk.name,x,y,96,sdis?'#8890b0':'#fff');T.txt(String(mp),x+122,y,'#c8d0ff',F16,'right');});

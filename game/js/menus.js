@@ -43,9 +43,9 @@ function pickChar(o={}){
   return push(w);
 }
 /* ---------- main menu ---------- */
-const MAIN=[['item','どうぐ'],['skill','まほう'],['equip','そうび'],['gem',null],['job','ジョブ'],['ability','アビリティ'],['status','ステータス'],['order','ならびかえ'],['notes','きろく'],['config','コンフィグ'],['save','セーブ']];
+const MAIN=[['item','どうぐ'],['skill','まほう'],['equip','そうび'],['gem',null],['job','ジョブ'],['ability','アビリティ'],['status','ステータス'],['order','ならびかえ'],['notes','きろく'],['hint','そうだん'],['config','コンフィグ'],['save','セーブ']];
 function mainItems(){return MAIN.filter(([k])=>{
-  if(k==='gem'&&D.config.noGems)return false;if(k==='job'&&(D.config.noJobs||!S().jobs.length))return false;if(k==='ability'&&D.config.noJobs)return false;if(k==='notes'&&!S().notes.length)return false;return true;}).map(([k,l])=>[k,G.T('menu_'+k,l)]);}
+  if(k==='gem'&&D.config.noGems)return false;if(k==='job'&&(D.config.noJobs||!S().jobs.length))return false;if(k==='ability'&&D.config.noJobs)return false;if(k==='notes'&&!S().notes.length)return false;if(k==='hint'&&(!G.hint||D.config.noHint))return false;return true;}).map(([k,l])=>[k,G.T('menu_'+k,l)]);}
 function canSave(){const M=G.field.map;return !!(G.field.onSave||(M&&M.def.save)||D.config.saveAnywhere||(G.debug&&G.debug.on));}
 function drawPartyPanel(){
   T().win(8,8,360,H-16);
@@ -81,6 +81,7 @@ async function choose(w,sel){w.active=false;const c=await pickChar({drawBase:()=
 async function sub(k,w){
   if(k==='item')return itemScreen();
   if(k==='notes')return notesScreen();
+  if(k==='hint'){close(w);return G.hint&&G.hint();}
   if(k==='config')return configScreen();
   if(k==='order')return orderScreen();
   if(k==='save')return saveMenu('save');
