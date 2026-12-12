@@ -672,9 +672,10 @@ function statusTick(dt){
   }
 }
 /* ---------- command menu ---------- */
-function openCmd(u){const B=BT.B;B.cmd={u,stage:'main',sel:u._lastCmd||0,cmds:SYS().commandsOf(u.ch)};u.tox=-20;G.sfx('cur');}
+const CMEM={};const memOn=()=>G.state&&G.state.config.cursor==='memory';const cmem=u=>CMEM[u.id]||(CMEM[u.id]={sk:{}});
+function openCmd(u){const B=BT.B;const nc=SYS().commandsOf(u.ch).length;B.cmd={u,stage:'main',sel:memOn()&&cmem(u).cmd!=null?Math.min(cmem(u).cmd,nc-1):(u._lastCmd||0),cmds:SYS().commandsOf(u.ch)};u.tox=-20;G.sfx('cur');}
 function closeCmd(){const B=BT.B;if(B&&B.cmd){B.cmd.u.tox=0;B.cmd=null;}}
-function queueHero(u,act){u.queued=true;BT.B.queue.push({src:u,...act});if(BT.B.cmd)BT.B.cmd.u._lastCmd=BT.B.cmd.sel;closeCmd();}
+function queueHero(u,act){u.queued=true;BT.B.queue.push({src:u,...act});const c=BT.B.cmd;if(c){c.u._lastCmd=c.sel;const m=cmem(c.u);m.cmd=c.sel;if(c.cmdId&&c.ssel!=null&&(c.prev==='skills'||c.stage==='skills'))m.sk[c.cmdId]=c.ssel;if(c.items&&c.isel!=null&&(c.prev==='items'||c.stage==='items'))m.item=c.items[c.isel];if(c.stage==='target'&&c.side==='enemy'&&!c.all)m.tgt=c.tsel;}closeCmd();}
 function cmdUpdate(){
   const B=BT.B,c=B.cmd,u=c.u;
   if(c.stage==='main'){
@@ -683,9 +684,9 @@ function cmdUpdate(){
     if(G.P('ok')){
       const id=c.cmds[c.sel],cd=D.commands[id]||{};
       if(cd.kind==='attack'){G.sfx('ok');beginTarget(c,{type:'attack'},'enemy');}
-      else if(cd.kind==='spells'||cd.kind==='list'||cd.kind==='summon'){const list=SYS().skillsForCommand(u.ch,id);if(!list.length)return G.sfx('no');if(u.status.silence&&cd.kind!=='list'){G.sfx('no');showMsg('魔法を ふうじられている！',.9);return;}G.sfx('ok');c.stage='skills';c.list=list;c.ssel=0;c.cmdId=id;}
+      else if(cd.kind==='spells'||cd.kind==='list'||cd.kind==='summon'){const list=SYS().skillsForCommand(u.ch,id);if(!list.length)return G.sfx('no');if(u.status.silence&&cd.kind!=='list'){G.sfx('no');showMsg('魔法を ふうじられている！',.9);return;}G.sfx('ok');c.stage='skills';c.list=list;c.ssel=memOn()?Math.min(cmem(u).sk[id]||0,list.length-1):0;c.cmdId=id;}
       else if(cd.kind==='skill'){const sk=D.skills[cd.skill];if(!sk)return G.sfx('no');if(u.mp<skillMp(u,sk))return G.sfx('no');G.sfx('ok');beginTarget(c,{type:'skill',skill:cd.skill},sk.target||'enemy');}
-      else if(cd.kind==='item'){const items=battleItems();if(!items.length)return G.sfx('no');G.sfx('ok');c.stage='items';c.isel=0;c.items=items;}
+      else if(cd.kind==='item'){const items=battleItems();if(!items.length)return G.sfx('no');G.sfx('ok');c.stage='items';c.isel=memOn()?Math.max(0,items.indexOf(cmem(u).item)):0;c.items=items;}
       else if(cd.kind==='defend'){G.sfx('ok');queueHero(u,{type:'defend'});}
       else if(cd.kind==='row'){G.sfx('ok');queueHero(u,{type:'row'});}
       else if(cd.kind==='flee'){if(!B.canFlee){G.sfx('no');showMsg('にげられない！',.9);return;}G.sfx('ok');queueHero(u,{type:'flee'});}
@@ -731,6 +732,7 @@ function beginTarget(c,act,tg,allOk){
   c.side=tg==='enemy'||tg==='enemies'?'enemy':'hero';c.canSwitch=tg==='enemy'||tg==='ally'||tg==='any';
   if(tg==='self'){queueHero(c.u,{...act,targets:[c.u]});return;}
   if(tg==='everyone'){queueHero(c.u,{...act,targets:[...liveHeroes(),...liveEnemies()]});return;}
+  if(c.side==='enemy'&&memOn()&&cmem(c.u).tgt!=null)c.tsel=Math.min(cmem(c.u).tgt,liveEnemies().length-1);
   if(tg==='ally'){const L=liveHeroes();let lo=0;L.forEach((x,i)=>{if(x.hp/x.mhp<L[lo].hp/L[lo].mhp)lo=i;});c.tsel=lo;}
   if(c.dead&&!targetList('hero').length){G.sfx('no');c.stage=c.prev;}
 }
