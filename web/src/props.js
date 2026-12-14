@@ -59,6 +59,16 @@ export function makeProp(type, side) {
     flash.visible = false;
     flash.name = 'flash';
     g.add(flash);
+  } else if (type === 'pipe') {
+    const steel = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, metalness: 0.85, roughness: 0.3 });
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.9, 10), steel);
+    pipe.rotation.x = Math.PI / 2;
+    pipe.position.set(-0.075, -0.01, 0.3);
+    g.add(pipe);
+    const tape = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.18, 10), new THREE.MeshStandardMaterial({ color: 0x222222 }));
+    tape.rotation.x = Math.PI / 2;
+    tape.position.set(-0.075, -0.01, 0);
+    g.add(tape);
   } else if (type === 'sword') {
     const blade = new THREE.MeshStandardMaterial({ color: 0xdfe6ee, metalness: 0.9, roughness: 0.15 });
     const gold = new THREE.MeshStandardMaterial({ color: 0xc9a227, metalness: 0.8, roughness: 0.3 });

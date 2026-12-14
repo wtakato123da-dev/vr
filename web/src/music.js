@@ -55,6 +55,19 @@ export const SONGS = {
     fill: 'kksskksskkssssss',
     bass16: true,
   },
+  brawl: {
+    bpm: 144,
+    loop: true,
+    chords: ['Em', 'Em', 'C', 'D', 'Em', 'Em', 'C', 'B'],
+    lead: mel(`
+      E5:2 E5:2 G5:2 E5:2 A5:2 G5:2 E5:4     D5:2 E5:2 G5:2 B5:4 A5:2 G5:4
+      C6:4 B5:2 G5:2 E5:4 G5:4               F#5:2 G5:2 A5:4 D6:4 C6:2 A5:2
+      E5:2 E5:2 G5:2 E5:2 A5:2 G5:2 E5:4     B5:4 A5:2 G5:2 E5:8
+      E5:2 G5:2 C6:4 B5:2 C6:2 E6:4          D#6:4 B5:4 F#5:4 B4:4`),
+    drums: ['k.h.s.h.k.k.s.h.', 'k.h.s.hkk.h.s.hh'],
+    fill: 'k.s.s.s.ssssssss',
+    bass16: true,
+  },
   sneak: {
     bpm: 96,
     loop: true,

@@ -320,6 +320,52 @@
   <div class="hint">お金と経験値は敵を倒すとたまり、ゲームをやめても残ります。レベルが上がると最大体力と攻撃力も少し上がります。</div>
 </div>
 
+<!-- ベルトスクロール -->
+<div id="bs-hurt"></div>
+<div id="bs-marks"></div>
+<div id="bs-hud" hidden>
+  <div class="bs-top">
+    <div class="bs-me"><div class="hp-name"><span id="bs-name"></span> <span id="bs-lives" class="bs-lives"></span></div>
+      <div class="hp-bar"><div id="bs-hp" class="hp-fill"></div></div><div id="bs-weapon" class="bs-weapon"></div></div>
+    <div id="bs-score" class="bs-score">0</div>
+    <button id="bs-mute" class="small">🔊</button><button id="bs-quit" class="small">✕</button>
+  </div>
+  <div id="bs-enemy" hidden><span id="bs-enemy-name"></span><div class="hp-bar"><div id="bs-enemy-hp" class="hp-fill enemy"></div></div></div>
+  <div id="bs-boss" hidden><span id="bs-boss-name"></span><div class="hp-bar"><div id="bs-boss-hp" class="hp-fill boss"></div></div></div>
+</div>
+<div id="bs-go" hidden>GO ▶</div>
+<div id="bs-title" hidden></div>
+<div id="bs-say" hidden></div>
+<div id="bs-help" hidden><b>👊 ベルトスクロール</b>　右へ進んで敵を全部倒そう<br>
+スティック：移動（左右2回押しでダッシュ）　<b>攻撃</b>連打でコンボ（最後は吹っ飛ばし）<br>
+ジャンプ中に攻撃＝飛び蹴り　ダッシュ中に攻撃＝ダッシュキック　敵に歩いてぶつかると<b>つかみ</b>（攻撃でひざ蹴り・ジャンプで投げ）<br>
+<b>必殺</b>：まわりを一掃（体力を少し使う）　樽を壊すと回復アイテムや鉄パイプ（攻撃ボタンで拾う）</div>
+<div id="bs-pad" hidden>
+  <div id="bs-stick"><div id="bs-knob"></div></div>
+  <div class="bs-btns">
+    <button id="bs-sp">🌀<span>必殺</span></button>
+    <button id="bs-jump">⤴️<span>ジャンプ</span></button>
+    <button id="bs-atk">👊<span>攻撃</span></button>
+  </div>
+</div>
+<div id="bs-setup" class="panel" hidden>
+  <div class="panel-head"><span>👊 ベルトスクロール</span><button id="bs-setup-close" class="small">✕</button></div>
+  <div class="sub-head">ステージ <span id="bs-best" class="muted"></span></div>
+  <div id="bs-stages" class="sh-chapters"></div>
+  <div class="sub-head">ザコ敵に使うモデル <span id="bs-enemycount"></span></div>
+  <div id="bs-enemylist" class="sh-bosslist"></div>
+  <div class="hint">選ばなかった分はロボットになります。重くなるので3体までです。</div>
+  <div class="sub-head">ボスに使うモデル（ステージ2・3）</div>
+  <div id="bs-bosslist" class="sh-bosslist"></div>
+  <div class="row"><button id="bs-start" class="primary">スタート！</button></div>
+</div>
+<div id="bs-result" hidden>
+  <div class="sh-r-title" id="bs-r-title">STAGE CLEAR</div>
+  <div class="sh-r-score" id="bs-r-score">0</div>
+  <div id="bs-r-info" class="st-r-stats"></div>
+  <div class="row"><button id="bs-next" class="accent">次のステージへ ▶</button><button id="bs-again">もう一回</button><button id="bs-end">やめる</button></div>
+</div>
+
 <!-- 潜入アクション -->
 <div id="st-touch" hidden></div>
 <div id="st-hurt"></div>
@@ -400,6 +446,7 @@
     <button id="btn-play-janken" class="game-card"><span class="ic">✊✌️✋</span><b>じゃんけん</b><small>勝ったらくすぐりの刑！負けたらくすぐられの刑…</small></button>
     <button id="btn-play-endless" class="game-card"><span class="ic">♾️🪶</span><b>くすぐりエンドレス</b><small>時間無制限！ガードを崩してひたすらこちょこちょ</small></button>
     <button id="btn-play-battle" class="game-card"><span class="ic">⚔️</span><b>カンフー対戦</b><small>相方を選んで格ゲー風バトル</small></button>
+    <button id="btn-play-brawl" class="game-card"><span class="ic">👊</span><b>ベルトスクロール</b><small>街を進みながら悪党をなぎ倒せ！コンボ・投げ・武器・必殺技</small></button>
     <button id="btn-play-stealth" class="game-card"><span class="ic">🕶️</span><b>潜入アクション</b><small>見つからないように基地を突破！しゃがみ・張り付き・眠らせる</small></button>
     <button id="btn-play-shooter" class="game-card"><span class="ic">🔫</span><b>ガンアクション</b><small>迫りくるロボット軍団をキャラと撃退！ウェーブ制</small></button>
     <button id="btn-play-view" class="game-card small-card"><span class="ic">🎯</span><b>視点をリセット</b></button>
