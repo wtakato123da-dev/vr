@@ -3964,6 +3964,13 @@ const brawler = new Brawler({
   setMotion: (m) => forceMotion(m),
   react: (kind, dur) => (reaction = { fn: REACTIONS[kind], t: 0, dur }),
   playerName: () => battleName(libCache.get(currentModelId), 'あなた'),
+  setOrientation: (mode) => {
+    try {
+      if (bridge && bridge.setOrientation) bridge.setOrientation(mode);
+    } catch {
+      /* ignore */
+    }
+  },
   libraryRecs: async () => (await listModels()).map((r) => ({ id: r.id, title: r.title || r.fileName || '(無題)', thumb: thumbUrl(r) })),
   loadModel: async (id) => {
     const rec = libCache.get(id) || (await listModels()).find((r) => r.id === id);

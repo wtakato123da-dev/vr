@@ -294,6 +294,17 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface
+        fun setOrientation(mode: String) {
+            runOnUiThread {
+                requestedOrientation = if (mode == "landscape") {
+                    android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                } else {
+                    android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                }
+            }
+        }
+
+        @JavascriptInterface
         fun saveScreenshot(base64Png: String) {
             runOnUiThread { this@MainActivity.saveScreenshot(base64Png) }
         }

@@ -770,3 +770,35 @@ body.in-brawl #battle-hud, body.in-brawl #battle-pad { display: none; }
   background: var(--panel-bg); border-radius: 16px; padding: 18px; border: 1px solid var(--border); }
 #bs-result[hidden] { display: none; }
 #bs-result .row { justify-content: center; flex-wrap: wrap; }
+
+.bs-stars { color: #ffd34d; text-shadow: 0 0 6px #ff9020; letter-spacing: 1px; }
+.bs-spbar { height: 6px; margin-top: 3px; width: 70%; border-radius: 3px; background: rgba(0,0,0,0.5); overflow: hidden; }
+#bs-sp { height: 100%; background: linear-gradient(90deg, #3c7cff, #6ad0ff); transition: width 0.2s; }
+#bs-sp.full { background: linear-gradient(90deg, #ffd34d, #fff6b0); box-shadow: 0 0 8px #ffd34d; }
+.bs-buddy { margin-top: 4px; font-size: 11px; font-weight: 700; text-shadow: 0 1px 2px #000; width: 70%; }
+.bs-buddy .hp-bar { height: 7px; }
+.bs-buddy[hidden] { display: none; }
+.bs-talk.buddy { background: rgba(90,200,255,0.95); color: #003; }
+#bs-flash { position: fixed; inset: 0; pointer-events: none; z-index: 8; background: #fff; opacity: 0; }
+#bs-flash.on { animation: st-flash 0.5s ease-out; }
+#bs-cutin { position: fixed; left: 0; right: 0; top: 36%; z-index: 8; pointer-events: none; text-align: center; padding: 10px;
+  background: linear-gradient(90deg, rgba(255,60,140,0), rgba(255,60,140,0.85) 20%, rgba(255,140,40,0.85) 80%, rgba(255,140,40,0)); }
+#bs-cutin[hidden] { display: none; }
+#bs-cutin div { font-size: 14px; font-weight: 800; color: #fff; text-shadow: 0 2px 3px #000; }
+#bs-cutin b { display: block; font-size: 34px; font-style: italic; color: #fff; text-shadow: 0 0 12px #ffd34d, 0 3px 4px #000; }
+#bs-cutin.show { animation: bs-cut 1.4s ease-out forwards; }
+@keyframes bs-cut { 0% { transform: translateX(100%); } 15% { transform: translateX(0); } 80% { transform: translateX(0); opacity: 1; } 100% { transform: translateX(-30%); opacity: 0; } }
+#bs-rotate { position: fixed; left: 50%; top: 45%; transform: translateX(-50%); z-index: 9; background: rgba(20,22,28,0.9); padding: 10px 16px;
+  border-radius: 12px; font-weight: 700; font-size: 14px; }
+#bs-rotate[hidden] { display: none; }
+.bs-pop.sp { color: #9fd8ff; font-size: 18px; }
+.bs-typerow { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+.bs-typerow > span { width: 76px; font-size: 12px; font-weight: 700; flex: none; }
+.bs-hlist { display: flex !important; overflow-x: auto; flex: 1; gap: 6px; }
+.bs-hlist .sh-bcard { width: 64px; flex: none; }
+.bs-check { display: block; font-size: 12px; margin: 6px 0; }
+@media (orientation: landscape) {
+  #bs-setup { max-height: calc(100vh - 20px); }
+  #bs-help { top: 90px; left: 20%; right: 20%; }
+  #bs-say { top: 70px; }
+}
