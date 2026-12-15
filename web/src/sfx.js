@@ -99,75 +99,119 @@ function tone(f0, f1, dur, vol, type = 'sine', delay = 0) {
   o.stop(t + dur + 0.05);
 }
 
-// heavy beat-'em-up impacts: a low thump + a crack of noise, slightly overdriven
-let drive = null;
-function driveNode(c) {
-  if (drive) return drive;
-  drive = c.createWaveShaper();
-  const n = 1024;
+// heavy fighting-game impacts, layered like the real thing:
+//  a sub boom (the weight), a meaty slap (the body), a sharp crack (the snap) and a short room tail,
+//  all pushed through hard saturation and a compressor so they hit loud and fat.
+let hitBus = null;
+function bus(c) {
+  if (hitBus) return hitBus;
+  const input = c.createGain();
+  const shaper = c.createWaveShaper();
+  const n = 2048;
   const curve = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     const x = (i / (n - 1)) * 2 - 1;
-    curve[i] = Math.tanh(x * 3.2);
+    curve[i] = Math.tanh(x * 5) * 0.95;
   }
-  drive.curve = curve;
-  const g = c.createGain();
-  g.gain.value = 0.9;
-  drive.connect(g).connect(master);
-  return drive;
+  shaper.curve = curve;
+  shaper.oversample = '2x';
+  const comp = c.createDynamicsCompressor();
+  comp.threshold.value = -20;
+  comp.knee.value = 6;
+  comp.ratio.value = 10;
+  comp.attack.value = 0.001;
+  comp.release.value = 0.12;
+  const out = c.createGain();
+  out.gain.value = 1.3;
+  input.connect(shaper).connect(comp).connect(out).connect(master);
+  // a short, dark room tail gives the hit a sense of space and weight
+  const conv = c.createConvolver();
+  const len = Math.floor(c.sampleRate * 0.28);
+  const ir = c.createBuffer(2, len, c.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = ir.getChannelData(ch);
+    for (let k = 0; k < len; k++) d[k] = (Math.random() * 2 - 1) * Math.pow(1 - k / len, 3.5);
+  }
+  conv.buffer = ir;
+  const lp = c.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 1800;
+  const wet = c.createGain();
+  wet.gain.value = 0.35;
+  comp.connect(conv);
+  conv.connect(lp).connect(wet).connect(master);
+  hitBus = input;
+  return hitBus;
 }
-function impact({ thumpF = 120, thumpEnd = 38, thumpDur = 0.16, thumpVol = 0.9, crackF = 1800, crackQ = 0.9, crackDur = 0.05, crackVol = 0.7, bodyF = 420, bodyDur = 0.09, bodyVol = 0.6, ring = 0, delay = 0 }) {
+function env2(g, t, a, peak, d) {
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(peak, t + a);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
+}
+function impact({ boomF = 70, boomEnd = 32, boomDur = 0.3, boomVol = 1.2, slapF = 320, slapQ = 3, slapDur = 0.12, slapVol = 1.0,
+  snapF = 2600, snapDur = 0.025, snapVol = 0.7, bodyF = 900, bodyDur = 0.16, bodyVol = 0.9, ring = 0, delay = 0 }) {
   const c = ac();
   if (!c || muted) return;
-  const out = driveNode(c);
+  const out = bus(c);
   const t = c.currentTime + delay;
-  // the thump
-  const o = c.createOscillator();
-  o.type = 'sine';
-  o.frequency.setValueAtTime(thumpF, t);
-  o.frequency.exponentialRampToValueAtTime(thumpEnd, t + thumpDur);
-  const og = c.createGain();
-  og.gain.setValueAtTime(thumpVol, t);
-  og.gain.exponentialRampToValueAtTime(0.001, t + thumpDur);
-  o.connect(og).connect(out);
-  o.start(t);
-  o.stop(t + thumpDur + 0.02);
-  // the body ("doka")
+  // 1) sub boom: a sine that drops in pitch, plus its octave for punch on small speakers
+  for (const [mul, vol] of [[1, boomVol], [2, boomVol * 0.75], [3, boomVol * 0.25]]) {
+    const o = c.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(boomF * mul * 1.8, t);
+    o.frequency.exponentialRampToValueAtTime(boomF * mul, t + 0.02);
+    o.frequency.exponentialRampToValueAtTime(boomEnd * mul, t + boomDur);
+    const g = c.createGain();
+    env2(g, t, 0.003, vol, boomDur);
+    o.connect(g).connect(out);
+    o.start(t);
+    o.stop(t + boomDur + 0.05);
+  }
+  // 2) meaty slap: resonant band of noise sweeping down
+  const ns = noise(slapDur + 0.05);
+  const bp = c.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.Q.value = slapQ;
+  bp.frequency.setValueAtTime(slapF * 2.2, t);
+  bp.frequency.exponentialRampToValueAtTime(slapF * 0.6, t + slapDur);
+  const sg = c.createGain();
+  env2(sg, t, 0.002, slapVol, slapDur);
+  ns.connect(bp).connect(sg).connect(out);
+  ns.start(t);
+  ns.stop(t + slapDur + 0.05);
+  // 3) body thud: low-passed noise
   const nb = noise(bodyDur + 0.05);
   const lp = c.createBiquadFilter();
   lp.type = 'lowpass';
-  lp.frequency.setValueAtTime(bodyF * 2.5, t);
-  lp.frequency.exponentialRampToValueAtTime(bodyF * 0.5, t + bodyDur);
+  lp.Q.value = 1.5;
+  lp.frequency.setValueAtTime(bodyF, t);
+  lp.frequency.exponentialRampToValueAtTime(bodyF * 0.18, t + bodyDur);
   const bg = c.createGain();
-  bg.gain.setValueAtTime(bodyVol, t);
-  bg.gain.exponentialRampToValueAtTime(0.001, t + bodyDur);
+  env2(bg, t, 0.002, bodyVol, bodyDur);
   nb.connect(lp).connect(bg).connect(out);
   nb.start(t);
   nb.stop(t + bodyDur + 0.05);
-  // the crack ("baki")
-  const nc = noise(crackDur + 0.03);
-  const bp = c.createBiquadFilter();
-  bp.type = 'bandpass';
-  bp.frequency.value = crackF;
-  bp.Q.value = crackQ;
+  // 4) snap: a very short bright crack at the very front
+  const nc = noise(snapDur + 0.02);
+  const hp = c.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.value = snapF;
   const cg = c.createGain();
-  cg.gain.setValueAtTime(crackVol, t);
-  cg.gain.exponentialRampToValueAtTime(0.001, t + crackDur);
-  nc.connect(bp).connect(cg).connect(out);
+  env2(cg, t, 0.001, snapVol * 1.6, snapDur);
+  nc.connect(hp).connect(cg).connect(master); // keep the crack crisp: it skips the compressor
   nc.start(t);
-  nc.stop(t + crackDur + 0.03);
+  nc.stop(t + snapDur + 0.02);
   // a metallic ring for pipes
   if (ring) {
-    for (const f of [ring, ring * 2.76]) {
+    for (const f of [ring, ring * 2.76, ring * 5.4]) {
       const r = c.createOscillator();
       r.type = 'triangle';
       r.frequency.value = f;
       const rg = c.createGain();
-      rg.gain.setValueAtTime(0.18, t);
-      rg.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+      env2(rg, t, 0.001, 0.16, 0.45);
       r.connect(rg).connect(master);
       r.start(t);
-      r.stop(t + 0.37);
+      r.stop(t + 0.5);
     }
   }
 }
@@ -175,16 +219,17 @@ function impact({ thumpF = 120, thumpEnd = 38, thumpDur = 0.16, thumpVol = 0.9, 
 export const sfx = {
   // light jab "bishi", body blow "doka", big hit "dokoo", finisher "bakii", pipe "gakin", taking a hit "dosu", falling "dosun"
   punch(kind = 'mid') {
-    const v = 0.9 + Math.random() * 0.2;
-    if (kind === 'light') impact({ thumpF: 150 * v, thumpEnd: 60, thumpDur: 0.09, thumpVol: 0.55, crackF: 2600 * v, crackDur: 0.035, crackVol: 0.6, bodyF: 700, bodyDur: 0.05, bodyVol: 0.4 });
-    else if (kind === 'mid') impact({ thumpF: 125 * v, thumpEnd: 45, thumpDur: 0.13, thumpVol: 0.8, crackF: 1900 * v, crackDur: 0.045, crackVol: 0.65, bodyF: 480, bodyDur: 0.08, bodyVol: 0.6 });
+    const v = 0.92 + Math.random() * 0.16;
+    if (kind === 'light') impact({ boomF: 85 * v, boomEnd: 45, boomDur: 0.16, boomVol: 0.8, slapF: 520 * v, slapDur: 0.07, slapVol: 0.9, snapVol: 0.6, bodyF: 1200, bodyDur: 0.08, bodyVol: 0.6 });
+    else if (kind === 'mid') impact({ boomF: 72 * v, boomEnd: 36, boomDur: 0.26, boomVol: 1.1, slapF: 380 * v, slapDur: 0.11, slapVol: 1.0, snapVol: 0.65, bodyF: 950, bodyDur: 0.14, bodyVol: 0.85 });
     else if (kind === 'heavy') {
-      impact({ thumpF: 105 * v, thumpEnd: 32, thumpDur: 0.22, thumpVol: 1.0, crackF: 1500 * v, crackQ: 0.7, crackDur: 0.07, crackVol: 0.8, bodyF: 360, bodyDur: 0.14, bodyVol: 0.8 });
-      impact({ thumpF: 70, thumpEnd: 30, thumpDur: 0.18, thumpVol: 0.5, crackF: 3200, crackDur: 0.03, crackVol: 0.35, bodyF: 260, bodyDur: 0.1, bodyVol: 0.3, delay: 0.035 });
-    } else if (kind === 'pipe') impact({ thumpF: 140 * v, thumpEnd: 50, thumpDur: 0.12, thumpVol: 0.7, crackF: 3000, crackDur: 0.05, crackVol: 0.7, bodyF: 600, bodyDur: 0.07, bodyVol: 0.5, ring: 880 * v });
-    else if (kind === 'hurt') impact({ thumpF: 95 * v, thumpEnd: 35, thumpDur: 0.18, thumpVol: 0.9, crackF: 1200, crackDur: 0.05, crackVol: 0.45, bodyF: 320, bodyDur: 0.12, bodyVol: 0.7 });
-    else if (kind === 'thud') impact({ thumpF: 75, thumpEnd: 28, thumpDur: 0.28, thumpVol: 0.9, crackF: 700, crackDur: 0.06, crackVol: 0.3, bodyF: 200, bodyDur: 0.2, bodyVol: 0.8 });
+      impact({ boomF: 60 * v, boomEnd: 28, boomDur: 0.42, boomVol: 1.4, slapF: 300 * v, slapQ: 2.5, slapDur: 0.16, slapVol: 1.1, snapF: 2000, snapDur: 0.035, snapVol: 0.8, bodyF: 800, bodyDur: 0.22, bodyVol: 1.0 });
+      impact({ boomF: 45, boomEnd: 25, boomDur: 0.35, boomVol: 0.8, slapF: 200, slapDur: 0.14, slapVol: 0.5, snapVol: 0.2, bodyF: 500, bodyDur: 0.2, bodyVol: 0.6, delay: 0.045 });
+    } else if (kind === 'pipe') impact({ boomF: 80 * v, boomEnd: 40, boomDur: 0.22, boomVol: 1.0, slapF: 700, slapDur: 0.08, slapVol: 0.7, snapF: 3200, snapVol: 0.9, bodyF: 1400, bodyDur: 0.1, bodyVol: 0.6, ring: 760 * v });
+    else if (kind === 'hurt') impact({ boomF: 62 * v, boomEnd: 30, boomDur: 0.32, boomVol: 1.2, slapF: 280 * v, slapDur: 0.14, slapVol: 1.0, snapVol: 0.45, bodyF: 700, bodyDur: 0.18, bodyVol: 0.9 });
+    else if (kind === 'thud') impact({ boomF: 50, boomEnd: 24, boomDur: 0.5, boomVol: 1.3, slapF: 180, slapQ: 1.5, slapDur: 0.2, slapVol: 0.8, snapVol: 0.15, bodyF: 400, bodyDur: 0.3, bodyVol: 1.0 });
   },
+
   whoosh(tier = 1) {
     burst(900 + tier * 300, 0.8, 0.08 + tier * 0.04, 0.15 + tier * 0.05, 'bandpass');
   },
