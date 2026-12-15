@@ -368,7 +368,7 @@
   <div class="hint">モデルが足りないときはロボットが出ます。</div>
   <div class="sub-head">ボスに使うモデル（ステージ2・3）</div>
   <div id="bs-bosslist" class="sh-bosslist"></div>
-  <div class="row"><button id="bs-start" class="primary">スタート！</button></div>
+  <div class="row"><button id="bs-sfx">🔊 効果音</button><button id="bs-start" class="primary">スタート！</button></div>
 </div>
 <div id="bs-result" hidden>
   <div class="sh-r-title" id="bs-r-title">STAGE CLEAR</div>
@@ -533,6 +533,7 @@
 <!-- 設定 -->
 <div id="settings-panel" class="panel" hidden>
   <div class="panel-head"><span>設定</span><button class="small close">✕</button></div>
+  <div class="row"><button id="btn-sfx" class="small">🔊 効果音の差し替え</button></div>
   <div class="sub-head">カメラ</div>
   <div class="row">
     <button id="btn-view-face" class="small">顔アップ</button>
@@ -590,6 +591,12 @@
 
 <input type="file" id="file-vrm" accept=".vrm,.glb,.zip" hidden>
 <input type="file" id="file-vrma" accept=".vrma,.glb,.zip" hidden>
+<input type="file" id="file-audio" accept="audio/*,.mp3,.wav,.ogg,.m4a" hidden>
+<div id="sfx-panel" class="panel" hidden>
+  <div class="panel-head"><span>🔊 効果音の差し替え</span><button id="sfx-close" class="small">✕</button></div>
+  <div id="sfx-list" class="sfx-list"></div>
+  <div class="hint">mp3・wav・ogg・m4a（3MBまで）。短く切った打撃音がおすすめです。設定した音はアプリを閉じても残り、ベルトスクロールなどの打撃音がその音になります。↺で内蔵の音に戻せます。</div>
+</div>
 <script type="module" src="viewer.js"></script>
 </body>
 </html>

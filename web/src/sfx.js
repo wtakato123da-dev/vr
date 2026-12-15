@@ -34,6 +34,34 @@ function ac() {
   return ctx;
 }
 
+// user-supplied sound files replace the synthesized ones (slot -> AudioBuffer)
+const custom = new Map();
+export function setCustomSound(slot, buffer) {
+  if (buffer) custom.set(slot, buffer);
+  else custom.delete(slot);
+}
+export function hasCustomSound(slot) {
+  return custom.has(slot);
+}
+export async function decodeSound(arrayBuffer) {
+  const c = ac();
+  if (!c) throw new Error('no audio');
+  return await c.decodeAudioData(arrayBuffer.slice(0));
+}
+export function playCustom(slot, vol = 1, vary = 0.06) {
+  const c = ac();
+  const buf = custom.get(slot);
+  if (!c || !buf || muted) return false;
+  const src = c.createBufferSource();
+  src.buffer = buf;
+  src.playbackRate.value = 1 + (Math.random() * 2 - 1) * vary;
+  const g = c.createGain();
+  g.gain.value = vol;
+  src.connect(g).connect(master);
+  src.start();
+  return true;
+}
+
 export function setMuted(m) {
   muted = m;
   try {
@@ -219,6 +247,7 @@ function impact({ boomF = 70, boomEnd = 32, boomDur = 0.3, boomVol = 1.2, slapF 
 export const sfx = {
   // light jab "bishi", body blow "doka", big hit "dokoo", finisher "bakii", pipe "gakin", taking a hit "dosu", falling "dosun"
   punch(kind = 'mid') {
+    if (playCustom(kind, 1.6)) return;
     const v = 0.92 + Math.random() * 0.16;
     if (kind === 'light') impact({ boomF: 85 * v, boomEnd: 45, boomDur: 0.16, boomVol: 0.8, slapF: 520 * v, slapDur: 0.07, slapVol: 0.9, snapVol: 0.6, bodyF: 1200, bodyDur: 0.08, bodyVol: 0.6 });
     else if (kind === 'mid') impact({ boomF: 72 * v, boomEnd: 36, boomDur: 0.26, boomVol: 1.1, slapF: 380 * v, slapDur: 0.11, slapVol: 1.0, snapVol: 0.65, bodyF: 950, bodyDur: 0.14, bodyVol: 0.85 });
@@ -231,6 +260,7 @@ export const sfx = {
   },
 
   whoosh(tier = 1) {
+    if (playCustom('whoosh', 1.0, 0.1)) return;
     burst(900 + tier * 300, 0.8, 0.08 + tier * 0.04, 0.15 + tier * 0.05, 'bandpass');
   },
   hit(tier = 1) {

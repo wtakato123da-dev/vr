@@ -151,7 +151,9 @@ class MainActivity : ComponentActivity() {
         pickedFiles[id] = uri
         val name = displayName(uri)
         val url = "https://$HOST$PICKED_PREFIX$id/${Uri.encode(name.ifEmpty { "model.$kind" })}"
-        val js = if (kind == "vrma") {
+        val js = if (kind == "audio") {
+            "window.viewer.loadAudio(${JSONObject.quote(url)}, ${JSONObject.quote(name)})"
+        } else if (kind == "vrma") {
             "window.viewer.loadVRMA(${JSONObject.quote(url)})"
         } else {
             "window.viewer.loadVRM(${JSONObject.quote(url)}, ${JSONObject.quote(name)})"
@@ -262,7 +264,7 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface
         fun pickFile(kind: String) {
             runOnUiThread {
-                pendingKind = if (kind == "vrma") "vrma" else "vrm"
+                pendingKind = if (kind == "vrma" || kind == "audio") kind else "vrm"
                 // .vrm/.vrma have no registered MIME type on most devices, so allow any file.
                 openDocument.launch(arrayOf("*/*"))
             }

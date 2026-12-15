@@ -30,6 +30,7 @@ import { Affection } from './affection.js';
 import { Shooter } from './shooter.js';
 import { Stealth } from './stealth.js';
 import { Brawler } from './brawler.js';
+import { SfxBank } from './sfxbank.js';
 import { makeProp } from './props.js';
 import { limitEyeClosing, applyFaceAdjust } from './eyes.js';
 import { listModels, saveModel, getModelData, updateModel, deleteModel, extractVrmInfo } from './library.js';
@@ -4138,8 +4139,41 @@ const fileVrm = $('file-vrm');
 const fileVrma = $('file-vrma');
 function pickFile(kind) {
   if (bridge && bridge.pickFile) bridge.pickFile(kind);
-  else (kind === 'vrma' ? fileVrma : fileVrm).click();
+  else (kind === 'vrma' ? fileVrma : kind === 'audio' ? $('file-audio') : fileVrm).click();
 }
+
+// ---------- 🔊 custom sound effects ----------
+const sfxBank = new SfxBank();
+sfxBank.init();
+function openSfxPanel() {
+  sfxBank.render($('sfx-list'), () => pickFile('audio'));
+  $('sfx-panel').hidden = false;
+}
+async function loadAudio(url, name) {
+  const slot = sfxBank.picking;
+  if (!slot) return;
+  sfxBank.picking = null;
+  try {
+    const res = await fetch(url);
+    const data = await res.arrayBuffer();
+    if (data.byteLength > 3 * 1024 * 1024) throw new Error('ファイルが大きすぎます（3MBまで）');
+    await sfxBank.setFromData(slot, data, name || '音声ファイル');
+    sfxBank.render($('sfx-list'), () => pickFile('audio'));
+    sfxBank.preview(slot);
+    setStatus(`効果音を設定しました：${name || ''}`);
+  } catch (e) {
+    console.error(e);
+    setStatus('効果音を読み込めませんでした：' + (e.message || e), true);
+  }
+}
+$('file-audio').addEventListener('change', () => {
+  const f = $('file-audio').files[0];
+  if (f) loadAudio(URL.createObjectURL(f), f.name);
+  $('file-audio').value = '';
+});
+$('btn-sfx').addEventListener('click', openSfxPanel);
+$('bs-sfx').addEventListener('click', openSfxPanel);
+$('sfx-close').addEventListener('click', () => ($('sfx-panel').hidden = true));
 fileVrm.addEventListener('change', () => {
   const f = fileVrm.files[0];
   if (f) openFile(URL.createObjectURL(f), f.name, 'vrm');
@@ -4226,6 +4260,7 @@ window.addEventListener('drop', (e) => {
 window.viewer = {
   loadVRM: (url, name) => openFile(url, name || '', 'vrm'),
   loadVRMA: (url, name) => openFile(url, name || '', 'vrma'),
+  loadAudio: (url, name) => loadAudio(url, name || ''),
   setStatus,
   // for testing
   _shooter: () => shooter,
