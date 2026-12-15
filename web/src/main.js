@@ -4156,6 +4156,15 @@ async function loadAudio(url, name) {
   try {
     const res = await fetch(url);
     const data = await res.arrayBuffer();
+    const u8 = new Uint8Array(data, 0, 4);
+    if (slot === 'pack' || (u8[0] === 0x50 && u8[1] === 0x4b)) {
+      setStatus('素材パックを読み込み中…');
+      const done = await sfxBank.importPack(data, (name || 'pack').replace(/\.zip$/i, ''));
+      sfxBank.render($('sfx-list'), () => pickFile('audio'));
+      sfxBank.preview('heavy');
+      setStatus(`素材パックから ${done.length} 種類の効果音を設定しました`);
+      return;
+    }
     if (data.byteLength > 3 * 1024 * 1024) throw new Error('ファイルが大きすぎます（3MBまで）');
     await sfxBank.setFromData(slot, data, name || '音声ファイル');
     sfxBank.render($('sfx-list'), () => pickFile('audio'));
@@ -4172,6 +4181,10 @@ $('file-audio').addEventListener('change', () => {
   $('file-audio').value = '';
 });
 $('btn-sfx').addEventListener('click', openSfxPanel);
+$('sfx-pack').addEventListener('click', () => {
+  sfxBank.picking = 'pack';
+  pickFile('audio');
+});
 $('bs-sfx').addEventListener('click', openSfxPanel);
 $('sfx-close').addEventListener('click', () => ($('sfx-panel').hidden = true));
 fileVrm.addEventListener('change', () => {

@@ -37,7 +37,8 @@ function ac() {
 // user-supplied sound files replace the synthesized ones (slot -> AudioBuffer)
 const custom = new Map();
 export function setCustomSound(slot, buffer) {
-  if (buffer) custom.set(slot, buffer);
+  const list = Array.isArray(buffer) ? buffer.filter(Boolean) : buffer ? [buffer] : [];
+  if (list.length) custom.set(slot, list);
   else custom.delete(slot);
 }
 export function hasCustomSound(slot) {
@@ -50,10 +51,10 @@ export async function decodeSound(arrayBuffer) {
 }
 export function playCustom(slot, vol = 1, vary = 0.06) {
   const c = ac();
-  const buf = custom.get(slot);
-  if (!c || !buf || muted) return false;
+  const list = custom.get(slot);
+  if (!c || !list || muted) return false;
   const src = c.createBufferSource();
-  src.buffer = buf;
+  src.buffer = list[Math.floor(Math.random() * list.length)]; // several takes: pick one at random
   src.playbackRate.value = 1 + (Math.random() * 2 - 1) * vary;
   const g = c.createGain();
   g.gain.value = vol;

@@ -1,5 +1,6 @@
 // 🔊 Sound-effect bank: replace the built-in punch sounds with your own audio files.
 // Files are kept in IndexedDB so they survive restarts.
+import { unzipSync } from 'fflate';
 import { decodeSound, setCustomSound, hasCustomSound, playCustom, sfx, unlockAudio } from './sfx.js';
 
 export const SFX_SLOTS = [
@@ -44,7 +45,10 @@ export class SfxBank {
       const all = await tx('readonly', (st) => st.getAll());
       for (const rec of all || []) {
         try {
-          setCustomSound(rec.slot, await decodeSound(rec.data));
+          const datas = rec.takes || [rec.data];
+          const bufs = [];
+          for (const d of datas) bufs.push(await decodeSound(d));
+          setCustomSound(rec.slot, bufs);
           this.names[rec.slot] = rec.name;
         } catch (e) {
           console.warn('sfx decode', rec.slot, e);
@@ -59,7 +63,53 @@ export class SfxBank {
     const buf = await decodeSound(data);
     setCustomSound(slot, buf);
     this.names[slot] = name;
-    await tx('readwrite', (st) => st.put({ slot, name, data }));
+    await tx('readwrite', (st) => st.put({ slot, name, takes: [data] }));
+  }
+
+  // a sound pack (.zip): sort its files into the slots by their names
+  async importPack(data, packName) {
+    const files = unzipSync(new Uint8Array(data), { filter: (f) => /\.(ogg|wav|mp3|m4a)$/i.test(f.name) && !/(^|\/)(__MACOSX|\.)/.test(f.name) });
+    const names = Object.keys(files).sort();
+    if (!names.length) throw new Error('zipの中に音声ファイルがありません');
+    const base = (n) => n.split('/').pop().toLowerCase();
+    const rules = {
+      light: [/punch.*medium/, /soft.*medium/, /punch.*light/, /(hit|punch|slap).*(light|small|weak)/, /punch/],
+      mid: [/punch.*heavy/, /punch.*medium/, /(hit|punch|kick)/],
+      heavy: [/punch.*heavy/, /(hit|punch|kick).*(heavy|big|strong|hard)/, /(hit|punch)/],
+      pipe: [/metal.*heavy/, /metal.*medium/, /plate.*heavy/, /(metal|pipe|iron|clang)/],
+      hurt: [/soft.*heavy/, /punch.*heavy/, /(body|hurt|damage)/],
+      thud: [/generic.*heavy/, /wood.*heavy/, /soft.*heavy/, /(thud|fall|drop|land|bodyfall)/],
+      whoosh: [/(whoosh|swish|swing|woosh)/],
+    };
+    const done = [];
+    for (const [slot, list] of Object.entries(rules)) {
+      let pickNames = [];
+      for (const re of list) {
+        pickNames = names.filter((n) => re.test(base(n)));
+        if (pickNames.length) break;
+      }
+      if (!pickNames.length) continue;
+      pickNames = pickNames.slice(0, 5);
+      const takes = [];
+      const bufs = [];
+      for (const n of pickNames) {
+        const ab = files[n].buffer.slice(files[n].byteOffset, files[n].byteOffset + files[n].byteLength);
+        try {
+          bufs.push(await decodeSound(ab));
+          takes.push(ab);
+        } catch (e) {
+          console.warn('sfx pack decode', n, e);
+        }
+      }
+      if (!bufs.length) continue;
+      setCustomSound(slot, bufs);
+      const label = `${packName}：${base(pickNames[0])}${bufs.length > 1 ? ` ほか${bufs.length - 1}種` : ''}`;
+      this.names[slot] = label;
+      await tx('readwrite', (st) => st.put({ slot, name: label, takes }));
+      done.push(slot);
+    }
+    if (!done.length) throw new Error('打撃音らしいファイルが見つかりませんでした（1つずつ選んでください）');
+    return done;
   }
 
   async clear(slot) {
