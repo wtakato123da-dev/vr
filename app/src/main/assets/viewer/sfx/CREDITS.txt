@@ -1,0 +1,7 @@
+Built-in impact / whoosh sounds
+
+Source: "SFX Kit" by Wyzowl (https://github.com/wyzowl/sfx-kit),
+distributed in the npm package @fastmotion/sfx.
+License: CC0 1.0 Universal (public domain dedication) - free for any use, no credit required.
+
+The files here were layered, trimmed, compressed and converted to Ogg Vorbis for this app.

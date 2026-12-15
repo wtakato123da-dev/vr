@@ -1,7 +1,10 @@
 // 🔊 Sound-effect bank: replace the built-in punch sounds with your own audio files.
 // Files are kept in IndexedDB so they survive restarts.
 import { unzipSync } from 'fflate';
-import { decodeSound, setCustomSound, hasCustomSound, playCustom, sfx, unlockAudio } from './sfx.js';
+import { decodeSound, setCustomSound, hasCustomSound, playCustom, sfx, unlockAudio, setBuiltinSound, hasBuiltinSound, isBuiltinOn, setBuiltinOn } from './sfx.js';
+
+// bundled CC0 sounds (SFX Kit by Wyzowl, via @fastmotion/sfx), layered & trimmed → assets/viewer/sfx/
+const BUILTIN = { light: 3, mid: 3, heavy: 3, pipe: 2, hurt: 2, thud: 2, whoosh: 3 };
 
 export const SFX_SLOTS = [
   ['light', '軽い攻撃（バシッ）'],
@@ -41,6 +44,7 @@ export class SfxBank {
 
   // load saved sounds at start-up
   async init() {
+    this.loadBuiltin();
     try {
       const all = await tx('readonly', (st) => st.getAll());
       for (const rec of all || []) {
@@ -57,6 +61,23 @@ export class SfxBank {
     } catch (e) {
       console.warn('sfx db', e);
     }
+  }
+
+  async loadBuiltin() {
+    await Promise.all(
+      Object.entries(BUILTIN).map(async ([slot, n]) => {
+        const bufs = [];
+        for (let i = 1; i <= n; i++) {
+          try {
+            const r = await fetch(`sfx/${slot}${i}.ogg`);
+            if (r.ok) bufs.push(await decodeSound(await r.arrayBuffer()));
+          } catch (e) {
+            console.warn('builtin sfx', slot, i, e);
+          }
+        }
+        setBuiltinSound(slot, bufs);
+      })
+    );
   }
 
   async setFromData(slot, data, name) {
@@ -127,6 +148,20 @@ export class SfxBank {
   // UI: a list of slots with "choose / play / reset"
   render(box, pick) {
     box.innerHTML = '';
+    const tog = document.createElement('label');
+    tog.className = 'sfx-row sfx-toggle';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = isBuiltinOn();
+    cb.addEventListener('change', () => {
+      setBuiltinOn(cb.checked);
+      this.render(box, pick);
+      this.preview('heavy');
+    });
+    const tt = document.createElement('span');
+    tt.textContent = '収録の打撃音を使う（オフで合成音）';
+    tog.append(cb, tt);
+    box.append(tog);
     for (const [slot, label] of SFX_SLOTS) {
       const row = document.createElement('div');
       row.className = 'sfx-row';
@@ -135,7 +170,11 @@ export class SfxBank {
       const b = document.createElement('b');
       b.textContent = label;
       const sm = document.createElement('small');
-      sm.textContent = hasCustomSound(slot) ? `🎵 ${this.names[slot] || '読み込み済み'}` : '内蔵の合成音';
+      sm.textContent = hasCustomSound(slot)
+        ? `🎵 ${this.names[slot] || '読み込み済み'}`
+        : isBuiltinOn() && hasBuiltinSound(slot)
+          ? '収録素材（CC0）'
+          : '内蔵の合成音';
       info.append(b, sm);
       const mk = (text, cls, fn) => {
         const btn = document.createElement('button');

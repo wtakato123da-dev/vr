@@ -49,9 +49,31 @@ export async function decodeSound(arrayBuffer) {
   if (!c) throw new Error('no audio');
   return await c.decodeAudioData(arrayBuffer.slice(0));
 }
+// bundled CC0 recordings (used when the player has not chosen their own sound)
+const builtin = new Map();
+let builtinOn = true;
+try {
+  builtinOn = localStorage.getItem('vrmviewer.sfxBuiltin') !== '0';
+} catch {
+  /* ignore */
+}
+export function setBuiltinSound(slot, list) {
+  if (list && list.length) builtin.set(slot, list);
+  else builtin.delete(slot);
+}
+export const hasBuiltinSound = (slot) => builtin.has(slot);
+export const isBuiltinOn = () => builtinOn;
+export function setBuiltinOn(on) {
+  builtinOn = !!on;
+  try {
+    localStorage.setItem('vrmviewer.sfxBuiltin', on ? '1' : '0');
+  } catch {
+    /* ignore */
+  }
+}
 export function playCustom(slot, vol = 1, vary = 0.06) {
   const c = ac();
-  const list = custom.get(slot);
+  const list = custom.get(slot) || (builtinOn ? builtin.get(slot) : null);
   if (!c || !list || muted) return false;
   const src = c.createBufferSource();
   src.buffer = list[Math.floor(Math.random() * list.length)]; // several takes: pick one at random
