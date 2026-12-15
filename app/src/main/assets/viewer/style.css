@@ -772,9 +772,10 @@ body.in-brawl #battle-hud, body.in-brawl #battle-pad { display: none; }
 #bs-result .row { justify-content: center; flex-wrap: wrap; }
 
 .bs-stars { color: #ffd34d; text-shadow: 0 0 6px #ff9020; letter-spacing: 1px; }
-.bs-spbar { height: 6px; margin-top: 3px; width: 70%; border-radius: 3px; background: rgba(0,0,0,0.5); overflow: hidden; }
-#bs-sp { height: 100%; background: linear-gradient(90deg, #3c7cff, #6ad0ff); transition: width 0.2s; }
-#bs-sp.full { background: linear-gradient(90deg, #ffd34d, #fff6b0); box-shadow: 0 0 8px #ffd34d; }
+.bs-spbar { position: relative; height: 10px; margin-top: 3px; width: 70%; border-radius: 5px; background: rgba(0,0,0,0.55); overflow: hidden; border: 1px solid rgba(120,180,255,0.6); }
+.bs-splabel { position: absolute; left: 4px; top: -2px; font-size: 9px; font-weight: 900; color: #fff; text-shadow: 0 1px 2px #000; z-index: 1; }
+#bs-spgauge { height: 100%; background: linear-gradient(90deg, #3c7cff, #6ad0ff); transition: width 0.2s; }
+#bs-spgauge.full { background: linear-gradient(90deg, #ffd34d, #fff6b0); box-shadow: 0 0 8px #ffd34d; }
 .bs-buddy { margin-top: 4px; font-size: 11px; font-weight: 700; text-shadow: 0 1px 2px #000; width: 70%; }
 .bs-buddy .hp-bar { height: 7px; }
 .bs-buddy[hidden] { display: none; }
@@ -802,3 +803,4 @@ body.in-brawl #battle-hud, body.in-brawl #battle-pad { display: none; }
   #bs-help { top: 90px; left: 20%; right: 20%; }
   #bs-say { top: 70px; }
 }
+#bs-sp.ready { box-shadow: 0 0 14px #ffd34d; border-color: #ffd34d; }

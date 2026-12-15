@@ -840,8 +840,9 @@ export class Brawler {
     if (!g) return;
     const p = g.p;
     $('bs-hp').style.width = `${Math.max(0, p.hp)}%`;
-    $('bs-sp').style.width = `${p.sp}%`;
-    $('bs-sp').classList.toggle('full', p.sp >= 100);
+    $('bs-spgauge').style.width = `${p.sp}%`;
+    $('bs-spgauge').classList.toggle('full', p.sp >= 100);
+    $('bs-sp').classList.toggle('ready', p.sp >= 100);
     $('bs-stars').textContent = '★'.repeat(p.star) + '☆'.repeat(3 - p.star);
     $('bs-lives').textContent = '♥'.repeat(Math.max(0, g.lives));
     $('bs-score').textContent = g.score.toLocaleString();
@@ -1230,7 +1231,7 @@ export class Brawler {
       // squeezed in a bear hug: mash to break free
       if (Math.floor(f.t / 0.45) !== Math.floor((f.t - dt) / 0.45)) {
         f.hp -= 4;
-        sfx.hit(1);
+        sfx.punch('light');
         if (f.kind === 'player') this.renderHUD();
       }
       if (f.kind === 'buddy' && f.t > rand(0.9, 1.6)) f.mash = 99;
@@ -1455,7 +1456,7 @@ export class Brawler {
     if (o.special && by) this.gainStar(by, 1);
     const at = new THREE.Vector3(e.x - dir * 0.15 * u, e.y + 1.2 * u * (e.scale || 1), e.z + 0.2 * u);
     this.ctx.fx.spark(at, o.knock ? 3 : 2, o.special ? 'counter' : 'hit');
-    sfx.hit(o.knock ? 3 : 1);
+    sfx.punch(by && by.weapon ? 'pipe' : o.knock || o.special ? 'heavy' : dmg >= 9 ? 'mid' : 'light');
     if (e.partner) e.partner.react('hit', 0.3);
     // hitting a hugging bruiser frees whoever it holds
     if (e.state === 'hugging') {
@@ -1718,7 +1719,7 @@ export class Brawler {
           e.y = 0;
           e.state = 'down';
           e.t = 0;
-          sfx.land();
+          sfx.punch('thud');
           g.shake = Math.max(g.shake, 0.2);
           if (!e.partner) e.body.rotation.x = -1.5;
         }
@@ -1751,8 +1752,7 @@ export class Brawler {
     }
     for (const e of g.enemies.filter((x) => x.remove)) {
       if (e.partner) {
-        e.partner.vrm.scene.visible = false;
-        e.obj.visible = true;
+        e.partner.vrm.scene.visible = false; // (obj is the same scene)
         g.poolUsed.delete(e.partner);
       } else {
         g.root.remove(e.obj);
@@ -2042,7 +2042,7 @@ export class Brawler {
     f.act = null;
     f.t = 0;
     f.combo = 0;
-    sfx.hit(heavy ? 2 : 1);
+    sfx.punch(heavy ? 'heavy' : 'hurt');
     this.ctx.fx.spark(new THREE.Vector3(f.x, f.y + 1.3 * g.u, f.z + 0.2 * g.u), 2, 'hit');
     if (f.kind === 'player') {
       $('bs-hurt').classList.remove('on');

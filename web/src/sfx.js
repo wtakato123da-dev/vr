@@ -99,7 +99,92 @@ function tone(f0, f1, dur, vol, type = 'sine', delay = 0) {
   o.stop(t + dur + 0.05);
 }
 
+// heavy beat-'em-up impacts: a low thump + a crack of noise, slightly overdriven
+let drive = null;
+function driveNode(c) {
+  if (drive) return drive;
+  drive = c.createWaveShaper();
+  const n = 1024;
+  const curve = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1)) * 2 - 1;
+    curve[i] = Math.tanh(x * 3.2);
+  }
+  drive.curve = curve;
+  const g = c.createGain();
+  g.gain.value = 0.9;
+  drive.connect(g).connect(master);
+  return drive;
+}
+function impact({ thumpF = 120, thumpEnd = 38, thumpDur = 0.16, thumpVol = 0.9, crackF = 1800, crackQ = 0.9, crackDur = 0.05, crackVol = 0.7, bodyF = 420, bodyDur = 0.09, bodyVol = 0.6, ring = 0, delay = 0 }) {
+  const c = ac();
+  if (!c || muted) return;
+  const out = driveNode(c);
+  const t = c.currentTime + delay;
+  // the thump
+  const o = c.createOscillator();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(thumpF, t);
+  o.frequency.exponentialRampToValueAtTime(thumpEnd, t + thumpDur);
+  const og = c.createGain();
+  og.gain.setValueAtTime(thumpVol, t);
+  og.gain.exponentialRampToValueAtTime(0.001, t + thumpDur);
+  o.connect(og).connect(out);
+  o.start(t);
+  o.stop(t + thumpDur + 0.02);
+  // the body ("doka")
+  const nb = noise(bodyDur + 0.05);
+  const lp = c.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(bodyF * 2.5, t);
+  lp.frequency.exponentialRampToValueAtTime(bodyF * 0.5, t + bodyDur);
+  const bg = c.createGain();
+  bg.gain.setValueAtTime(bodyVol, t);
+  bg.gain.exponentialRampToValueAtTime(0.001, t + bodyDur);
+  nb.connect(lp).connect(bg).connect(out);
+  nb.start(t);
+  nb.stop(t + bodyDur + 0.05);
+  // the crack ("baki")
+  const nc = noise(crackDur + 0.03);
+  const bp = c.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.value = crackF;
+  bp.Q.value = crackQ;
+  const cg = c.createGain();
+  cg.gain.setValueAtTime(crackVol, t);
+  cg.gain.exponentialRampToValueAtTime(0.001, t + crackDur);
+  nc.connect(bp).connect(cg).connect(out);
+  nc.start(t);
+  nc.stop(t + crackDur + 0.03);
+  // a metallic ring for pipes
+  if (ring) {
+    for (const f of [ring, ring * 2.76]) {
+      const r = c.createOscillator();
+      r.type = 'triangle';
+      r.frequency.value = f;
+      const rg = c.createGain();
+      rg.gain.setValueAtTime(0.18, t);
+      rg.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+      r.connect(rg).connect(master);
+      r.start(t);
+      r.stop(t + 0.37);
+    }
+  }
+}
+
 export const sfx = {
+  // light jab "bishi", body blow "doka", big hit "dokoo", finisher "bakii", pipe "gakin", taking a hit "dosu", falling "dosun"
+  punch(kind = 'mid') {
+    const v = 0.9 + Math.random() * 0.2;
+    if (kind === 'light') impact({ thumpF: 150 * v, thumpEnd: 60, thumpDur: 0.09, thumpVol: 0.55, crackF: 2600 * v, crackDur: 0.035, crackVol: 0.6, bodyF: 700, bodyDur: 0.05, bodyVol: 0.4 });
+    else if (kind === 'mid') impact({ thumpF: 125 * v, thumpEnd: 45, thumpDur: 0.13, thumpVol: 0.8, crackF: 1900 * v, crackDur: 0.045, crackVol: 0.65, bodyF: 480, bodyDur: 0.08, bodyVol: 0.6 });
+    else if (kind === 'heavy') {
+      impact({ thumpF: 105 * v, thumpEnd: 32, thumpDur: 0.22, thumpVol: 1.0, crackF: 1500 * v, crackQ: 0.7, crackDur: 0.07, crackVol: 0.8, bodyF: 360, bodyDur: 0.14, bodyVol: 0.8 });
+      impact({ thumpF: 70, thumpEnd: 30, thumpDur: 0.18, thumpVol: 0.5, crackF: 3200, crackDur: 0.03, crackVol: 0.35, bodyF: 260, bodyDur: 0.1, bodyVol: 0.3, delay: 0.035 });
+    } else if (kind === 'pipe') impact({ thumpF: 140 * v, thumpEnd: 50, thumpDur: 0.12, thumpVol: 0.7, crackF: 3000, crackDur: 0.05, crackVol: 0.7, bodyF: 600, bodyDur: 0.07, bodyVol: 0.5, ring: 880 * v });
+    else if (kind === 'hurt') impact({ thumpF: 95 * v, thumpEnd: 35, thumpDur: 0.18, thumpVol: 0.9, crackF: 1200, crackDur: 0.05, crackVol: 0.45, bodyF: 320, bodyDur: 0.12, bodyVol: 0.7 });
+    else if (kind === 'thud') impact({ thumpF: 75, thumpEnd: 28, thumpDur: 0.28, thumpVol: 0.9, crackF: 700, crackDur: 0.06, crackVol: 0.3, bodyF: 200, bodyDur: 0.2, bodyVol: 0.8 });
+  },
   whoosh(tier = 1) {
     burst(900 + tier * 300, 0.8, 0.08 + tier * 0.04, 0.15 + tier * 0.05, 'bandpass');
   },
