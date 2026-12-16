@@ -78,6 +78,7 @@ export const MIX_PARTS = [
       ['shake', 'いやいや'],
       ['tilt', '首かしげ'],
       ['look', 'きょろきょろ'],
+      ['sing', '歌う'],
     ],
   },
   {
@@ -97,6 +98,8 @@ export const MIX_PARTS = [
       ['pray', 'お祈り'],
       ['heart', 'ハート'],
       ['think', '考え中'],
+      ['karaoke', 'カラオケのマイク'],
+      ['popcorn', 'ポップコーン'],
     ],
   },
   {
@@ -149,6 +152,7 @@ export function makeMixMotion(sel) {
   return {
     id: 'mix',
     sitChair: s.posture === 'chairsit',
+    props: s.arms !== 'auto' && byId(s.arms) && byId(s.arms).props ? byId(s.arms).props.filter(([b]) => b !== 'hips' || s.posture === 'chairsit') : undefined,
     label: name || '組み合わせ',
     icon: '🧩',
     mix: s,

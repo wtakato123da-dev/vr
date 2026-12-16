@@ -76,6 +76,54 @@ export function makeProp(type, side) {
     box(0.026, 0.026, 0.2, -0.075, -0.01, 0.0, grip); // handle through the fist
     box(0.03, 0.15, 0.025, -0.075, -0.01, 0.11, gold); // guard
     box(0.01, 0.045, 0.85, -0.075, -0.01, 0.545, blade); // blade along +Z (thumb side)
+  } else if (type === 'mic') {
+    // karaoke microphone: handle through the fist, head on the thumb side
+    const body = new THREE.MeshStandardMaterial({ color: 0x1c1c22, metalness: 0.6, roughness: 0.35 });
+    const mesh = new THREE.MeshStandardMaterial({ color: 0xc8c8d0, metalness: 0.9, roughness: 0.35 });
+    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.013, 0.2, 12), body);
+    h.rotation.x = Math.PI / 2;
+    h.position.set(-0.075, -0.01, 0.02);
+    g.add(h);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.032, 14, 10), mesh);
+    head.position.set(-0.075, -0.01, 0.135);
+    g.add(head);
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.02, 0.02, 12), new THREE.MeshStandardMaterial({ color: 0xff4fa3, emissive: 0xff4fa3, emissiveIntensity: 0.6 }));
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(-0.075, -0.01, 0.108);
+    g.add(ring);
+  } else if (type === 'popcorn') {
+    // a striped popcorn bucket (attached to the hips, resting on the lap)
+    const stripes = document.createElement('canvas');
+    stripes.width = 64;
+    stripes.height = 8;
+    const c = stripes.getContext('2d');
+    for (let i = 0; i < 8; i++) {
+      c.fillStyle = i % 2 ? '#ffffff' : '#e8323c';
+      c.fillRect(i * 8, 0, 8, 8);
+    }
+    const tex = new THREE.CanvasTexture(stripes);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.06, 0.17, 20, 1, true), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8, side: THREE.DoubleSide }));
+    g.add(cup);
+    const bottom = new THREE.Mesh(new THREE.CircleGeometry(0.06, 20), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+    bottom.rotation.x = -Math.PI / 2;
+    bottom.position.y = -0.085;
+    g.add(bottom);
+    const corn = new THREE.MeshStandardMaterial({ color: 0xfff2c4, roughness: 0.9 });
+    const butter = new THREE.MeshStandardMaterial({ color: 0xffd36a, roughness: 0.9 });
+    for (let i = 0; i < 34; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.random() * 0.075;
+      const k = new THREE.Mesh(new THREE.IcosahedronGeometry(0.014 + Math.random() * 0.008, 0), i % 4 ? corn : butter);
+      k.position.set(Math.cos(a) * r, 0.08 + Math.random() * 0.03 - r * 0.25, Math.sin(a) * r);
+      g.add(k);
+    }
+    g.position.set(0, 0.11, 0.2); // on the lap, in front of the hips
+  } else if (type === 'kernel') {
+    // one piece of popcorn pinched in the fingers
+    const k = new THREE.Mesh(new THREE.IcosahedronGeometry(0.014, 0), new THREE.MeshStandardMaterial({ color: 0xfff2c4, roughness: 0.9 }));
+    k.position.set(-0.09, 0.0, 0.025);
+    g.add(k);
   }
   if (side === 'left') g.scale.x = -1;
   return g;

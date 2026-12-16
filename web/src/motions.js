@@ -247,6 +247,22 @@ function kungfuFace(P, k = 0.6) {
 
 // ---------- motions ----------
 // Each motion: { id, label, icon, fn(P, t) }  (t = seconds, already speed-scaled)
+// singing: vowels following a little melody, head swaying to the beat
+export function singFace(P, t) {
+  const beat = t * 2.1;
+  const sw = Math.sin(beat * Math.PI * 0.5);
+  const VOW = ['aa', 'ih', 'ou', 'ee', 'oh', 'aa', 'oh', 'ih'];
+  const note = Math.floor(beat * 2);
+  const v = VOW[note % VOW.length];
+  const f = beat * 2 - note;
+  const open = Math.sin(Math.min(1, f / 0.85) * Math.PI) * (note % 8 === 7 ? 0.3 : 0.85);
+  P.face(v, open);
+  P.face('happy', 0.5);
+  P.face('blink', 0.35 + (note % 16 >= 12 ? 0.55 : 0)); // eyes closed on the long notes
+  P.set('neck', -0.05, sw * 0.08, sw * 0.06);
+  P.set('head', -0.08 + Math.abs(Math.sin(beat * Math.PI)) * 0.05, sw * 0.1, sw * 0.1);
+}
+
 export const MOTIONS = [
   {
     id: 'idle',
@@ -1501,6 +1517,71 @@ MOTIONS.push(
       P.set('head', -0.03, Math.sin(t * 0.35) * 0.05, 0);
       P.hand('both', 'relax');
       P.face('relaxed', 0.3);
+    },
+  },
+  {
+    // 🍿 at the cinema: sitting, a bucket on the lap, eating while watching
+    id: 'popcorn',
+    label: 'ポップコーン',
+    icon: '🍿',
+    sitChair: true,
+    props: [['hips', 'popcorn']],
+    fn(P, t) {
+      MOTIONS.find((m) => m.id === 'chairsit').fn(P, t);
+      const per = 3.6;
+      const ph = (t % per) / per;
+      const REST = { rightUpperArm: [-0.5, 0.5, 1.25], rightLowerArm: [0, 0.7, 0], rightHand: [0.2, 0, 0] };
+      const DIP = { rightUpperArm: [-0.55, 0.7, 1.2], rightLowerArm: [0, 0.9, 0], rightHand: [0.5, 0, 0] };
+      const MOUTH = { rightUpperArm: [-0.7, 0.5, 1.18], rightLowerArm: [0, 2.3, 0], rightHand: [0, 0, -0.35] };
+      keyPose(P, ph, [[0, REST], [0.15, DIP], [0.27, DIP], [0.45, MOUTH], [0.55, MOUTH], [0.75, REST], [1, REST]]);
+      // the other hand steadies the bucket
+      P.set('leftUpperArm', -0.6, -0.15, -1.2);
+      P.set('leftLowerArm', 0, -0.7, 0);
+      P.set('leftHand', 0.2, 0, 0.2);
+      P.hand('right', 'relax');
+      P.hand('left', 'relax');
+      // lean in a little to meet the hand, then chew
+      const bite = ph > 0.4 && ph < 0.58 ? Math.sin(((ph - 0.4) / 0.18) * Math.PI) : 0;
+      P.set('head', 0.08 * bite, 0, 0);
+      P.add('spine', 0.04 * bite, 0, 0);
+      const chew = ph > 0.55 ? Math.abs(Math.sin(t * 9)) * 0.35 : 0;
+      P.face('aa', bite * 0.6 + chew);
+      P.face('happy', 0.45);
+      // now and then the film surprises her
+      const sur = Math.max(0, Math.sin(t * 0.37) - 0.92) * 12;
+      P.face('surprised', Math.min(1, sur));
+    },
+  },
+  {
+    // 🎤 karaoke: mic in the right hand, the left hand swaying, singing
+    id: 'karaoke',
+    label: 'カラオケ',
+    icon: '🎤',
+    props: [['rightHand', 'mic']],
+    fn(P, t) {
+      stand(P, t);
+      const beat = t * 2.1;
+      const sw = Math.sin(beat * Math.PI * 0.5);
+      P.set('rightUpperArm', -0.45, 0.05, 1.08);
+      P.set('rightLowerArm', 0, 2.35, 0);
+      P.set('rightHand', 0, 0, -0.3);
+      P.hand('right', 'fist');
+      // free hand: out to the side, swinging with the song
+      P.set('leftUpperArm', -0.3 - Math.max(0, sw) * 0.5, -0.2, -0.75 + sw * 0.35);
+      P.set('leftLowerArm', 0, -0.6 - Math.max(0, sw) * 0.5, 0);
+      P.hand('left', 'open');
+      singFace(P, t);
+      P.add('spine', 0, 0, sw * 0.04);
+    },
+  },
+  {
+    // singing (head and face only; the body idles)
+    id: 'sing',
+    label: '歌う',
+    icon: '🎵',
+    fn(P, t) {
+      stand(P, t);
+      singFace(P, t);
     },
   },
   {
