@@ -1261,12 +1261,28 @@ try {
 }
 var mixRows = {}; // var: updateMotionButtons may run before this line
 function refreshMix() {
-  const on = motion.id === 'mix' && !vrmaAction;
+  const on = !!motion.mix && !vrmaAction;
   for (const p of MIX_PARTS) {
     mixRows[p.key].querySelectorAll('.chip').forEach((c) => c.classList.toggle('active', on && c.dataset.v === mixSel[p.key]));
   }
   mixRows.legs.classList.toggle('dim', mixSel.posture !== 'stand');
   $('mix-name').textContent = on ? `▶ ${motion.label}` : '';
+  $('mix-delete').hidden = !(on && motion.mixSaved);
+}
+function saveMixSel() {
+  try {
+    localStorage.setItem('vrmviewer.mix', JSON.stringify(mixSel));
+  } catch {
+    /* ignore */
+  }
+}
+// a saved combination → motion (keeps the ⭐ chip highlighted while it plays)
+function makeSavedMix(d) {
+  const m = makeMixMotion(d.mix);
+  m.id = 'my:' + d.id;
+  m.label = d.name;
+  m.mixSaved = d;
+  return m;
 }
 for (const p of MIX_PARTS) {
   const lab = document.createElement('div');
@@ -1277,11 +1293,7 @@ for (const p of MIX_PARTS) {
   for (const [v, label] of p.options) {
     const b = chip(label, () => {
       mixSel[p.key] = v;
-      try {
-        localStorage.setItem('vrmviewer.mix', JSON.stringify(mixSel));
-      } catch {
-        /* ignore */
-      }
+      saveMixSel();
       selectMotion(makeMixMotion(mixSel));
     });
     b.dataset.v = v;
@@ -1290,6 +1302,26 @@ for (const p of MIX_PARTS) {
   mixRows[p.key] = row;
   $('mix-box').append(lab, row);
 }
+$('mix-save').addEventListener('click', () => {
+  const cur = makeMixMotion(mixSel);
+  const name = $('mix-save-name').value.trim() || cur.label;
+  const d = { id: Date.now().toString(36), name, mix: { ...mixSel } };
+  myMotions.push(d);
+  saveMyMotions();
+  renderMyMotions();
+  $('mix-save-name').value = '';
+  selectMotion(makeSavedMix(d));
+  setStatus(`「${name}」をマイモーションに保存しました（⭐の一覧から再生できます）`);
+});
+$('mix-delete').addEventListener('click', () => {
+  const d = motion.mixSaved;
+  if (!d || !confirm(`マイモーション「${d.name}」を削除しますか？`)) return;
+  myMotions = myMotions.filter((m) => m.id !== d.id);
+  saveMyMotions();
+  renderMyMotions();
+  selectMotion(makeMixMotion(mixSel));
+  setStatus(`「${d.name}」を削除しました`);
+});
 $('mix-play').addEventListener('click', () => selectMotion(makeMixMotion(mixSel)));
 $('mix-reset').addEventListener('click', () => {
   Object.assign(mixSel, MIX_DEFAULT);
@@ -1548,7 +1580,13 @@ function renderMyMotions() {
   const box = $('mymotion-list');
   box.innerHTML = '';
   for (const d of myMotions) {
-    const b = chip(`<span class="ic">⭐</span>${escapeHtml(d.name)}`, () => selectMotion(makeCustomMotion(d)));
+    const b = d.mix
+      ? chip(`<span class="ic">🧩</span>${escapeHtml(d.name)}`, () => {
+          Object.assign(mixSel, MIX_DEFAULT, d.mix);
+          saveMixSel();
+          selectMotion(makeSavedMix(d));
+        })
+      : chip(`<span class="ic">⭐</span>${escapeHtml(d.name)}`, () => selectMotion(makeCustomMotion(d)));
     b.dataset.id = 'my:' + d.id;
     box.append(b);
   }
