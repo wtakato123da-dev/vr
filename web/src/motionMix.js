@@ -118,6 +118,7 @@ export const MIX_PARTS = [
       ['stand', '立つ'],
       ['squat', 'しゃがみ'],
       ['yankee', 'ヤンキー座り'],
+      ['chairsit', 'イスに座る'],
       ['sidelie', '寝そべり'],
     ],
   },
@@ -147,6 +148,7 @@ export function makeMixMotion(sel) {
     .join('＋');
   return {
     id: 'mix',
+    sitChair: s.posture === 'chairsit',
     label: name || '組み合わせ',
     icon: '🧩',
     mix: s,

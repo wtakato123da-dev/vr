@@ -1473,6 +1473,37 @@ MOTIONS.push(
 
 MOTIONS.push(
   {
+    // sitting on a seat (the viewer puts a chair / the stage's seat under her)
+    id: 'chairsit',
+    label: 'イスに座る',
+    icon: '💺',
+    sitChair: true,
+    fn(P, t) {
+      stand(P, t);
+      const br = Math.sin(t * 1.4);
+      P.move(0, -0.45 * P.h, 0);
+      P.set('spine', -0.06 + br * 0.01, 0, 0);
+      P.set('chest', 0.02, 0, 0);
+      P.set('leftUpperLeg', -1.5, 0, 0.04);
+      P.set('rightUpperLeg', -1.5, 0, -0.04);
+      P.set('leftLowerLeg', 1.45, 0, 0);
+      P.set('rightLowerLeg', 1.45, 0, 0);
+      P.set('leftFoot', 0.05, 0, 0);
+      P.set('rightFoot', 0.05, 0, 0);
+      // hands resting on the lap
+      P.set('leftUpperArm', -0.6, -0.15, -1.2);
+      P.set('rightUpperArm', -0.6, 0.15, 1.2);
+      P.set('leftLowerArm', 0, -0.7, 0);
+      P.set('rightLowerArm', 0, 0.7, 0);
+      P.set('leftHand', 0.3, 0, 0);
+      P.set('rightHand', 0.3, 0, 0);
+      P.set('neck', 0, Math.sin(t * 0.35) * 0.06, 0);
+      P.set('head', -0.03, Math.sin(t * 0.35) * 0.05, 0);
+      P.hand('both', 'relax');
+      P.face('relaxed', 0.3);
+    },
+  },
+  {
     id: 'aerobics',
     label: 'エアロビ',
     icon: '🤸',

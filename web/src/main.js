@@ -25,7 +25,7 @@ import { ACTION_MOTIONS, BATTLE_MOTIONS, FG } from './actions.js';
 import { BattleFX } from './battlefx.js';
 import { sfx, isMuted, setMuted, unlockAudio } from './sfx.js';
 import { Partner } from './partner.js';
-import { STAGES, buildStage, disposeStage } from './stages.js';
+import { STAGES, buildStage, disposeStage, makeSeat } from './stages.js';
 import { Affection } from './affection.js';
 import { Shooter } from './shooter.js';
 import { Stealth } from './stealth.js';
@@ -279,6 +279,7 @@ async function captureThumb(rec) {
   camera.position.copy(savedPos);
   controls.target.copy(savedTarget);
   controls.update();
+  if (stageObj && stageObj.update) stageObj.update(dt, elapsed);
   const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.85));
   if (!blob) return;
   rec.thumb = blob;
@@ -338,6 +339,7 @@ function resetCamera() {
   camera.position.copy(defaultView.pos);
   controls.target.copy(defaultView.target);
   controls.update();
+  if (stageObj && stageObj.update) stageObj.update(dt, elapsed);
 }
 
 function zoomTo(part) {
@@ -350,6 +352,7 @@ function zoomTo(part) {
   controls.target.copy(p);
   camera.position.set(p.x, p.y + 0.02, p.z + dist);
   controls.update();
+  if (stageObj && stageObj.update) stageObj.update(dt, elapsed);
 }
 
 function showInfo(fileName) {
@@ -1127,6 +1130,7 @@ function animate() {
   const dt = Math.min(timer.getDelta(), 0.1);
   elapsed += dt;
   controls.update();
+  if (stageObj && stageObj.update) stageObj.update(dt, elapsed);
 
   if (vrm) {
     const gdt = dt * gameScale(dt); // hit-stop / slow motion in battles
@@ -1135,6 +1139,7 @@ function animate() {
     if (blend < 1) blend = Math.min(1, blend + gdt / (motion.blendIn || 0.35));
     const facing = partner.vrm && duo.layout === 'face';
     if (vrm.lookAt) vrm.lookAt.target = shooter.active || stealth.active || brawler.active ? null : facing ? partner.headNode() : opts.lookAt ? camera : null;
+    updateSeat();
     shooter.update(dt);
     stealth.update(dt);
     brawler.update(dt);
@@ -1334,6 +1339,7 @@ $('mix-reset').addEventListener('click', () => {
 });
 
 function updateMotionButtons() {
+  if ($('btn-stage-sit') && typeof stageObj !== 'undefined') updateSitButton();
   if (mixRows && mixRows.legs) refreshMix();
   for (const box of [motionBox, $('action-list'), $('mymotion-list')]) {
     box.querySelectorAll('.chip').forEach((c) => c.classList.toggle('active', !vrmaAction && c.dataset.id === motion.id));
@@ -1854,7 +1860,7 @@ function startBattle() {
   const u = unitLen();
   battle = { u, wins: [0, 0], round: 0, autoStage: false, sp: [0, 0], clock: 0, hitStop: 0, freeze: 0, slowmo: 0, shake: 0, shakeOff: new THREE.Vector3() };
   if (currentStage === 'none') {
-    const pool = STAGES.filter((st) => st.id !== 'none');
+    const pool = STAGES.filter((st) => st.id !== 'none' && !st.room);
     setStage(pool[Math.floor(Math.random() * pool.length)].id, false);
     battle.autoStage = true;
   }
@@ -2675,7 +2681,7 @@ function showBanner(text) {
 
 // ---------- stages ----------
 let currentStage = 'none';
-let stageObj = null;
+var stageObj = null; // var: read by updateMotionButtons before this line runs
 const baseLook = { hemiColor: hemi.color.clone(), hemiGround: hemi.groundColor.clone() };
 function setStage(id, remember = true) {
   if (stageObj) {
@@ -2708,7 +2714,34 @@ function setStage(id, remember = true) {
     }
   }
   renderStageChips();
+  updateSitButton();
 }
+// 💺 a seat under her while a sitting motion plays (the stage's own seat style if it has one)
+let seatObj = null;
+function updateSeat() {
+  const style = stageObj && stageObj.seat ? stageObj.seat : 'chair';
+  const want = vrm && !jk && !vrmaAction && motion && motion.sitChair && !shooter.active && !stealth.active && !brawler.active;
+  const key = want ? `${style}:${hipsRest ? hipsRest.y.toFixed(3) : ''}` : '';
+  if (seatObj && (seatObj.userData.key !== key || !vrm || seatObj.parent !== vrm.scene)) {
+    if (seatObj.parent) seatObj.parent.remove(seatObj);
+    disposeStage(seatObj);
+    seatObj = null;
+  }
+  if (!want || seatObj) return;
+  seatObj = makeSeat(style, hipsRest ? hipsRest.y : 0.9);
+  seatObj.userData.key = key;
+  vrm.scene.add(seatObj);
+}
+function updateSitButton() {
+  const b = $('btn-stage-sit');
+  if (!b) return;
+  b.hidden = !(stageObj && stageObj.seat);
+  b.textContent = motion && motion.sitChair ? '🧍 立つ' : '💺 座る';
+}
+$('btn-stage-sit').addEventListener('click', () => {
+  if (motion && motion.sitChair) selectMotion(MOTIONS[0]);
+  else selectMotion(MOTIONS.find((m) => m.id === 'chairsit'));
+});
 function renderStageChips() {
   for (const boxId of ['stage-list', 'duo-stage']) {
     const box = $(boxId);
@@ -2932,6 +2965,7 @@ function jankenCamera(close = false) {
   controls.target.copy(t);
   camera.position.set(t.x, t.y + (close ? 0 : 0.05), t.z + dist);
   controls.update();
+  if (stageObj && stageObj.update) stageObj.update(dt, elapsed);
 }
 
 function startJanken() {
@@ -3343,6 +3377,7 @@ function tickleCamera(mode) {
     controls.target.y += lift;
     camera.position.z += 0.35;
     controls.update();
+  if (stageObj && stageObj.update) stageObj.update(dt, elapsed);
   } else if (mode === 'face') {
     // face close-up, framed a little low so the gauge at the top doesn't cover it
     const head = vrm.humanoid.getNormalizedBoneNode('head');
@@ -3351,11 +3386,13 @@ function tickleCamera(mode) {
     controls.target.copy(t);
     camera.position.set(t.x, t.y, t.z + 1.45);
     controls.update();
+  if (stageObj && stageObj.update) stageObj.update(dt, elapsed);
   } else {
     jankenCamera(false);
     camera.position.y += 0.12;
     controls.target.y += 0.12;
     controls.update();
+  if (stageObj && stageObj.update) stageObj.update(dt, elapsed);
   }
   document.querySelectorAll('#tk-tools [data-tool]').forEach((c) => c.addEventListener('click', () => setTool(c.dataset.tool)));
 document.querySelectorAll('#tk-cam [data-cam]').forEach((c) => c.classList.toggle('active', c.dataset.cam === mode));
@@ -4027,7 +4064,7 @@ const shooter = new Shooter({
   setMotion: (m) => forceMotion(m),
   react: (kind, dur) => (reaction = { fn: REACTIONS[kind], t: 0, dur }),
   playerName: () => battleName(libCache.get(currentModelId), 'あなた'),
-  stages: () => STAGES,
+  stages: () => STAGES.filter((st) => !st.room),
   libraryRecs: async () => (await listModels()).map((r) => ({ id: r.id, title: r.title || r.fileName || '(無題)', thumb: thumbUrl(r) })),
   loadBoss: async (id) => {
     const rec = libCache.get(id) || (await listModels()).find((r) => r.id === id);
@@ -4043,7 +4080,7 @@ const shooter = new Shooter({
     shooterAutoStage = currentStage;
     let pickId = id;
     if (!pickId || pickId === 'random' || !STAGES.some((st) => st.id === pickId)) {
-      const pool = STAGES.filter((st) => st.id !== 'none');
+      const pool = STAGES.filter((st) => st.id !== 'none' && !st.room);
       pickId = pool[Math.floor(Math.random() * pool.length)].id;
     }
     setStage(pickId, false);
