@@ -279,7 +279,6 @@ async function captureThumb(rec) {
   camera.position.copy(savedPos);
   controls.target.copy(savedTarget);
   controls.update();
-  if (stageObj && stageObj.update) stageObj.update(dt, elapsed);
   const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.85));
   if (!blob) return;
   rec.thumb = blob;
@@ -339,7 +338,6 @@ function resetCamera() {
   camera.position.copy(defaultView.pos);
   controls.target.copy(defaultView.target);
   controls.update();
-  if (stageObj && stageObj.update) stageObj.update(dt, elapsed);
 }
 
 function zoomTo(part) {
@@ -352,7 +350,6 @@ function zoomTo(part) {
   controls.target.copy(p);
   camera.position.set(p.x, p.y + 0.02, p.z + dist);
   controls.update();
-  if (stageObj && stageObj.update) stageObj.update(dt, elapsed);
 }
 
 function showInfo(fileName) {
@@ -2730,6 +2727,8 @@ function updateSeat() {
   if (!want || seatObj) return;
   seatObj = makeSeat(style, hipsRest ? hipsRest.y : 0.9);
   seatObj.userData.key = key;
+  // VRM 0.x models are turned 180° inside their scene, so the seat must be too
+  seatObj.rotation.y = isVRM0() ? Math.PI : 0;
   vrm.scene.add(seatObj);
 }
 function updateSitButton() {
@@ -2965,7 +2964,6 @@ function jankenCamera(close = false) {
   controls.target.copy(t);
   camera.position.set(t.x, t.y + (close ? 0 : 0.05), t.z + dist);
   controls.update();
-  if (stageObj && stageObj.update) stageObj.update(dt, elapsed);
 }
 
 function startJanken() {
@@ -3377,7 +3375,6 @@ function tickleCamera(mode) {
     controls.target.y += lift;
     camera.position.z += 0.35;
     controls.update();
-  if (stageObj && stageObj.update) stageObj.update(dt, elapsed);
   } else if (mode === 'face') {
     // face close-up, framed a little low so the gauge at the top doesn't cover it
     const head = vrm.humanoid.getNormalizedBoneNode('head');
@@ -3386,13 +3383,11 @@ function tickleCamera(mode) {
     controls.target.copy(t);
     camera.position.set(t.x, t.y, t.z + 1.45);
     controls.update();
-  if (stageObj && stageObj.update) stageObj.update(dt, elapsed);
   } else {
     jankenCamera(false);
     camera.position.y += 0.12;
     controls.target.y += 0.12;
     controls.update();
-  if (stageObj && stageObj.update) stageObj.update(dt, elapsed);
   }
   document.querySelectorAll('#tk-tools [data-tool]').forEach((c) => c.addEventListener('click', () => setTool(c.dataset.tool)));
 document.querySelectorAll('#tk-cam [data-cam]').forEach((c) => c.classList.toggle('active', c.dataset.cam === mode));
