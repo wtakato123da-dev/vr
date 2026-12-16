@@ -1218,6 +1218,21 @@ export const JANKEN_MOTIONS = {
           P.face('aa', 0.35 + osc * 0.35);
           break;
         }
+        case 'yadayada': { // 限界寸前: 正面を向いたまま激しくイヤイヤ（首と上体を左右に振る）
+          const sh = Math.sin(t * 6.5);
+          const sh2 = Math.sin(t * 6.5 - 0.6);
+          P.add('spine', 0.04, sh2 * 0.12, sh2 * 0.05);
+          P.add('chest', 0, sh2 * 0.1, 0);
+          P.set('neck', 0.04, sh * 0.3, sh * 0.06);
+          P.set('head', 0.08, sh * 0.5, sh * 0.12);
+          P.add('leftShoulder', 0, 0, Math.max(0, sh) * 0.08);
+          P.add('rightShoulder', 0, 0, -Math.max(0, -sh) * 0.08);
+          P.face('sad', 0.55);
+          P.face('happy', 0.5);
+          P.face('blink', 1);
+          P.face('ee', 0.4 + osc * 0.3);
+          break;
+        }
         case 'annoyed': { // 同じ所ばっかり！: pouting, half-angry, shaking her head
           const sh = Math.sin(t * 2.6);
           P.set('neck', 0.05, sh * 0.2, 0);

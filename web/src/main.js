@@ -1005,7 +1005,7 @@ function renderProfile() {
       : '';
   // game panel availability
   const young = p.age === 'young';
-  for (const id of ['btn-play-janken', 'btn-play-endless']) $(id).classList.toggle('locked', young);
+  for (const id of ['btn-play-janken', 'btn-play-endless', 'btn-play-endure-endless']) $(id).classList.toggle('locked', young);
 }
 // tickle games need the apparent age set, and are not available for young-looking characters
 function canTickleGame() {
@@ -2856,6 +2856,9 @@ const JK_LINES = {
   stage0: ['っ…！', 'く、くすぐったくなんか…ないもん…', 'んっ…ガマン…ガマン…', '……っ（ぷるぷる）'],
   stage1: ['ふふっ…', 'んふふ…だ、だめ…', 'くすくす…', 'ちょ、ちょっと…ふふっ'],
   stage2: ['あはははっ！', 'ひゃははは！', 'く、くすぐったい～！', 'やめてぇ～！あはは！', 'も、もう～！あははっ'],
+  yada: ['やだやだ～！あははは！', 'もうやだぁ～！あはははっ', 'いやいやいや～！むりぃ～！', 'やぁ～だぁ～！あははっ', 'だめだめだめ～！'],
+  endureEndless: ['ずーっとこちょこちょしちゃうよ～♪', '今日は終わりなしだよ～？ふふっ'],
+  youLaughedAgain: ['あはは、また笑った～♪ まだまだいくよ～！', 'ふふっ、休憩おわり～！', 'もう一回いっくよ～♪'],
   stage3: ['ひーっ！もうダメぇ～！', 'げ、げんかい～！あははは！', 'ゆるしてぇ～！', 'おなかいたい～！あははっ'],
   pant: ['はぁ…はぁ…', 'ひ、ひどい…', 'ちょ、ちょっと休憩…'],
   armpits: ['わきはダメぇ～！！', 'ひゃっ！そこは反則～！'],
@@ -2946,6 +2949,21 @@ function startJanken() {
   jkSay(pickJ('start'), 3);
   enterPick();
   showJKHands(true);
+}
+
+// くすぐられエンドレス: the model tickles you with no time limit, getting faster as time goes on
+function startEndureEndless() {
+  startJanken();
+  if (!jk) return;
+  showJKHands(false);
+  $('jk-hint').hidden = true;
+  jk.endureEndless = true;
+  jk.loseStreak = 1;
+  jk.laughOuts = 0;
+  jk.elapsed = 0;
+  jkSay(pickJ('endureEndless'), 2);
+  renderJK();
+  jk.to = setTimeout(startEndure, 1200);
 }
 
 function startEndless() {
@@ -3108,7 +3126,9 @@ function endJanken() {
 
 function renderJK() {
   if (!jk) return;
-  $('jk-score').textContent = jk.endless
+  $('jk-score').textContent = jk.endureEndless
+    ? `♾️ くすぐられエンドレス　笑っちゃった ×${jk.laughOuts || 0}`
+    : jk.endless
     ? `♾️ エンドレス　ギブアップ ×${jk.giveups || 0}`
     : `あなた ${jk.score[0]} - ${jk.score[1]} ${battleName(libCache.get(currentModelId), 'モデル')}`;
   $('jk-power').hidden = !!jk.endless;
@@ -3302,7 +3322,7 @@ function setTickleVariant(v) {
     tickledVariants[v] = {
       id: `jk_tickled_${v}`,
       tkVariant: v,
-      blendIn: v === 'doubleOver' ? 1.2 : v === 'pant' || v === 'iyaiya' ? 0.8 : 0.6,
+      blendIn: v === 'doubleOver' ? 1.2 : v === 'pant' || v === 'iyaiya' ? 0.8 : v === 'yadayada' ? 0.5 : 0.6,
       fn(P, t) {
         P.tk = { ...tkPose, variant: v };
         JM.tickled.fn(P, t);
@@ -3659,7 +3679,7 @@ function startEndure() {
   jk.phase = 'endure';
   jk.laugh = 0;
   const ls = Math.max(1, jk.loseStreak);
-  jk.timer = 10 + Math.min(4, ls - 1);
+  jk.timer = jk.endureEndless ? Infinity : 10 + Math.min(4, ls - 1);
   jk.lastLine = 0;
   jk.nextTkr = 0;
   jk.nextTarget = performance.now() + 900;
@@ -3679,7 +3699,11 @@ function startEndure() {
 function renderEndure() {
   if (!jk) return;
   $('en-fill').style.width = `${Math.min(100, jk.laugh)}%`;
-  $('en-time').textContent = Math.ceil(jk.timer);
+  if (jk.endureEndless) {
+    const sec = Math.floor(jk.elapsed || 0);
+    $('en-time').textContent = `♾️ ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}　Lv.${jk.loseStreak}`;
+  } else $('en-time').textContent = Math.ceil(jk.timer);
+  $('en-sec').hidden = !!jk.endureEndless;
   $('en-streak').textContent = jk.blockStreak >= 2 ? `🛡×${jk.blockStreak}${jk.blockStreak >= 4 ? '（あと1で反撃！）' : ''}` : '';
 }
 
@@ -3764,8 +3788,26 @@ function counterTickle() {
 
 function endureTap() {}
 
+// endless: laughing out doesn't end it — a short breather, then she carries on
+function endureLaughOut() {
+  jk.laughOuts++;
+  jk.laugh = 35;
+  jk.blockStreak = 0;
+  for (const t of jk.targets) t.el.remove();
+  jk.targets = [];
+  jk.nextTarget = performance.now() + 2600;
+  jk.counterUntil = 0;
+  showBannerJK(`笑っちゃった… ×${jk.laughOuts}`);
+  sfx.lose();
+  tickledFx();
+  jkSay(pickJ('youLaughedAgain'), 2.2);
+  tkrPose.variant = 'proud';
+  renderJK();
+}
+
 function endureEnd(ok) {
   if (!jk || jk.phase !== 'endure') return;
+  if (jk.endureEndless && !ok) return endureLaughOut();
   jk.phase = 'after';
   $('endure-hud').hidden = true;
   for (const t of jk.targets) t.el.remove();
@@ -3879,14 +3921,28 @@ function updateJanken(dt) {
       }
     } else if (now > jk.nextVariant) {
       const low = jk.stamina < 25;
-      const list = low ? ['iyaiya', 'iyaiya', 'hysteric', 'laughUp', 'troubled'] : STAGE_VARIANTS[st];
-      setTickleVariant(list[Math.floor(Math.random() * list.length)]);
+      const list = low ? ['yadayada', 'yadayada', 'iyaiya', 'iyaiya', 'hysteric', 'laughUp'] : STAGE_VARIANTS[st];
+      const nv = list[Math.floor(Math.random() * list.length)];
+      setTickleVariant(nv);
+      if (nv === 'yadayada' && now - jk.lastLine > 700) {
+        jk.lastLine = now;
+        jkSay(pickJ('yada'), 1.6);
+      }
       jk.nextVariant = now + 2200 + Math.random() * 1800;
     }
     renderTickle();
     if (jk.timer <= 0) tickleEnd(false);
   } else if (jk.phase === 'endure') {
     jk.timer -= dt;
+    if (jk.endureEndless) {
+      jk.elapsed += dt;
+      const lv = Math.min(6, 1 + Math.floor(jk.elapsed / 25));
+      if (lv > jk.loseStreak) {
+        jk.loseStreak = lv;
+        tkrPose.level = Math.min(1, 0.3 + 0.2 * lv);
+        showBannerJK(`Lv.${lv} こちょこちょ加速！`);
+      }
+    }
     // counter-tickle finished: back to tickling you
     if (jk.counterUntil && now > jk.counterUntil) {
       jk.counterUntil = 0;
@@ -3913,7 +3969,7 @@ function updateJanken(dt) {
       }
     }
     jk.targets = jk.targets.filter((t) => !t.done || t.el.isConnected);
-    jk.laugh = Math.max(0, jk.laugh - dt * 2);
+    if (jk.laugh < 100) jk.laugh = Math.max(0, jk.laugh - dt * 2); // a full gauge must not decay before the check below
     if (now > jk.nextTkr && !jk.counterUntil) {
       const ls = jk.loseStreak;
       const list = ls >= 3 ? ['tease', 'mischief', 'sneak', 'proud', 'laugh', 'tease'] : ls === 2 ? ['grin', 'tease', 'laugh', 'mischief'] : ['grin', 'laugh'];
@@ -3940,6 +3996,7 @@ HANDS.forEach((h) => {
 $('btn-jk-quit').addEventListener('click', endJanken);
 $('btn-play-janken').addEventListener('click', () => canTickleGame() && startJanken());
 $('btn-play-endless').addEventListener('click', () => canTickleGame() && startEndless());
+$('btn-play-endure-endless').addEventListener('click', () => canTickleGame() && startEndureEndless());
 document.querySelectorAll('#tk-cam [data-cam]').forEach((c) => c.addEventListener('click', () => tickleCamera(c.dataset.cam)));
 $('btn-keep-limit').addEventListener('click', toggleKeepLimit);
 $('btn-crouch').addEventListener('click', toggleCrouch);
