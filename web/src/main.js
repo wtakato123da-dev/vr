@@ -31,6 +31,7 @@ import { Shooter } from './shooter.js';
 import { Stealth } from './stealth.js';
 import { Brawler } from './brawler.js';
 import { SfxBank } from './sfxbank.js';
+import { MIX_PARTS, MIX_DEFAULT, makeMixMotion } from './motionMix.js';
 import { makeProp } from './props.js';
 import { limitEyeClosing, applyFaceAdjust } from './eyes.js';
 import { listModels, saveModel, getModelData, updateModel, deleteModel, extractVrmInfo } from './library.js';
@@ -1251,7 +1252,57 @@ for (const m of ACTION_MOTIONS) {
   b.dataset.id = m.id;
   $('action-list').append(b);
 }
+// 🧩 combined motion: head / arms / legs / posture chosen separately
+const mixSel = { ...MIX_DEFAULT };
+try {
+  Object.assign(mixSel, JSON.parse(localStorage.getItem('vrmviewer.mix') || '{}'));
+} catch {
+  /* ignore */
+}
+var mixRows = {}; // var: updateMotionButtons may run before this line
+function refreshMix() {
+  const on = motion.id === 'mix' && !vrmaAction;
+  for (const p of MIX_PARTS) {
+    mixRows[p.key].querySelectorAll('.chip').forEach((c) => c.classList.toggle('active', on && c.dataset.v === mixSel[p.key]));
+  }
+  mixRows.legs.classList.toggle('dim', mixSel.posture !== 'stand');
+  $('mix-name').textContent = on ? `▶ ${motion.label}` : '';
+}
+for (const p of MIX_PARTS) {
+  const lab = document.createElement('div');
+  lab.className = 'mix-label';
+  lab.textContent = p.label;
+  const row = document.createElement('div');
+  row.className = 'chip-grid mix-row';
+  for (const [v, label] of p.options) {
+    const b = chip(label, () => {
+      mixSel[p.key] = v;
+      try {
+        localStorage.setItem('vrmviewer.mix', JSON.stringify(mixSel));
+      } catch {
+        /* ignore */
+      }
+      selectMotion(makeMixMotion(mixSel));
+    });
+    b.dataset.v = v;
+    row.append(b);
+  }
+  mixRows[p.key] = row;
+  $('mix-box').append(lab, row);
+}
+$('mix-play').addEventListener('click', () => selectMotion(makeMixMotion(mixSel)));
+$('mix-reset').addEventListener('click', () => {
+  Object.assign(mixSel, MIX_DEFAULT);
+  try {
+    localStorage.removeItem('vrmviewer.mix');
+  } catch {
+    /* ignore */
+  }
+  selectMotion(makeMixMotion(mixSel));
+});
+
 function updateMotionButtons() {
+  if (mixRows && mixRows.legs) refreshMix();
   for (const box of [motionBox, $('action-list'), $('mymotion-list')]) {
     box.querySelectorAll('.chip').forEach((c) => c.classList.toggle('active', !vrmaAction && c.dataset.id === motion.id));
   }
