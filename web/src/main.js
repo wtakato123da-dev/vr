@@ -29,7 +29,12 @@ import { STAGES, buildStage, disposeStage, makeSeat } from './stages.js';
 import { Affection } from './affection.js';
 import { Shooter } from './shooter.js';
 import { Stealth } from './stealth.js';
-import { Brawler } from './brawler.js';
+import { Brawler, BRAWL_STAGES } from './brawler.js';
+import { BRAWL_STORY } from './brawlStory.js';
+import { STEALTH_CHAPTERS } from './stealthStory.js';
+import { MAPS } from './stealth.js';
+import { CHAPTERS } from './story.js';
+import { music, SONGS } from './music.js';
 import { SfxBank } from './sfxbank.js';
 import { MIX_PARTS, MIX_DEFAULT, makeMixMotion } from './motionMix.js';
 import { makeProp } from './props.js';
@@ -4557,3 +4562,261 @@ listModels().then((recs) => {
   if (!startupHandled && !vrm && recs.length) loadFromLibrary(recs[0]);
 });
 if (bridge && bridge.onViewerReady) bridge.onViewerReady();
+
+// ---------- 🌟 埋め込みモード（ほしいろリコールから呼ばれる） ----------
+// ?embed=1 で開くと、ツールバーなどを隠して「親ページから渡された VRM でミニゲームを1回遊ぶ」画面になる。
+// 親は同じオリジンなので window.viewer.embed を直接呼ぶ。終わると parent に {hiv:'exit', kind, win} を送る。
+(() => {
+  let q = null;
+  try {
+    q = new URLSearchParams(location.search).get('embed');
+  } catch {
+    q = null;
+  }
+  if (!q) return;
+  startupHandled = true;
+  document.body.classList.add('embed');
+  const st = document.createElement('style');
+  st.textContent =
+    'body.embed #toolbar,body.embed #empty,body.embed #aff-gauge,body.embed #btn-duo,body.embed #btn-stage-sit,body.embed .panel,' +
+    'body.embed #sh-next,body.embed #bs-next,body.embed #st-next,body.embed #sh-r-setup,body.embed #btn-battle-again{display:none!important}' +
+    '#hi-cap{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);width:min(92vw,680px);background:rgba(20,14,40,.86);color:#fff;border:1px solid rgba(255,170,205,.7);' +
+    'border-radius:12px;padding:12px 16px 14px;font:600 16px/1.6 sans-serif;z-index:60;cursor:pointer;user-select:none}' +
+    '#hi-cap b{display:block;color:#ffb3d1;font-size:13px;margin-bottom:2px}#hi-cap small{display:block;text-align:right;opacity:.6;font-size:11px}' +
+    '#hi-back{position:fixed;right:12px;top:12px;z-index:61;padding:8px 14px;border-radius:8px;border:1px solid rgba(255,170,205,.7);background:rgba(20,14,40,.8);color:#ffe0ee;font:700 14px sans-serif}';
+  document.head.append(st);
+  // お祭り・のんびり用の曲（オリジナル）
+  SONGS.fest = {
+    bpm: 132,
+    loop: true,
+    chords: ['C', 'G', 'Am', 'F', 'C', 'G', 'F', 'G'],
+    lead: mel2('E5:2 G5:2 C6:4 B5:2 G5:2 A5:4   G5:2 E5:2 D5:2 C5:2 D5:8   E5:2 G5:2 A5:4 C6:2 A5:2 G5:4   F5:2 E5:2 D5:2 E5:2 C5:8'),
+    drums: ['k.h.s.h.k.h.s.h.', 'k.h.s.hkk.h.s.h.'],
+    fill: 'k.s.s.s.ssssssss',
+    arp: true,
+  };
+  SONGS.calm = {
+    bpm: 92,
+    loop: true,
+    chords: ['F', 'C', 'Dm', 'Bb', 'F', 'C', 'Bb', 'C'],
+    lead: mel2('A4:4 C5:4 F5:6 E5:2   D5:4 C5:4 A4:8   Bb4:4 D5:4 F5:6 G5:2   E5:4 C5:4 r:8'),
+    drums: ['k.......h.......', 'k.....k.h.......'],
+    fill: 'k.......h.h.s.ss',
+    soft: true,
+  };
+  function mel2(str) {
+    return str.trim().split(/\s+/).map((t) => {
+      const [n, l] = t.split(':');
+      return [n, Number(l)];
+    });
+  }
+  const E = { kind: null, win: false, ended: true, poll: 0 };
+  const post = (m) => {
+    try {
+      if (window.parent && window.parent !== window) window.parent.postMessage({ hiv: 1, ...m }, location.origin);
+    } catch {
+      /* ignore */
+    }
+  };
+  const finish = () => {
+    if (E.ended) return;
+    E.ended = true;
+    clearInterval(E.poll);
+    music.stop();
+    if (partner.vrm) partner.vrm.scene.visible = true;
+    const cap = $('hi-cap');
+    if (cap) cap.remove();
+    const bk = $('hi-back');
+    if (bk) bk.remove();
+    post({ type: 'exit', kind: E.kind, win: E.win });
+  };
+  for (const g of [brawler, stealth, shooter]) {
+    const ox = g.ctx.onExit;
+    g.ctx.onExit = () => {
+      ox();
+      finish();
+    };
+  }
+  const slot = (arr, item) => {
+    let i = arr.findIndex((x) => x && x.hiSlot);
+    if (i < 0) i = arr.push(item) - 1;
+    else arr[i] = item;
+    return i;
+  };
+  const shade = (v, k) => {
+    v.scene.traverse((o) => {
+      const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+      for (const m of ms) {
+        if (m.color) m.color.multiplyScalar(k);
+        if (m.shadeColorFactor) m.shadeColorFactor.multiplyScalar(k);
+        if (m.emissive) m.emissive.setRGB(0.12, 0.05, 0.22);
+      }
+    });
+  };
+  const backBtn = (label = 'もどる') => {
+    let b = $('hi-back');
+    if (!b) {
+      b = document.createElement('button');
+      b.id = 'hi-back';
+      document.body.append(b);
+      b.addEventListener('click', () => E.kind === 'scene' && endScene());
+    }
+    b.textContent = label;
+    b.hidden = false;
+  };
+  const caption = (lines, done) => {
+    let cap = $('hi-cap');
+    if (!cap) {
+      cap = document.createElement('div');
+      cap.id = 'hi-cap';
+      document.body.append(cap);
+    }
+    let i = 0;
+    const show = () => {
+      const l = lines[i];
+      if (!l) {
+        cap.remove();
+        done && done();
+        return;
+      }
+      const [who, face, text] = l;
+      cap.innerHTML = '';
+      const b = document.createElement('b');
+      b.textContent = who;
+      const t = document.createElement('div');
+      t.textContent = text;
+      const s = document.createElement('small');
+      s.textContent = i < lines.length - 1 ? '▼ タップ' : '▼ おわり';
+      cap.append(b, t, s);
+      if (face && face.mood && vrm) setMood(face.mood);
+      if (face && face.motion) selectMotion(findM(face.motion));
+      if (face && face.pmotion && partner.vrm) partner.setMotion(findM(face.pmotion), true);
+      if (face && face.stage) setStage(face.stage, false);
+    };
+    cap.onclick = () => {
+      i++;
+      show();
+    };
+    show();
+  };
+  const findM = (id) => [...MOTIONS, ...ACTION_MOTIONS].find((m) => m.id === id) || MOTIONS[0];
+  const setMood = (k) => {
+    try {
+      const em = vrm.expressionManager;
+      for (const n of ['happy', 'angry', 'sad', 'relaxed', 'surprised']) em.setValue(n, n === k ? 0.85 : 0);
+    } catch {
+      /* ignore */
+    }
+  };
+  let prevStage = null;
+  function endScene() {
+    if (prevStage !== null) setStage(prevStage, false);
+    prevStage = null;
+    selectMotion(MOTIONS[0]);
+    if (partner.vrm) partner.setMotion(MOTIONS[0], true);
+    setMood('');
+    E.win = true;
+    finish();
+  }
+  window.viewer.embed = {
+    ready: true,
+    async load(buf, name) {
+      buf = new Uint8Array(buf).slice().buffer; // 親ページの ArrayBuffer はこちらの instanceof を通らないので作り直す
+      const rec = { id: 'hi-hero', unsaved: true, title: name || 'あなた', fileName: name || 'hero.vrm' };
+      libCache.set(rec.id, rec);
+      await loadVRMData(buf, rec);
+      return !!vrm;
+    },
+    async partner(buf, name, dark = 0) {
+      if (!buf) {
+        if (partner.vrm) removePartner();
+        return false;
+      }
+      buf = new Uint8Array(buf).slice().buffer;
+      E.pbuf = buf.slice(0);
+      E.pname = name;
+      await partner.load(loader, buf, { id: 'hi-partner', unsaved: true, title: name || 'あいて', fileName: name || 'p.vrm' }, camera);
+      if (dark) shade(partner.vrm, dark);
+      partner.setMotion(MOTIONS[0]);
+      applyDuoLayout();
+      frameModel();
+      return true;
+    },
+    dropPartner() {
+      if (partner.vrm) removePartner();
+    },
+    // kind: kungfu | brawl | stealth | shooter | scene
+    async start(kind, o = {}) {
+      if (!vrm) return false;
+      E.kind = kind;
+      E.win = false;
+      E.ended = false;
+      clearInterval(E.poll);
+      unlockAudio();
+      if (kind === 'kungfu') {
+        if (!partner.vrm) return false;
+        startBattle();
+        if (o.stage) setStage(o.stage, false);
+        E.poll = setInterval(() => {
+          if (battle && battle.over && battle.wins[0] >= 2) E.win = true;
+          if (!battle) finish();
+        }, 200);
+        return true;
+      }
+      if (kind === 'brawl') {
+        const base = BRAWL_STAGES[0];
+        const i = slot(BRAWL_STAGES, { ...base, ...(o.stage || {}), id: 'hi', hiSlot: true });
+        BRAWL_STORY[i] = { intro: o.intro || [], preBoss: o.preBoss || [], outro: o.outro || [] };
+        let buddy = null;
+        if (o.buddy && E.pbuf) {
+          try {
+            buddy = new Partner(scene);
+            await buddy.load(loader, E.pbuf.slice(0), { id: 'hi-buddy', unsaved: true, title: E.pname || '相棒' }, camera);
+          } catch {
+            buddy = null;
+          }
+        }
+        if (partner.vrm) partner.vrm.scene.visible = false;
+        brawler.loaded = { pools: {}, boss: null, buddy };
+        if (brawlPrevStage === null) brawlPrevStage = currentStage;
+        if (currentStage !== 'none') setStage('none', false);
+        brawler.start(i);
+        E.poll = setInterval(() => brawler.g && brawler.g.cleared && (E.win = true), 200);
+        return true;
+      }
+      if (kind === 'stealth') {
+        const src = MAPS[o.base || 'facility'] || MAPS.outer;
+        MAPS.hi = { ...src, name: o.mapName || src.name, boss: src.boss ? { ...src.boss, name: o.bossName || src.boss.name } : src.boss };
+        const i = slot(STEALTH_CHAPTERS, { title: o.title || '', map: 'hi', extra: true, unlock: 0, hiSlot: true, intro: o.intro || [], radio: o.radio || [], preBoss: o.preBoss || [], outro: o.outro || [] });
+        stealth.opts = { ...(stealth.opts || {}), mode: 'story', chapter: i, map: 'hi', guards: [], boss: null, diff: o.diff || {} };
+        stealth.start(null, { guards: [], boss: null });
+        E.poll = setInterval(() => stealth.g && stealth.g.clear && (E.win = true), 200);
+        return true;
+      }
+      if (kind === 'shooter') {
+        const i = slot(CHAPTERS, { title: o.title || '', stage: o.stage || 'space', waves: o.waves || [{ n: 5, types: ['drone'] }], hiSlot: true, intro: o.intro || [], preBoss: o.preBoss || [], outro: o.outro || [] });
+        shooter.opts = { ...shooter.opts, mode: 'story', chapter: i, hero: o.hero || shooter.opts.hero };
+        shooter.start();
+        E.poll = setInterval(() => shooter.g && shooter.g.cleared && (E.win = true), 200);
+        return true;
+      }
+      if (kind === 'scene') {
+        prevStage = currentStage;
+        setStage(o.stage || 'none', false);
+        duo.layout = o.layout || 'side';
+        applyDuoLayout();
+        frameModel();
+        selectMotion(findM(o.motion || 'idle'));
+        if (partner.vrm) partner.setMotion(findM(o.pmotion || o.motion || 'idle'), true);
+        if (o.song) music.play(o.song);
+        backBtn(o.back || 'もどる');
+        caption(o.lines || [], () => backBtn(o.back || 'もどる'));
+        return true;
+      }
+      E.ended = true;
+      return false;
+    },
+    state: () => ({ kind: E.kind, win: E.win, ended: E.ended }),
+  };
+  post({ type: 'ready' });
+})();

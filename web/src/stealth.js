@@ -1070,7 +1070,10 @@ export class Stealth {
         else if (ch === 'E') g.exit = this.cellCenter(c, r);
       })
     );
-    if (map.start) g.pos.copy(this.cellCenter(map.start[0], map.start[1]));
+    if (map.start) {
+      g.pos.copy(this.cellCenter(map.start[0], map.start[1]));
+      g.startCell = [map.start[0], map.start[1]];
+    }
     const m4 = new THREE.Matrix4();
     const wallH = 2.0 * u;
     // walls next to high ground are taller
