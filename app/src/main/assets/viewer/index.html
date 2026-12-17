@@ -393,7 +393,7 @@
 <canvas id="st-radar" hidden></canvas>
 <div id="st-hud" hidden>
   <div class="st-top">
-    <div class="sh-me"><div class="hp-name">LIFE</div><div class="hp-bar"><div id="st-hp" class="hp-fill"></div></div></div>
+    <div class="sh-me"><div class="hp-name">LIFE</div><div class="hp-bar"><div id="st-hp" class="hp-fill"></div></div><div class="hp-name">FOCUS</div><div class="hp-bar st-fbar"><div id="st-focus" class="hp-fill focus"></div></div></div>
     <div id="st-ammo" class="st-ammo"></div>
     <button id="st-camauto" class="small">🎥自動</button><button id="st-mute" class="small">🔊</button><button id="st-quit" class="small">✕</button>
   </div>
@@ -413,6 +413,13 @@
   <div class="st-shint">画面をなぞってねらう</div>
 </div>
 <div id="st-phase" hidden></div>
+<div id="st-reflex" hidden></div>
+<div id="st-focus-marks"></div>
+<div id="st-focus-ui" hidden>
+  <div class="st-ftitle">🕶️ FOCUS　敵をタップしてマーク（最大3人）</div>
+  <div id="st-fcount"></div>
+  <div class="row"><button id="st-fexec" class="primary">▶ 実行</button><button id="st-fcancel" class="small">キャンセル</button></div>
+</div>
 <div id="st-boss" hidden><span id="st-boss-name">BOSS</span><div class="hp-bar"><div id="st-boss-hp" class="hp-fill boss"></div></div></div>
 <div id="st-say" hidden></div>
 <div id="st-help" hidden><b>🕶️ 潜入アクション</b>　緑の床（出口）まで見つからずに進もう<br>
@@ -424,10 +431,12 @@
 ロッカー・机の下・トラックの荷台に隠れる　ハシゴ・階段・エレベーターで上の階へ<br>
 背後から近づいて<b>眠らせる</b>　💉麻酔銃で遠くから眠らせる（🔄で実弾のハンドガン・サブマシンガン・🎯スナイパーに切替。スナイパーはスコープでねらう。実弾は音が大きく、倒した数は評価が下がる）　壁を叩いて音でおびき寄せ<br>
 画面をなぞるとカメラを回せる（上下で角度・2本指で拡大縮小・2回タップで元に戻す、🎥で自動切替オン/オフ）<br>
-右上のレーダーで見張りの位置と視界がわかる（見つかると使えない）</div>
+右上のレーダーで見張りの位置と視界がわかる（見つかると使えない）<br>
+<b>🕶️ フォーカス</b>：見つからずに眠らせるとゲージがたまる。<b>25</b>あれば見つかった瞬間に時間がゆっくりになり、その間に眠らせれば警報にならない（反撃チャンス）。<b>50</b>で🕶️ボタン→敵を最大3人タップ→アクロバットで一気に撃つ。<b>15</b>あれば撃たれた弾を自動でのけぞってよける</div>
 <div id="st-pad" hidden>
   <div id="st-stick"><div id="st-knob"></div></div>
   <div class="st-btns">
+    <button id="st-focusbtn">🕶️<span>フォーカス</span></button>
     <button id="st-weapon">🔄<span>武器</span></button>
     <button id="st-hide">🪴<span>植木</span></button>
     <button id="st-crouch">🧎<span>しゃがむ</span></button>
@@ -444,6 +453,9 @@
   <div id="st-story-head" class="sub-head">📖 ルミナ細胞ぷるぷる事件2　潜入！ぷにぷに団</div>
   <div id="st-chapters" class="sh-chapters"></div>
   <div id="st-maps" class="chip-row" hidden></div>
+  <div class="sub-head">⚙️ 難易度</div>
+  <div id="st-diff"></div>
+  <div class="hint">敵の数を多く・視界を広くすると評価にボーナス。増援ありだと見つかった数秒後に別の場所から2人ずつ来ます（警戒が解けると帰る）。</div>
   <div class="sub-head">見張りに使うモデル <span id="st-guardcount"></span></div>
   <div id="st-guardlist" class="sh-bosslist"></div>
   <div class="hint">選ばなかった分はロボット兵になります。モデルが多いほど重くなるので3体までです。</div>

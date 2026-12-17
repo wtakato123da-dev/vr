@@ -6,6 +6,32 @@ import { stand, smooth } from './motions.js';
 import { sfx, unlockAudio, isMuted, setMuted } from './sfx.js';
 import { music } from './music.js';
 import { STEALTH_CHAPTERS } from './stealthStory.js';
+import { ACTION_MOTIONS } from './actions.js';
+
+// ---------- difficulty (enemy count / vision / reinforcements / ammo / focus) ----------
+export const ST_DIFF = {
+  count: { label: '敵の数', opts: [['few', '少ない'], ['normal', '普通'], ['many', '多い']], def: 'normal' },
+  vision: { label: '敵の視界', opts: [['narrow', 'せまい'], ['normal', '普通'], ['wide', '広い']], def: 'normal' },
+  reinf: { label: '増援', opts: [['off', 'なし'], ['on', 'あり']], def: 'on' },
+  ammo: { label: '弾の数', opts: [['low', '少ない'], ['normal', '普通'], ['high', '多い']], def: 'normal' },
+  focus: { label: 'フォーカス', opts: [['fast', 'たまりやすい'], ['normal', '普通'], ['slow', 'たまりにくい']], def: 'normal' },
+};
+const DIFF_K = {
+  vision: { narrow: 0.8, normal: 1, wide: 1.25 },
+  ammo: { low: 0.6, normal: 1, high: 1.6 },
+  focus: { fast: 1.6, normal: 1, slow: 0.6 },
+};
+// 🕶️ focus costs
+const FOCUS_REFLEX = 25;
+const FOCUS_MARK = 50;
+const FOCUS_DODGE = 15;
+// a bullet-time acrobatic, squeezed so its whole loop plays in `dur` seconds
+function quickMotion(id, dur) {
+  const base = ACTION_MOTIONS.find((m) => m.id === id);
+  const period = { bt_lean: 6, bt_cork: 4.5, bt_dive: 4.2, bt_flip: 3.8 }[id] || dur;
+  const k = period / dur;
+  return { id: `_st_${id}`, label: '', icon: '', blendIn: 0.12, props: base.props, fn: (P, t) => base.fn(P, Math.min(t * k, period * 0.999)) };
+}
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -701,6 +727,25 @@ export class Stealth {
           })
         );
       }
+      const db = $('st-diff');
+      db.innerHTML = '';
+      this.opts.diff = this.opts.diff || {};
+      for (const [key, d] of Object.entries(ST_DIFF)) {
+        const row = document.createElement('div');
+        row.className = 'st-diff-row';
+        const lab = document.createElement('span');
+        lab.textContent = d.label;
+        row.append(lab);
+        const cur = this.opts.diff[key] || d.def;
+        for (const [v, l] of d.opts) {
+          const b = document.createElement('button');
+          b.className = 'chip' + (cur === v ? ' active' : '');
+          b.textContent = l;
+          b.onclick = () => ((this.opts.diff[key] = v), render());
+          row.append(b);
+        }
+        db.append(row);
+      }
       $('st-guardcount').textContent = `（${this.opts.guards.length}/3）`;
       const bb = $('st-bosslist');
       bb.innerHTML = '';
@@ -839,7 +884,12 @@ export class Stealth {
       lastSeen: null, camPos: null, exit: null, hurtT: 0,
       partners: (loaded && loaded.guards) || [], bossPartner: (loaded && loaded.boss) || null,
       boss: null, bossStarted: false, bossDown: false, pickups: [], disguise: false,
+      focus: 30, focusUsed: 0, reflex: null, focusMode: null, exec: null, dodge: null, dodgeCd: 0, reinfT: -1, reinfN: 0,
     });
+    g.diff = { ...Object.fromEntries(Object.entries(ST_DIFF).map(([k, v]) => [k, v.def])), ...(this.opts.diff || {}) };
+    const ak = DIFF_K.ammo[g.diff.ammo] || 1;
+    g.ammo = Math.round(8 * ak);
+    g.real = { pistol: Math.round(15 * ak), smg: Math.round(45 * ak), sniper: Math.max(3, Math.round(6 * ak)) };
     this.buildMap();
     // save + replace the scene look
     this.savedLook = { bg: c.scene.background, fog: c.scene.fog, grid: c.grid.visible, fov: c.camera.fov };
@@ -924,7 +974,10 @@ export class Stealth {
         else if (ch === 'L' || ch === 'D' || ch === 'T') props.push([c, r, ch]);
         else if (ch === 'l') ladders.push([c, r]);
         else if (ch === 'v') g.elev = { c, r, h: 0, target: 0, obj: null };
-        else if (ch === 'P') g.pos.copy(this.cellCenter(c, r));
+        else if (ch === 'P') {
+          g.pos.copy(this.cellCenter(c, r));
+          g.startCell = [c, r];
+        }
         else if (ch === 'E') g.exit = this.cellCenter(c, r);
       })
     );
@@ -1003,7 +1056,21 @@ export class Stealth {
       g.exitPad = pad;
     }
     // guards
-    map.patrols.forEach((pts, i) => this.addGuard(pts.map(([c, r]) => this.cellCenter(c, r)), g.partners[i] || null));
+    // how many of the map's patrols are used depends on the difficulty; spread the picks over the list
+    const all = map.patrols;
+    const n = all.length;
+    const want = g.diff.count === 'few' ? Math.max(2, Math.round(n * 0.5)) : g.diff.count === 'many' ? n : Math.max(3, Math.round(n * 0.75));
+    const chosen = [];
+    for (let j = 0; j < want; j++) chosen.push(all[Math.floor((j * n) / want)]);
+    chosen.forEach((pts, i) => this.addGuard(pts.map(([c, r]) => this.cellCenter(c, r)), g.partners[i] || null));
+    if (g.diff.count === 'many') {
+      // two extra sentries somewhere away from the start
+      const spots = this.freeCells((c, r) => Math.hypot(c - g.startCell[0], r - g.startCell[1]) > 8);
+      for (let k = 0; k < 2 && spots.length; k++) {
+        const [c, r] = spots.splice(Math.floor(Math.random() * spots.length), 1)[0];
+        this.addGuard([this.cellCenter(c, r)], g.partners[chosen.length + k] || null);
+      }
+    }
     // the plant disguise
     g.plant = plantMesh(u);
     g.plant.visible = false;
@@ -1130,7 +1197,8 @@ export class Stealth {
       partner.setMotion(this.ctx.motion('idle'), true);
     } else m = { ...guardMesh(u), top: 2.1 * u, rotBase: 0 };
     const onHigh = points[0].y > g.H * 0.8;
-    const cone = coneMesh(7 * u * (onHigh ? 1.8 : 1), 1.45);
+    const vk = DIFF_K.vision[g.diff.vision] || 1;
+    const cone = coneMesh(7 * u * (onHigh ? 1.8 : 1) * vk, 1.45 * Math.min(1.15, Math.max(0.85, vk)));
     if (!m.partner) g.root.add(m.obj);
     g.root.add(cone);
     m.obj.position.copy(points[0]);
@@ -1202,6 +1270,11 @@ export class Stealth {
     if (vrm) vrm.scene.visible = true;
     this.ctx.fx.clear();
     $('st-marks').innerHTML = '';
+    $('st-focus-marks').innerHTML = '';
+    $('st-focus-ui').hidden = true;
+    $('st-reflex').hidden = true;
+    $('st-pad').classList.remove('dim');
+    document.body.classList.remove('st-bullet');
     this.g = null;
   }
 
@@ -1249,6 +1322,9 @@ export class Stealth {
     tap('st-shoot', () => this.shoot());
     tap('st-hide', () => this.toggleDisguise());
     tap('st-weapon', () => this.nextWeapon());
+    tap('st-focusbtn', () => this.startFocus());
+    tap('st-fexec', () => this.execFocus());
+    tap('st-fcancel', () => this.cancelFocus());
     {
       // swipe anywhere on the screen to move the camera; pinch to zoom; double tap to reset
       const el = $('st-touch');
@@ -1610,6 +1686,9 @@ export class Stealth {
     const g = this.g;
     if (!g) return;
     $('st-hp').style.width = `${Math.max(0, (g.hp / g.maxHp) * 100)}%`;
+    $('st-focus').style.width = `${clamp(g.focus, 0, 100)}%`;
+    $('st-focusbtn').classList.toggle('ready', g.focus >= FOCUS_MARK);
+    $('st-focusbtn').querySelector('span').textContent = `フォーカス ${Math.floor(g.focus)}`;
     const w = ST_WEAPONS[g.weapon];
     const n = g.weapon === 'tranq' ? g.ammo : g.real[g.weapon];
     $('st-ammo').textContent = `${w.icon} ${w.name} ${n}`;
@@ -1941,6 +2020,7 @@ export class Stealth {
   // pick the best visible target in front of you
   aimTarget(range) {
     const g = this.g;
+    if (g.reflex && g.reflex.gd.state !== 'down') return g.reflex.gd;
     const fwd = new THREE.Vector3(Math.sin(g.yaw), 0, Math.cos(g.yaw));
     const eye = g.pos.clone().setY(g.pos.y + 1.2 * g.u);
     let best = null;
@@ -2126,6 +2206,7 @@ export class Stealth {
     gd.hp = (gd.hp === undefined ? 100 : gd.hp) - dmg;
     if (gd.partner) gd.partner.react('hit', 0.35);
     if (gd.hp <= 0) {
+      if (!g.exec && gd.state !== 'alert') this.gainFocus(8, '');
       gd.state = 'down';
       gd.cone.visible = false;
       g.kills++;
@@ -2148,6 +2229,303 @@ export class Stealth {
     }
   }
 
+  // ----- 🕶️ focus (bullet time) -----
+  timeScale() {
+    const g = this.g;
+    if (g.focusMode) return 0.04;
+    if (g.exec) return 0.2;
+    if (g.reflex) return 0.12;
+    if (g.dodge) return 0.3;
+    return 1;
+  }
+
+  gainFocus(n, why) {
+    const g = this.g;
+    const k = DIFF_K.focus[g.diff.focus] || 1;
+    const before = g.focus;
+    g.focus = Math.min(100, g.focus + n * k);
+    if (why && g.focus > before) this.popMark(g.pos.clone().setY(g.pos.y + 2.2 * g.u), `${why} +FOCUS`, 'focus');
+    if (before < FOCUS_MARK && g.focus >= FOCUS_MARK) this.say('フォーカスOK！ 🕶️で時間をゆっくりに', 1.8);
+    this.renderHUD();
+  }
+
+  btLook(on) {
+    document.body.classList.toggle('st-bullet', on);
+    if (on) sfx.whoosh(2);
+  }
+
+  // a guard is about to raise the alarm
+  trySpot(gd) {
+    const g = this.g;
+    if (g.reflex && g.reflex.gd === gd) return; // already in slow motion for this one
+    if (g.phase === 'normal' && !g.reflex && !g.exec && !g.focusMode && g.focus >= FOCUS_REFLEX && gd !== g.boss) {
+      g.focus -= FOCUS_REFLEX;
+      g.focusUsed++;
+      g.reflex = { gd, t: 0, dur: 2.6 };
+      this.exitScope();
+      this.btLook(true);
+      this.popMark(gd.obj.position.clone().setY(gd.obj.position.y + (gd.top || 2.1 * g.u) + 0.4 * g.u), '！？', 'alert');
+      this.say('反撃チャンス！ 今のうちに撃て！', 1.8);
+      $('st-reflex').hidden = false;
+      this.renderHUD();
+      return;
+    }
+    this.spotted(gd);
+  }
+
+  endReflex(ok) {
+    const g = this.g;
+    const R = g.reflex;
+    if (!R) return;
+    g.reflex = null;
+    $('st-reflex').hidden = true;
+    if (!g.focusMode && !g.exec && !g.dodge) this.btLook(false);
+    if (ok) {
+      this.say(pick(['セーフ…！', 'あぶなかった…', '気づかれる前に…！']), 1.5);
+      this.gainFocus(5, '');
+      for (const o of g.guards) if (o !== R.gd && o.state === 'patrol') o.aware = Math.min(o.aware, 0.5);
+    } else if (R.gd.state !== 'sleep' && R.gd.state !== 'down' && R.gd.state !== 'alert') this.spotted(R.gd);
+  }
+
+  startDodge() {
+    const g = this.g;
+    g.focus -= FOCUS_DODGE;
+    g.focusUsed++;
+    g.dodgeCd = 2.2;
+    g.dodge = { t: 0, dur: 1.3 };
+    this.btLook(true);
+    this.ctx.setMotion(quickMotion('bt_lean', 1.3));
+    this.say(pick(['よけた！', 'おっと！', '見えてる！']), 1);
+    this.renderHUD();
+  }
+
+  // mark up to 3 guards in slow motion, then take them all down in one acrobatic move
+  startFocus() {
+    const g = this.g;
+    if (!g || g.over || g.clear || g.cine || g.talk || g.focusMode || g.exec || g.hide || g.climb || g.hold) return;
+    if (g.focus < FOCUS_MARK) {
+      this.say(`フォーカスが足りない（${FOCUS_MARK}必要）`, 1.4);
+      return;
+    }
+    if (g.reflex) this.endReflex(true);
+    this.exitScope();
+    g.focus -= FOCUS_MARK;
+    g.focusUsed++;
+    g.focusMode = { t: 0, marks: [] };
+    this.btLook(true);
+    $('st-focus-ui').hidden = false;
+    $('st-pad').classList.add('dim');
+    this.renderFocusMarks();
+    this.renderHUD();
+  }
+
+  focusCandidates() {
+    const g = this.g;
+    const eye = g.pos.clone().setY(g.pos.y + 1.2 * g.u);
+    return g.guards.filter((gd) => {
+      if (gd.state === 'sleep' || gd.state === 'down' || gd.stashed || gd.state === 'held') return false;
+      if (gd.obj.position.distanceTo(g.pos) > 16 * g.u) return false;
+      return this.sees(eye, gd.obj.position.clone().setY(gd.obj.position.y + 1.2 * g.u), false);
+    });
+  }
+
+  renderFocusMarks() {
+    const g = this.g;
+    const F = g.focusMode;
+    const box = $('st-focus-marks');
+    if (!F) {
+      box.innerHTML = '';
+      return;
+    }
+    const cam = this.ctx.camera;
+    const cands = this.focusCandidates();
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    while (box.children.length < cands.length) {
+      const b = document.createElement('button');
+      b.className = 'st-fmark';
+      b.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const gd = b._gd;
+        if (!gd || !this.g || !this.g.focusMode) return;
+        const M = this.g.focusMode.marks;
+        const i = M.indexOf(gd);
+        if (i >= 0) M.splice(i, 1);
+        else if (M.length < 3) {
+          M.push(gd);
+          sfx.lock();
+        }
+        if (M.length >= 3) this.execFocus();
+      });
+      box.append(b);
+    }
+    while (box.children.length > cands.length) box.lastChild.remove();
+    cands.forEach((gd, i) => {
+      const b = box.children[i];
+      b._gd = gd;
+      const v = gd.obj.position.clone().setY(gd.obj.position.y + 1.2 * g.u).project(cam);
+      b.hidden = v.z > 1;
+      b.style.left = `${((v.x + 1) / 2) * W}px`;
+      b.style.top = `${((1 - v.y) / 2) * H}px`;
+      const n = F.marks.indexOf(gd);
+      b.classList.toggle('on', n >= 0);
+      b.textContent = n >= 0 ? String(n + 1) : '';
+    });
+    $('st-fcount').textContent = `マーク ${F.marks.length}/3　残り ${Math.max(0, 7 - F.t).toFixed(1)}秒`;
+    if (!cands.length) $('st-fcount').textContent = '見える敵がいない…（キャンセルで戻る）';
+  }
+
+  cancelFocus() {
+    const g = this.g;
+    if (!g || !g.focusMode) return;
+    // nothing marked: give most of the focus back
+    if (!g.focusMode.marks.length) {
+      g.focus = Math.min(100, g.focus + FOCUS_MARK * 0.8);
+      g.focusUsed = Math.max(0, g.focusUsed - 1);
+    }
+    this.endFocusMode();
+    if (!g.reflex && !g.exec) this.btLook(false);
+    this.renderHUD();
+  }
+
+  endFocusMode() {
+    const g = this.g;
+    g.focusMode = null;
+    $('st-focus-ui').hidden = true;
+    $('st-pad').classList.remove('dim');
+    $('st-focus-marks').innerHTML = '';
+  }
+
+  execFocus() {
+    const g = this.g;
+    if (!g || !g.focusMode) return;
+    const targets = g.focusMode.marks.filter((gd) => gd.state !== 'sleep' && gd.state !== 'down');
+    if (!targets.length) return this.cancelFocus();
+    this.endFocusMode();
+    const id = targets.length === 1 ? 'bt_flip' : targets.length === 2 ? 'bt_dive' : 'bt_cork';
+    const dur = 2.4;
+    g.exec = { targets, t: 0, dur, shots: targets.map((_, i) => 0.55 + i * 0.5), fired: 0 };
+    g.yaw = Math.atan2(targets[0].obj.position.x - g.pos.x, targets[0].obj.position.z - g.pos.z);
+    for (const gd of targets) gd.aware = 0;
+    this.ctx.setMotion(quickMotion(id, dur));
+    this.say(pick(['いくよ…！', 'まとめて！', '見えてる！']), 1.2);
+  }
+
+  execShot(gd) {
+    const g = this.g;
+    const eye = g.pos.clone().setY(g.pos.y + 1.4 * g.u);
+    const to = gd.obj.position.clone().setY(gd.obj.position.y + 1.4 * g.u);
+    const tranq = g.weapon === 'tranq';
+    this.tracer(eye, to, tranq ? 0xaaffcc : 0xffd080);
+    S.flash = ['rightHand', 'leftHand'];
+    S.flashT = 0.08;
+    if (tranq) {
+      sfx.dart();
+      if (g.ammo > 0) g.ammo--;
+      this.sleepGuard(gd, true);
+    } else {
+      const w = ST_WEAPONS[g.weapon];
+      if (w.snd) sfx.shot(w.snd);
+      if (g.real[g.weapon] > 0) g.real[g.weapon]--;
+      g.headshots++;
+      this.damageGuard(gd, 999);
+    }
+    this.popMark(to.clone().setY(to.y + 0.6 * g.u), tranq ? 'Zzz' : 'HIT', tranq ? 'zzz' : 'alert');
+    this.renderHUD();
+  }
+
+  updateFocus(dt, vrm) {
+    const g = this.g;
+    g.dodgeCd -= dt;
+    if (g.reflex) {
+      const R = g.reflex;
+      R.t += dt;
+      $('st-reflex').textContent = `🕶️ 反撃チャンス ${Math.max(0, R.dur - R.t).toFixed(1)}`;
+      if (R.gd.state === 'sleep' || R.gd.state === 'down' || R.gd.state === 'held') this.endReflex(true);
+      else if (R.t >= R.dur) this.endReflex(false);
+    }
+    if (g.focusMode) {
+      g.focusMode.t += dt;
+      this.renderFocusMarks();
+      if (g.focusMode.t >= 7) {
+        if (g.focusMode.marks.length) this.execFocus();
+        else this.cancelFocus();
+      }
+    }
+    if (g.exec) {
+      const E = g.exec;
+      E.t += dt;
+      const nx = E.targets[E.fired];
+      if (nx) g.yaw += wrapAng(Math.atan2(nx.obj.position.x - g.pos.x, nx.obj.position.z - g.pos.z) - g.yaw) * Math.min(1, dt * 6);
+      while (E.fired < E.targets.length && E.t >= E.shots[E.fired]) this.execShot(E.targets[E.fired++]);
+      if (E.t >= E.dur) {
+        g.exec = null;
+        this.ctx.setMotion(SNEAK_MOTION);
+        if (!g.reflex && !g.dodge) this.btLook(false);
+        this.say(pick(['クリア。', 'ふぅ…', '一瞬だったね']), 1.4);
+      }
+    }
+    if (g.dodge) {
+      g.dodge.t += dt;
+      if (g.dodge.t >= g.dodge.dur) {
+        g.dodge = null;
+        this.ctx.setMotion(SNEAK_MOTION);
+        if (!g.reflex && !g.exec && !g.focusMode) this.btLook(false);
+      }
+    }
+    // reinforcements arrive a few seconds into an alert
+    if (g.reinfT > 0) {
+      g.reinfT -= dt;
+      if (g.reinfT <= 0 && g.phase === 'alert') this.spawnReinforcements();
+    }
+  }
+
+  freeCells(ok) {
+    const g = this.g;
+    const out = [];
+    g.map.grid.forEach((line, r) =>
+      [...line].forEach((ch, c) => {
+        if ((ch === '.' || ch === 'c') && !this.solid(c, r) && this.level(c, r) === 0 && ok(c, r)) out.push([c, r]);
+      })
+    );
+    return out;
+  }
+
+  spawnReinforcements() {
+    const g = this.g;
+    const pc = this.cellAt(g.pos.x, g.pos.z);
+    const spots = this.freeCells((c, r) => Math.hypot(c - pc[0], r - pc[1]) > 9);
+    let n = 0;
+    for (let k = 0; k < 2 && spots.length && g.reinfN < 4; k++) {
+      const [c, r] = spots.splice(Math.floor(Math.random() * spots.length), 1)[0];
+      const gd = this.addGuard([this.cellCenter(c, r)]);
+      gd.reinf = true;
+      gd.sentry = false;
+      gd.state = 'alert';
+      gd.shootT = 1.5;
+      gd.repath = 0;
+      g.reinfN++;
+      n++;
+    }
+    if (n) {
+      this.say('増援が来た！', 1.6);
+      sfx.spotted();
+    }
+  }
+
+  dismissReinforcements() {
+    const g = this.g;
+    g.guards = g.guards.filter((gd) => {
+      if (!gd.reinf || gd.state === 'sleep' || gd.state === 'down' || gd.stashed) return true;
+      g.root.remove(gd.obj);
+      g.root.remove(gd.cone);
+      if (g.drag === gd) g.drag = null;
+      g.reinfN--;
+      return false;
+    });
+  }
+
   shoot() {
     const g = this.g;
     if (!g || g.over || g.clear || g.cool > 0 || g.hide || g.climb || g.hold || g.cine) return;
@@ -2165,11 +2543,15 @@ export class Stealth {
     let best = null;
     let bestS = Infinity;
     const eye = g.pos.clone().setY(g.pos.y + 1.2 * g.u);
-    for (const gd of [...g.guards, g.boss].filter(Boolean)) {
+    for (const gd of g.reflex && g.reflex.gd.state !== 'sleep' ? [g.reflex.gd] : [...g.guards, g.boss].filter(Boolean)) {
       if (gd.state === 'sleep' || gd.down) continue;
       const to = gd.obj.position.clone().sub(g.pos);
       const d = Math.hypot(to.x, to.z);
-      if (d > 10 * g.u) continue;
+      if (d > (g.reflex ? 16 : 10) * g.u) continue;
+      if (g.reflex) {
+        best = gd;
+        break;
+      }
       const ang = Math.acos(clamp(fwd.dot(to.clone().setY(0).normalize()), -1, 1));
       if (ang > 1.0 || !this.sees(eye, gd.obj.position.clone().setY(gd.obj.position.y + 1.2 * g.u), false)) continue;
       const sc = ang * 4 + d / g.u;
@@ -2204,6 +2586,7 @@ export class Stealth {
     const g = this.g;
     if (gd.state === 'sleep') return;
     const wasAlert = gd.state === 'alert';
+    if (!g.exec) this.gainFocus(wasAlert ? 5 : dart ? 15 : 25, wasAlert ? '' : dart ? 'ステルス' : 'サイレント');
     gd.state = 'sleep';
     gd.sleepT = rand(35, 45);
     gd.stateT = 0;
@@ -2289,10 +2672,16 @@ export class Stealth {
       this.input.mx = this.input.my = 0;
       g.yaw = g.scope.yaw;
     }
-    this.updatePlayer(dt, vrm);
-    this.updateGuards(dt);
-    this.updateBullets(dt);
-    this.updatePhase(dt);
+    const wdt = dt * this.timeScale();
+    this.updateFocus(dt, vrm);
+    if (g.exec || g.dodge) {
+      vrm.scene.position.copy(g.pos);
+      vrm.scene.rotation.y = c.baseRotY() + g.yaw;
+      S.move = 0;
+    } else this.updatePlayer(g.focusMode ? 0 : g.reflex ? dt * 0.75 : dt, vrm);
+    this.updateGuards(wdt);
+    this.updateBullets(wdt);
+    this.updatePhase(wdt);
     this.updateCamera(dt);
     this.updateMarks();
     this.drawRadar();
@@ -2310,7 +2699,7 @@ export class Stealth {
       g.exitPad.material.emissive.setHex(open ? 0x1a8a44 : 0x8a1a1a);
       g.exitPad.material.emissiveIntensity = 1 + Math.sin(g.t * 4) * 0.5;
     }
-    this.updateBoss(dt);
+    this.updateBoss(wdt);
     this.updatePickups(dt);
     if (g.over) {
       g.overT += dt;
@@ -2492,10 +2881,11 @@ export class Stealth {
     const to = g.pos.clone().sub(gd.obj.position);
     const d = Math.hypot(to.x, to.z);
     const high = gd.obj.position.y > g.H * 0.8;
-    const range = (gd.state === 'alert' ? 10 : gd.state === 'sus' ? 8 : 7) * u * (g.crouch ? 0.65 : 1) * (high ? 1.8 : 1);
+    const vk = DIFF_K.vision[g.diff.vision] || 1;
+    const range = (gd.state === 'alert' ? 10 : gd.state === 'sus' ? 8 : 7) * u * (g.crouch ? 0.65 : 1) * (high ? 1.8 : 1) * vk;
     if (d > range) return 0;
     const ang = Math.abs(wrapAng(Math.atan2(to.x, to.z) - gd.yaw));
-    const fov = gd.state === 'alert' ? 1.2 : 0.73;
+    const fov = (gd.state === 'alert' ? 1.2 : 0.73) * Math.min(1.15, Math.max(0.85, vk));
     if (ang > fov) return 0;
     const eye = gd.obj.position.clone().setY(gd.obj.position.y + 1.65 * u);
     const target = g.pos.clone().setY(g.pos.y + (g.crouch ? 0.6 : 1.3) * u);
@@ -2608,7 +2998,7 @@ export class Stealth {
           gd.target = g.pos.clone();
           gd.stateT = 6;
         }
-        if (gd.aware >= 1 && gd.state !== 'alert') this.spotted(gd);
+        if (gd.aware >= 1 && gd.state !== 'alert') this.trySpot(gd);
         if (gd.state === 'alert') {
           g.lastSeen = g.pos.clone();
           g.phase = 'alert';
@@ -2760,8 +3150,10 @@ export class Stealth {
     gd.shootT = 0.8;
     gd.pathPts = [];
     this.guardSay(gd, pick(GUARD_LINES.alert));
+    if (g.reflex && g.reflex.gd !== gd) this.endReflex(false);
     if (g.phase !== 'alert') {
       g.alerts++;
+      if (g.diff.reinf === 'on' && g.reinfN < 4) g.reinfT = 5;
       if (g.hold && g.hold.gd !== gd) this.releaseHold(false);
       this.exitScope();
       g.cine = { type: 'spot', gd, t: 0, dur: 1.1 };
@@ -2824,6 +3216,7 @@ export class Stealth {
         music.play('sneak');
         if (g.sayCd <= 0) this.say(pick(LINES.evaded), 1.6);
         for (const gd of g.guards) if (gd.state === 'sus') this.backToPatrol(gd);
+        this.dismissReinforcements();
       }
     }
     if (g.phase === 'normal') el.hidden = true;
@@ -2856,7 +3249,10 @@ export class Stealth {
       const top = (g.crouch ? 0.9 : 1.6) * u;
       if (!gone && !g.over && !g.clear && Math.hypot(p.x - g.pos.x, p.z - g.pos.z) < 0.3 * u && p.y > g.pos.y && p.y < g.pos.y + top) {
         gone = true;
-        this.hurt(12);
+        if (g.exec || g.dodge) {
+          // mid-acrobatics: it flies past
+        } else if (g.focus >= FOCUS_DODGE && g.dodgeCd <= 0 && !g.hide && !g.climb && !g.hold) this.startDodge();
+        else this.hurt(12);
       }
       if (gone) {
         this.ctx.scene.remove(b.obj);
@@ -2921,7 +3317,9 @@ export class Stealth {
 
   rank() {
     const g = this.g;
-    let pts = 100 - g.alerts * 25 - g.damage * 0.3 - Math.max(0, g.t - 120) * 0.2 - g.kills * 10;
+    let pts = 100 - g.alerts * 25 - g.damage * 0.3 - Math.max(0, g.t - 120) * 0.2 - g.kills * 10 - g.focusUsed * 3;
+    if (g.diff.count === 'many') pts += 5;
+    if (g.diff.vision === 'wide') pts += 5;
     if (g.alerts === 0) pts += 10;
     if (pts >= 95) return ['S', '伝説の忍び'];
     if (pts >= 75) return ['A', 'プロの潜入員'];
@@ -2937,7 +3335,7 @@ export class Stealth {
     $('st-r-name').textContent = title;
     const m = Math.floor(g.t / 60);
     const s = Math.floor(g.t % 60);
-    $('st-r-stats').innerHTML = `タイム ${m}:${String(s).padStart(2, '0')}<br>発見された回数 ${g.alerts}　眠らせた数 ${g.slept}　倒した数 ${g.kills}${g.headshots ? `（ヘッドショット ${g.headshots}）` : ''}<br>受けたダメージ ${Math.round(g.damage)}`;
+    $('st-r-stats').innerHTML = `タイム ${m}:${String(s).padStart(2, '0')}<br>発見された回数 ${g.alerts}　眠らせた数 ${g.slept}　倒した数 ${g.kills}${g.headshots ? `（ヘッドショット ${g.headshots}）` : ''}<br>受けたダメージ ${Math.round(g.damage)}　フォーカス使用 ${g.focusUsed}回`;
     $('st-result').hidden = false;
   }
 

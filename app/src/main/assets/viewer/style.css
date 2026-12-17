@@ -821,3 +821,22 @@ body.in-brawl #battle-hud, body.in-brawl #battle-pad { display: none; }
 
 /* 🕶️ bullet time: a cool, slightly green, high-contrast look */
 body.bullet-time #canvas { filter: saturate(0.75) contrast(1.12) sepia(0.12) hue-rotate(55deg); transition: filter 0.6s; }
+
+/* 🕶️ stealth focus */
+.hp-fill.focus { background: linear-gradient(90deg, #3ddcb4, #a0ffea); }
+.st-fbar { margin-top: 0; }
+#st-focusbtn.ready { box-shadow: 0 0 12px #5fffd0; border-color: #5fffd0; animation: stfpulse 1s infinite alternate; }
+@keyframes stfpulse { from { filter: brightness(1); } to { filter: brightness(1.35); } }
+body.st-bullet #canvas { filter: saturate(0.7) contrast(1.15) sepia(0.15) hue-rotate(60deg); transition: filter 0.3s; }
+#st-reflex { position: fixed; top: 22%; left: 50%; transform: translateX(-50%); z-index: 40; padding: 6px 16px; border-radius: 999px; background: rgba(0,40,30,0.8); color: #a0ffea; font-weight: 800; font-size: 18px; border: 2px solid #5fffd0; pointer-events: none; }
+#st-focus-marks { position: fixed; inset: 0; z-index: 41; pointer-events: none; }
+.st-fmark { position: absolute; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; border: 3px dashed #5fffd0; background: rgba(95,255,208,0.12); color: #fff; font-weight: 900; font-size: 22px; pointer-events: auto; }
+.st-fmark.on { border-style: solid; border-color: #ff4060; background: rgba(255,64,96,0.35); box-shadow: 0 0 14px #ff4060; }
+#st-focus-ui { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 42; background: rgba(0,25,20,0.88); border: 1px solid #5fffd0; border-radius: 14px; padding: 8px 12px; color: #dfffee; text-align: center; min-width: 260px; }
+.st-ftitle { font-weight: 800; font-size: 13px; }
+#st-fcount { font-size: 12px; margin: 4px 0; color: #a0ffea; }
+#st-pad.dim { opacity: 0.25; pointer-events: none; }
+#st-diff { display: flex; flex-direction: column; gap: 4px; }
+.st-diff-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.st-diff-row > span { width: 72px; font-size: 12px; color: var(--muted); }
+.st-mark.focus { color: #a0ffea; font-weight: 800; }
