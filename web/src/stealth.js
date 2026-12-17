@@ -18,6 +18,45 @@ export const ST_DIFF = {
   autof: { label: '自動フォーカス', opts: [['on', '反撃＋回避'], ['dodge', '回避だけ'], ['off', '使わない']], def: 'on' },
   types: { label: '敵の種類', opts: [['basic', '兵士だけ'], ['mixed', '混成'], ['elite', '精鋭多め']], def: 'mixed' },
   radio: { label: '定時連絡', opts: [['off', 'なし'], ['on', 'あり']], def: 'on' },
+  patrol: { label: '巡回ルート', opts: [['fixed', 'いつも同じ'], ['random', '毎回ランダム']], def: 'random' },
+};
+// 🎒 loadout (pick 2); some are unlocked by stars
+export const ST_GEAR = {
+  ammo: { icon: '💉', name: '麻酔弾+6', desc: '麻酔銃の弾が6発多い', stars: 0 },
+  med: { icon: '🩹', name: '救急キット', desc: 'ライフが35を切ると1回だけ自動で+50', stars: 0 },
+  silencer: { icon: '🔇', name: 'サプレッサー', desc: '実弾の銃声が小さくなる', stars: 3 },
+  shoes: { icon: '👟', name: '静音シューズ', desc: '走っても足音がしない・少し速い', stars: 6 },
+  focusup: { icon: '🕶️', name: 'フォーカス強化', desc: 'ゲージ満タンで開始・回復1.5倍', stars: 9 },
+  armor: { icon: '🛡️', name: 'ボディアーマー', desc: '受けるダメージが4割減る', stars: 12 },
+  sonar: { icon: '📡', name: 'ソナー', desc: '定時連絡の相手が5秒前にわかる・機密書類がレーダーに出る', stars: 15 },
+};
+const ST_TITLES = [[0, '新人'], [5, 'エージェント'], [12, 'ベテラン'], [20, 'エース'], [30, '伝説のエージェント']];
+export function stealthProgress() {
+  try {
+    const p = JSON.parse(localStorage.getItem('vrmviewer.stealthProg') || '{}');
+    const best = p.best || {};
+    const stars = Object.values(best).reduce((a, b) => a + (b.stars || 0), 0);
+    let title = ST_TITLES[0][1];
+    for (const [n, t] of ST_TITLES) if (stars >= n) title = t;
+    const next = ST_TITLES.find(([n]) => n > stars);
+    return { best, stars, title, next };
+  } catch {
+    return { best: {}, stars: 0, title: ST_TITLES[0][1], next: ST_TITLES[1] };
+  }
+}
+// 🎯 sub-objectives: three are drawn per mission
+const ST_OBJ = {
+  noalert: { label: '一度も見つからない', ok: (g) => g.alerts === 0, fail: (g) => g.alerts > 0 },
+  nokill: { label: '誰も倒さない（眠らせるだけ）', ok: (g) => g.kills === 0, fail: (g) => g.kills > 0 },
+  intel: { label: '機密書類を2つ回収', ok: (g) => g.intelGot >= 2, prog: (g) => `${g.intelGot}/2` },
+  time: { label: '4分以内にクリア', ok: (g) => g.t <= 240, fail: (g) => g.t > 240, prog: (g) => `${Math.max(0, Math.ceil(240 - g.t))}秒` },
+  nodmg: { label: 'ノーダメージ', ok: (g) => g.damage === 0, fail: (g) => g.damage > 0 },
+  nofound: { label: '倒れた仲間を見つけさせない', ok: (g) => g.found === 0, fail: (g) => g.found > 0 },
+  sleepN: { label: '眠らせる', ok: (g) => g.slept >= g.sleepGoal, prog: (g) => `${Math.min(g.slept, g.sleepGoal)}/${g.sleepGoal}` },
+  heavy: { label: '重装兵を眠らせる', ok: (g) => g.sleptHeavy > 0, need: (g) => g.guards.some((x) => x.type === 'heavy') },
+  fake: { label: '定時連絡をごまかす（ホールドアップ）', ok: (g) => g.faked > 0, need: (g) => g.diff.radio === 'on' },
+  nofocus: { label: 'フォーカスを使わない', ok: (g) => g.focusUsed === 0, fail: (g) => g.focusUsed > 0 },
+  nocaution: { label: '警戒態勢にさせない', ok: (g) => g.cautions === 0 && g.alerts === 0, fail: (g) => g.cautions > 0 || g.alerts > 0, need: (g) => g.diff.radio === 'on' },
 };
 const DIFF_K = {
   vision: { narrow: 0.8, normal: 1, wide: 1.25 },
@@ -748,6 +787,29 @@ export class Stealth {
           })
         );
       }
+      const prog = stealthProgress();
+      this.opts.gear = (this.opts.gear || ['ammo', 'med']).filter((k) => ST_GEAR[k] && prog.stars >= ST_GEAR[k].stars);
+      $('st-prog').textContent = `🎖️ 称号「${prog.title}」　合計 ${prog.stars}★${prog.next ? `（あと${prog.next[0] - prog.stars}★で「${prog.next[1]}」）` : ''}`;
+      const lb = $('st-loadout');
+      lb.innerHTML = '';
+      for (const [k, it] of Object.entries(ST_GEAR)) {
+        const b = document.createElement('button');
+        const locked = prog.stars < it.stars;
+        const on = this.opts.gear.includes(k);
+        b.className = 'st-gear' + (on ? ' active' : '') + (locked ? ' locked' : '');
+        b.innerHTML = `<b>${locked ? '🔒' : it.icon} ${it.name}</b><span>${locked ? `${it.stars}★で解放` : it.desc}</span>`;
+        b.disabled = locked;
+        b.onclick = () => {
+          const i = this.opts.gear.indexOf(k);
+          if (i >= 0) this.opts.gear.splice(i, 1);
+          else {
+            if (this.opts.gear.length >= 2) this.opts.gear.shift();
+            this.opts.gear.push(k);
+          }
+          render();
+        };
+        lb.append(b);
+      }
       const db = $('st-diff');
       db.innerHTML = '';
       this.opts.diff = this.opts.diff || {};
@@ -905,13 +967,19 @@ export class Stealth {
       lastSeen: null, camPos: null, exit: null, hurtT: 0,
       partners: (loaded && loaded.guards) || [], bossPartner: (loaded && loaded.boss) || null,
       boss: null, bossStarted: false, bossDown: false, pickups: [], disguise: false,
-      focus: 50, focusUsed: 0, cautions: 0, found: 0, radioT: rand(30, 45), radio: null, radioN: 0, reflex: null, focusMode: null, exec: null, dodge: null, dodgeCd: 0, reinfT: -1, reinfN: 0,
+      focus: 50, focusUsed: 0, intel: [], intelGot: 0, sleptHeavy: 0, faked: 0, medUsed: false, objs: [], cautions: 0, found: 0, radioT: rand(30, 45), radio: null, radioN: 0, reflex: null, focusMode: null, exec: null, dodge: null, dodgeCd: 0, reinfT: -1, reinfN: 0,
     });
     g.diff = { ...Object.fromEntries(Object.entries(ST_DIFF).map(([k, v]) => [k, v.def])), ...(this.opts.diff || {}) };
     const ak = DIFF_K.ammo[g.diff.ammo] || 1;
     g.ammo = Math.round(8 * ak);
     g.real = { pistol: Math.round(15 * ak), smg: Math.round(45 * ak), sniper: Math.max(3, Math.round(6 * ak)) };
+    // 🎒 loadout
+    const prog = stealthProgress();
+    g.gear = new Set((this.opts.gear || ['ammo', 'med']).filter((k) => ST_GEAR[k] && prog.stars >= ST_GEAR[k].stars).slice(0, 2));
+    if (g.gear.has('ammo')) g.ammo += 6;
+    if (g.gear.has('focusup')) g.focus = 100;
     this.buildMap();
+    this.pickObjectives();
     // save + replace the scene look
     this.savedLook = { bg: c.scene.background, fog: c.scene.fog, grid: c.grid.visible, fov: c.camera.fov };
     c.scene.background = new THREE.Color(map.sky[0]);
@@ -925,7 +993,7 @@ export class Stealth {
     Object.assign(S, { move: 0, crouch: 0, wall: 0, chop: -1, aim: 0, recoil: 0, dead: -1, cheer: 0, flashT: 0, props: [['rightHand', 'gun']], hold: 0, drag: 0, climb: 0 });
     c.setMotion(SNEAK_MOTION);
     document.body.classList.add('in-battle', 'in-stealth');
-    for (const id of ['st-hud', 'st-pad', 'st-radar', 'st-touch']) $(id).hidden = false;
+    for (const id of ['st-hud', 'st-pad', 'st-radar', 'st-touch', 'st-obj']) $(id).hidden = false;
     this.cam.override = 0;
     this.renderCamBtn();
     $('st-result').hidden = true;
@@ -1078,7 +1146,23 @@ export class Stealth {
     }
     // guards
     // how many of the map's patrols are used depends on the difficulty; spread the picks over the list
-    const all = map.patrols;
+    let all = map.patrols;
+    if (g.diff.patrol === 'random') {
+      // shuffle which routes are used, and walk each the other way / from another corner
+      all = all.map((pts) => {
+        let q = pts.slice();
+        if (q.length > 1) {
+          if (Math.random() < 0.5) q.reverse();
+          const k = Math.floor(Math.random() * q.length);
+          q = q.slice(k).concat(q.slice(0, k));
+        }
+        return q;
+      });
+      for (let i = all.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [all[i], all[j]] = [all[j], all[i]];
+      }
+    }
     const n = all.length;
     const want = g.diff.count === 'few' ? Math.max(2, Math.round(n * 0.5)) : g.diff.count === 'many' ? n : Math.max(3, Math.round(n * 0.75));
     const chosen = [];
@@ -1273,7 +1357,7 @@ export class Stealth {
     if (c.partnerVrm && c.partnerVrm()) c.partnerVrm().scene.visible = true;
     c.controls.enabled = true;
     document.body.classList.remove('in-battle', 'in-stealth');
-    for (const id of ['st-hud', 'st-pad', 'st-radar', 'st-result', 'st-help', 'st-say', 'st-phase', 'st-boss', 'sh-talk', 'st-scope', 'st-peek', 'st-touch', 'st-radio']) $(id).hidden = true;
+    for (const id of ['st-hud', 'st-pad', 'st-radar', 'st-result', 'st-help', 'st-say', 'st-phase', 'st-boss', 'sh-talk', 'st-scope', 'st-peek', 'st-touch', 'st-radio', 'st-obj']) $(id).hidden = true;
     $('st-letterbox').classList.remove('on');
     $('st-marks').innerHTML = '';
     c.onExit();
@@ -1725,6 +1809,116 @@ export class Stealth {
     $('st-crouch').classList.toggle('on', g.crouch);
     if (g.boss) $('st-boss-hp').style.width = `${Math.max(0, g.boss.hp)}%`;
     $('st-crouch').querySelector('span').textContent = g.crouch ? 'たつ' : 'しゃがむ';
+    this.renderObjectives();
+  }
+
+  // ----- 🎯 sub-objectives & intel -----
+  pickObjectives() {
+    const g = this.g;
+    const keys = Object.keys(ST_OBJ).filter((k) => !ST_OBJ[k].need || ST_OBJ[k].need(g));
+    for (let i = keys.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [keys[i], keys[j]] = [keys[j], keys[i]];
+    }
+    // intel shows up often: it gives the map something to explore
+    const objs = Math.random() < 0.6 ? ['intel', ...keys.filter((k) => k !== 'intel')] : keys;
+    g.objs = objs.slice(0, 3);
+    g.sleepGoal = Math.max(2, Math.ceil(g.guards.length * 0.5));
+    if (g.objs.includes('intel')) {
+      const pc = g.startCell;
+      const spots = this.freeCells((c, r) => Math.hypot(c - pc[0], r - pc[1]) > 6);
+      for (let k = 0; k < 2 && spots.length; k++) {
+        const [c, r] = spots.splice(Math.floor(Math.random() * spots.length), 1)[0];
+        const pos = this.cellCenter(c, r);
+        const grp = new THREE.Group();
+        const folder = new THREE.Mesh(
+          new THREE.BoxGeometry(0.42 * g.u, 0.06 * g.u, 0.32 * g.u),
+          new THREE.MeshStandardMaterial({ color: 0xf0c040, emissive: 0x8a6a10, emissiveIntensity: 0.9 })
+        );
+        grp.add(folder);
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(0.4 * g.u, 0.025 * g.u, 6, 24),
+          new THREE.MeshBasicMaterial({ color: 0xffe040, transparent: true, opacity: 0.7 })
+        );
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = -0.25 * g.u;
+        grp.add(ring);
+        grp.position.copy(pos).setY(pos.y + 0.45 * g.u);
+        g.root.add(grp);
+        g.intel.push({ obj: grp, pos, got: false });
+      }
+    }
+    this.renderObjectives();
+  }
+
+  updateIntel(dt) {
+    const g = this.g;
+    for (const it of g.intel) {
+      if (it.got) continue;
+      it.obj.rotation.y += dt * 1.5;
+      it.obj.position.y = it.pos.y + (0.45 + Math.sin(g.t * 3) * 0.06) * g.u;
+      if (Math.hypot(it.pos.x - g.pos.x, it.pos.z - g.pos.z) < 0.9 * g.u && Math.abs(it.pos.y - g.pos.y) < 1 * g.u) {
+        it.got = true;
+        it.obj.visible = false;
+        g.intelGot++;
+        sfx.pickup();
+        this.popMark(g.pos.clone().setY(g.pos.y + 2 * g.u), `📁 機密書類 ${g.intelGot}/2`, 'focus');
+        this.renderObjectives();
+      }
+    }
+    if (Math.floor(g.t) !== this._objSec) {
+      this._objSec = Math.floor(g.t);
+      this.renderObjectives();
+    }
+  }
+
+  objState(k) {
+    const g = this.g;
+    const o = ST_OBJ[k];
+    if (o.fail && o.fail(g)) return 'fail';
+    return o.ok(g) ? 'ok' : 'todo';
+  }
+
+  renderObjectives() {
+    const g = this.g;
+    const el = $('st-obj');
+    if (!el || !g) return;
+    el.innerHTML = g.objs
+      .map((k) => {
+        const o = ST_OBJ[k];
+        const st = this.objState(k);
+        const pre = o.label === '眠らせる' ? `${g.sleepGoal}人` : '';
+        const mark = st === 'fail' ? '✖' : st === 'ok' && !o.fail ? '✔' : '・';
+        return `<div class="${st}">${mark} ${pre}${o.label}${o.prog ? ` <b>${o.prog(g)}</b>` : ''}</div>`;
+      })
+      .join('');
+  }
+
+  // on clear: stars for objectives (+ rank), saved per map; returns what to show
+  awardStars(rank) {
+    const g = this.g;
+    const before = stealthProgress();
+    const done = g.objs.map((k) => [k, this.objState(k) === 'ok']);
+    const stars = done.filter(([, ok]) => ok).length + (rank === 'S' ? 2 : rank === 'A' ? 1 : 0);
+    const key = this.lastMap;
+    let p = {};
+    try {
+      p = JSON.parse(localStorage.getItem('vrmviewer.stealthProg') || '{}');
+    } catch {
+      /* ignore */
+    }
+    p.best = p.best || {};
+    const old = p.best[key] || { stars: 0 };
+    const isBest = stars > (old.stars || 0);
+    if (isBest) p.best[key] = { stars, rank };
+    try {
+      localStorage.setItem('vrmviewer.stealthProg', JSON.stringify(p));
+    } catch {
+      /* ignore */
+    }
+    const after = stealthProgress();
+    const unlocked = Object.values(ST_GEAR).filter((it) => it.stars > before.stars && it.stars <= after.stars);
+    return { done, stars, isBest, before, after, unlocked };
   }
 
   toggleDisguise(force) {
@@ -2100,8 +2294,8 @@ export class Stealth {
       this.renderHUD();
     };
     for (let i = 0; i < w.burst; i++) setTimeout(() => fire(i), i * 90);
-    // gunshots are loud
-    this.noise(g.pos.clone(), 10 * g.u);
+    // gunshots are loud (unless suppressed)
+    this.noise(g.pos.clone(), (g.gear.has('silencer') ? 3 : 10) * g.u);
   }
 
   // ----- sniper scope (first person) -----
@@ -2218,7 +2412,7 @@ export class Stealth {
     }
     // the shot echoes: guards near the impact hear it, and a little around you
     this.noise(point.clone(), 5 * u);
-    this.noise(g.pos.clone(), 5 * u);
+    if (!g.gear.has('silencer')) this.noise(g.pos.clone(), 5 * u);
     $('st-scope').classList.remove('kick');
     void $('st-scope').offsetWidth;
     $('st-scope').classList.add('kick');
@@ -2294,6 +2488,7 @@ export class Stealth {
         this.guardSay(gd, 'こ、こちら異常なし…');
         this.radioLine(`📻 ${gd.no}番「こ…こちら異常なし…」（ホールドアップで言わせた）`);
         this.gainFocus(10, '偽装連絡');
+        g.faked++;
         g.radio = null;
         return;
       }
@@ -2334,13 +2529,22 @@ export class Stealth {
     }
     if (g.phase === 'alert' || g.phase === 'evasion' || g.cine || g.talk) return;
     g.radioT -= dt;
+    if (g.gear.has('sonar') && g.radioT <= 5 && !g.radioNext) {
+      // 📡 pick the target early and tell the player
+      const pool = g.guards.filter((gd) => !gd.reinf && gd.state !== 'alert');
+      const out = pool.filter((gd) => gd.state === 'sleep' || gd.state === 'down' || gd.state === 'held' || gd.stashed);
+      g.radioNext = out.length && Math.random() < 0.6 ? pick(out) : pool.length ? pick(pool) : null;
+      if (g.radioNext) this.radioLine(`📡 ソナー：5秒後に${g.radioNext.no}番へ定時連絡`, 2.6);
+    }
     if (g.radioT > 0) return;
     g.radioT = rand(35, 50);
     const pool = g.guards.filter((gd) => !gd.reinf && gd.state !== 'alert');
+    const nextPick = g.radioNext;
+    g.radioNext = null;
     if (!pool.length) return;
     // prefer a guard who is out of action, so the system matters
     const out = pool.filter((gd) => gd.state === 'sleep' || gd.state === 'down' || gd.state === 'held' || gd.stashed);
-    const gd = out.length && Math.random() < 0.6 ? pick(out) : pick(pool);
+    const gd = nextPick && pool.includes(nextPick) ? nextPick : out.length && Math.random() < 0.6 ? pick(out) : pick(pool);
     g.radioN++;
     g.radio = { gd, t: 0 };
     sfx.lock();
@@ -2597,7 +2801,7 @@ export class Stealth {
     // slow regen while nobody is hunting you (faster when crouched or hidden)
     if (g.phase !== 'alert' && !g.focusMode && !g.exec && !g.reflex && !g.over && !g.clear && g.focus < 100) {
       const before = g.focus;
-      g.focus = Math.min(100, g.focus + dt * FOCUS_REGEN * (g.crouch || g.hide ? 1.6 : 1) * (DIFF_K.focus[g.diff.focus] || 1));
+      g.focus = Math.min(100, g.focus + dt * FOCUS_REGEN * (g.crouch || g.hide ? 1.6 : 1) * (g.gear.has('focusup') ? 1.5 : 1) * (DIFF_K.focus[g.diff.focus] || 1));
       if (before < FOCUS_MARK && g.focus >= FOCUS_MARK) this.say('フォーカスOK！ 🕶️で時間をゆっくりに', 1.8);
       if (Math.floor(before) !== Math.floor(g.focus)) this.renderHUD();
     }
@@ -2723,6 +2927,7 @@ export class Stealth {
     }
     const wasAlert = gd.state === 'alert';
     if (!g.exec) this.gainFocus(wasAlert ? 6 : dart ? 20 : 30, wasAlert ? '' : dart ? 'ステルス' : 'サイレント');
+    if (gd.type === 'heavy') g.sleptHeavy++;
     gd.state = 'sleep';
     gd.sleepT = rand(35, 45);
     gd.stateT = 0;
@@ -2837,6 +3042,7 @@ export class Stealth {
     }
     this.updateBoss(wdt);
     this.updatePickups(dt);
+    this.updateIntel(dt);
     if (g.over) {
       g.overT += dt;
       S.dead = g.overT;
@@ -2870,7 +3076,7 @@ export class Stealth {
     const amt = Math.min(1, mv.length());
     if (g.over || g.clear || g.chopT >= 0) mv.set(0, 0, 0);
     const run = amt > 0.85 && !g.crouch && !g.disguise && !g.hold && !g.drag;
-    const slow = g.hold ? 1.0 : g.drag ? 1.1 : g.disguise ? 0.9 : g.crouch ? 1.4 : run ? 3.6 : 2.2;
+    const slow = g.hold ? 1.0 : g.drag ? 1.1 : g.disguise ? 0.9 : g.crouch ? 1.4 : run ? (g.gear.has('shoes') ? 4 : 3.6) : 2.2;
     const speed = slow * u * (g.over || g.clear ? 0 : amt);
     // wall press: pushing into a wall for a moment sticks your back to it
     const [pc, pr] = this.cellAt(g.pos.x, g.pos.z);
@@ -2913,7 +3119,7 @@ export class Stealth {
     }
     // running is noisy
     g.noiseT -= dt;
-    if (run && amt > 0.1 && g.noiseT <= 0) {
+    if (run && amt > 0.1 && g.noiseT <= 0 && !g.gear.has('shoes')) {
       g.noiseT = 0.6;
       this.noise(g.pos.clone(), 3.2 * u);
     }
@@ -3433,7 +3639,14 @@ export class Stealth {
     const g = this.g;
     if (g.over || g.clear) return;
     if (g.scope) this.exitScope();
+    if (g.gear.has('armor')) dmg *= 0.6;
     g.hp -= dmg;
+    if (g.hp > 0 && g.hp < 35 && g.gear.has('med') && !g.medUsed) {
+      g.medUsed = true;
+      g.hp = Math.min(g.maxHp, g.hp + 50);
+      sfx.pickup();
+      this.popMark(g.pos.clone().setY(g.pos.y + 2 * g.u), '🩹 +50', 'knock');
+    }
     g.damage += dmg;
     g.hurtT = 0.45;
     sfx.hit(1);
@@ -3502,7 +3715,19 @@ export class Stealth {
     $('st-r-name').textContent = title;
     const m = Math.floor(g.t / 60);
     const s = Math.floor(g.t % 60);
-    $('st-r-stats').innerHTML = `タイム ${m}:${String(s).padStart(2, '0')}<br>発見された回数 ${g.alerts}　眠らせた数 ${g.slept}　倒した数 ${g.kills}${g.headshots ? `（ヘッドショット ${g.headshots}）` : ''}<br>受けたダメージ ${Math.round(g.damage)}　フォーカス使用 ${g.focusUsed}回<br>警戒態勢 ${g.cautions}回　見つかった仲間 ${g.found}人　定時連絡 ${g.radioN}回`;
+    let extra = '';
+    if (ok) {
+      const A = this.awardStars(r);
+      extra =
+        '<div class="st-r-obj">' +
+        A.done.map(([k, d]) => `<div class="${d ? 'ok' : 'fail'}">${d ? '⭐' : '✖'} ${k === 'sleepN' ? `${g.sleepGoal}人` : ''}${ST_OBJ[k].label}</div>`).join('') +
+        `<div>ランクボーナス ${r === 'S' ? '⭐⭐' : r === 'A' ? '⭐' : 'なし'}</div>` +
+        `<div class="st-r-stars">このマップ ${A.stars}★${A.isBest ? '（ベスト更新！）' : ''}　合計 ${A.after.stars}★　称号「${A.after.title}」</div>` +
+        A.unlocked.map((it) => `<div class="st-r-unlock">🎁 新装備「${it.icon} ${it.name}」解放！</div>`).join('') +
+        (A.after.title !== A.before.title ? `<div class="st-r-unlock">🎖️ 称号が「${A.after.title}」に上がった！</div>` : '') +
+        '</div>';
+    }
+    $('st-r-stats').innerHTML = `タイム ${m}:${String(s).padStart(2, '0')}<br>発見された回数 ${g.alerts}　眠らせた数 ${g.slept}　倒した数 ${g.kills}${g.headshots ? `（ヘッドショット ${g.headshots}）` : ''}<br>受けたダメージ ${Math.round(g.damage)}　フォーカス使用 ${g.focusUsed}回<br>警戒態勢 ${g.cautions}回　見つかった仲間 ${g.found}人　定時連絡 ${g.radioN}回${extra}`;
     $('st-result').hidden = false;
   }
 
@@ -3713,6 +3938,14 @@ export class Stealth {
       }
       cx.fillStyle = gd.state === 'down' ? '#666' : gd.state === 'sleep' ? '#7a9' : gd.state === 'sus' ? '#ffb030' : '#ff4040';
       cx.fillRect(x - 2.5, y - 2.5, 5, 5);
+    }
+    if (g.gear.has('sonar')) {
+      for (const it of g.intel) {
+        if (it.got) continue;
+        const [ix, iy] = toR(it.pos);
+        cx.fillStyle = '#ffe040';
+        cx.fillRect(ix - 3, iy - 3, 6, 6);
+      }
     }
     if (g.boss && !g.boss.down) {
       const [bx, by] = toR(g.boss.obj.position);
