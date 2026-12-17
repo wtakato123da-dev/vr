@@ -209,6 +209,7 @@ async function checkEncounter(){
   const tr=G.sys.party().flatMap(c=>G.sys.stats(c).traits);
   if(tr.includes('noEncounter'))return;
   if(tr.includes('encHalf'))rate*=2;
+  {const be=st.config&&st.config.boost&&st.config.boost.enc;if(be===0)return;if(be)rate/=be;}
   if(F.encStep<(D.config.encounterMin||6))return;
   if(U.random()>=1/Math.max(1,rate-(D.config.encounterMin||6)*0.5))return;
   F.encStep=0;

@@ -332,12 +332,18 @@ function configScreen(){
     ['サウンド',()=>st.config.sound!==false?'オン':'オフ',d=>{st.config.sound=st.config.sound===false;G.audio.refreshVolume();}],
     ['ダッシュ',()=>st.config.run==='auto'?'つねに走る':'Shift/X長押し',d=>{st.config.run=st.config.run==='auto'?'hold':'auto';}],
   ];
+  const bst=()=>st.config.boost||(st.config.boost={exp:1,jp:1,gold:1,enc:1});const MUL=[0,1,2,4],ENC=[0,.5,1,2],ENCN=['なし','少ない','ふつう','多い'];
+  const cyc=(L,v,d)=>L[U.clamp(Math.max(0,L.indexOf(v))+d,0,L.length-1)];
+  rows.push(['ブースト：経験値',()=>'×'+bst().exp,d=>{bst().exp=cyc(MUL,bst().exp,d);}]);
+  rows.push(['ブースト：熟練度',()=>'×'+bst().jp,d=>{bst().jp=cyc(MUL,bst().jp,d);}]);
+  rows.push(['ブースト：お金',()=>'×'+bst().gold,d=>{bst().gold=cyc(MUL,bst().gold,d);}]);
+  rows.push(['ブースト：エンカウント',()=>ENCN[Math.max(0,ENC.indexOf(bst().enc))],d=>{bst().enc=cyc(ENC,bst().enc,d);}]);
   if(G.musicUI)rows.push(['音楽設定',()=>'▶',d=>{if(d>0)G.musicUI.open();}]);  // js/music_ui.js
   const w={sel:0,update(){this.sel=T().nav(this.sel,rows.length);
       if(G.P('left')){rows[this.sel][2](-1);G.sfx('cur');}if(G.P('right')||G.P('ok')){rows[this.sel][2](1);G.sfx('cur');}
       if(G.P('cancel')){G.sfx('ok');close(this);}},
-    draw(){T().win(8,8,W-16,52);T().txt('コンフィグ',28,24,'#ffe890');T().win(8,64,W-16,rows.length*36+28);
-      rows.forEach((r,i)=>{T().txt(r[0],60,80+i*36,'#c8d0ff');T().txt(r[1](),W-40,80+i*36,'#fff',F16,'right');});T().hand(20,80+this.sel*36);
+    draw(){const sp=Math.min(36,Math.floor((H-128)/rows.length));T().win(8,8,W-16,52);T().txt('コンフィグ',28,24,'#ffe890');T().win(8,64,W-16,rows.length*sp+24);
+      rows.forEach((r,i)=>{T().txt(r[0],60,78+i*sp,r[0].startsWith('ブースト')?'#ffd890':'#c8d0ff');T().txt(r[1](),W-40,78+i*sp,'#fff',F16,'right');});T().hand(20,78+this.sel*sp);
       T().fit('←→ で変更　X でもどる',28,H-40,W-56,'#8890b0',13);}};
   return push(w);
 }

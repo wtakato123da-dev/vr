@@ -53,3 +53,4 @@
 - Mobile: landscape layout (dpad left / buttons right of the canvas, CSS in index.html); portrait shows #rot overlay (try fullscreen+orientation lock, or 縦のまま遊ぶ).
 - App (PWA): `python3 tools/build_app.py` regenerates game/app.html (doctype+viewport+manifest+SW register) and game/sw.js (offline cache, versioned by content hash). Re-run after any game change. Manifest: fullscreen + landscape. Root index.html redirects to game/app.html for GitHub Pages.
 - Equip: gems move to the newly equipped piece (moveGems/toBag in systems.js; overflow → gem bag); equip screen row さいきょう装備 → SYS.optimizeEquip (weighted stat score, keeps trait accessories).
+- Config ブースト (st.config.boost {exp,jp,gold,enc}): EXP/JP+AP/gold ×0/1/2/4 (battle.js reward), encounter なし/少ない/ふつう/多い (field.js rate). Config rows auto-shrink spacing.
