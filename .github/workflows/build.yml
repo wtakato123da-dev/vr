@@ -23,16 +23,19 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon assembleRelease
-          cp app/build/outputs/apk/release/app-release.apk VrmViewer.apk
+          # versioned file name, so unzipping a new build never clashes with an older APK
+          VER=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          cp app/build/outputs/apk/release/app-release.apk "VrmViewer-$VER.apk"
+          echo "APK=VrmViewer-$VER.apk" >> "$GITHUB_ENV"
 
       - name: Verify APK
         run: |
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$BT/apksigner" verify --verbose --print-certs VrmViewer.apk
-          "$BT/aapt2" dump badging VrmViewer.apk | head -20
-          "$BT/zipalign" -c -v -p 4 VrmViewer.apk | tail -3
+          "$BT/apksigner" verify --verbose --print-certs "$APK"
+          "$BT/aapt2" dump badging "$APK" | head -20
+          "$BT/zipalign" -c -v -p 4 "$APK" | tail -3
 
       - uses: actions/upload-artifact@v4
         with:
           name: vrm-viewer-apk
-          path: VrmViewer.apk
+          path: ${{ env.APK }}
