@@ -15,6 +15,9 @@ export const ST_DIFF = {
   reinf: { label: '増援', opts: [['off', 'なし'], ['on', 'あり']], def: 'on' },
   ammo: { label: '弾の数', opts: [['low', '少ない'], ['normal', '普通'], ['high', '多い']], def: 'normal' },
   focus: { label: 'フォーカス', opts: [['fast', 'たまりやすい'], ['normal', '普通'], ['slow', 'たまりにくい']], def: 'normal' },
+  autof: { label: '自動フォーカス', opts: [['on', '反撃＋回避'], ['dodge', '回避だけ'], ['off', '使わない']], def: 'on' },
+  types: { label: '敵の種類', opts: [['basic', '兵士だけ'], ['mixed', '混成'], ['elite', '精鋭多め']], def: 'mixed' },
+  radio: { label: '定時連絡', opts: [['off', 'なし'], ['on', 'あり']], def: 'on' },
 };
 const DIFF_K = {
   vision: { narrow: 0.8, normal: 1, wide: 1.25 },
@@ -22,9 +25,17 @@ const DIFF_K = {
   focus: { fast: 1.6, normal: 1, slow: 0.6 },
 };
 // 🕶️ focus costs
-const FOCUS_REFLEX = 25;
-const FOCUS_MARK = 50;
-const FOCUS_DODGE = 15;
+const FOCUS_REFLEX = 20;
+const FOCUS_MARK = 40;
+const FOCUS_DODGE = 10;
+const FOCUS_REGEN = 1.2; // per second while nobody is hunting you
+// 🪖 enemy types
+const GUARD_TYPES = {
+  soldier: { name: '兵士', color: 0x4f5b44, visor: 0x40e0ff, scale: 1, hp: 100, speed: 1, vision: 1, darts: 1 },
+  heavy: { name: '重装兵', color: 0x6b3a2e, visor: 0xffb040, scale: 1.14, hp: 260, speed: 0.8, vision: 0.9, darts: 2 },
+  scout: { name: '偵察兵', color: 0x34557a, visor: 0xfff060, scale: 0.96, hp: 80, speed: 1.25, vision: 1.35, darts: 1 },
+};
+const PHASE_CAUTION = 30;
 // a bullet-time acrobatic, squeezed so its whole loop plays in `dur` seconds
 function quickMotion(id, dur) {
   const base = ACTION_MOTIONS.find((m) => m.id === id);
@@ -421,11 +432,12 @@ export const SNEAK_MOTION = {
 };
 
 // ---------- guards ----------
-function guardMesh(u) {
+function guardMesh(u, type = 'soldier') {
+  const T = GUARD_TYPES[type] || GUARD_TYPES.soldier;
   const g = new THREE.Group();
-  const body = new THREE.MeshStandardMaterial({ color: 0x4f5b44, metalness: 0.4, roughness: 0.6 });
+  const body = new THREE.MeshStandardMaterial({ color: T.color, metalness: 0.4, roughness: 0.6 });
   const dark = new THREE.MeshStandardMaterial({ color: 0x2a2e2a, metalness: 0.5, roughness: 0.5 });
-  const visorM = new THREE.MeshStandardMaterial({ color: 0x40e0ff, emissive: 0x40e0ff, emissiveIntensity: 1.4 });
+  const visorM = new THREE.MeshStandardMaterial({ color: T.visor, emissive: T.visor, emissiveIntensity: 1.4 });
   const box = (w, h, d, x, y, z, m, parent = g) => {
     const mm = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
     mm.position.set(x, y, z);
@@ -439,6 +451,15 @@ function guardMesh(u) {
   box(0.3, 0.26, 0.28, 0, 0.7, 0, body, torso);
   const visor = box(0.26, 0.07, 0.02, 0, 0.72, 0.15, visorM, torso);
   box(0.08, 0.1, 0.42, 0.2, 0.25, 0.25, dark, torso); // rifle
+  if (type === 'heavy') {
+    // shoulder plates and a chest plate
+    for (const x of [-0.3, 0.3]) box(0.16, 0.12, 0.34, x, 0.52, 0, dark, torso);
+    box(0.4, 0.3, 0.06, 0, 0.32, 0.17, dark, torso);
+  } else if (type === 'scout') {
+    // radio antenna and binoculars
+    box(0.02, 0.4, 0.02, -0.12, 0.95, -0.1, dark, torso);
+    box(0.14, 0.05, 0.08, 0, 0.78, 0.18, dark, torso);
+  }
   const legs = [];
   for (const x of [-0.12, 0.12]) {
     const piv = new THREE.Group();
@@ -447,7 +468,7 @@ function guardMesh(u) {
     g.add(piv);
     legs.push(piv);
   }
-  g.scale.setScalar(u);
+  g.scale.setScalar(u * T.scale);
   return { obj: g, torso, legs, visor };
 }
 
@@ -884,7 +905,7 @@ export class Stealth {
       lastSeen: null, camPos: null, exit: null, hurtT: 0,
       partners: (loaded && loaded.guards) || [], bossPartner: (loaded && loaded.boss) || null,
       boss: null, bossStarted: false, bossDown: false, pickups: [], disguise: false,
-      focus: 30, focusUsed: 0, reflex: null, focusMode: null, exec: null, dodge: null, dodgeCd: 0, reinfT: -1, reinfN: 0,
+      focus: 50, focusUsed: 0, cautions: 0, found: 0, radioT: rand(30, 45), radio: null, radioN: 0, reflex: null, focusMode: null, exec: null, dodge: null, dodgeCd: 0, reinfT: -1, reinfN: 0,
     });
     g.diff = { ...Object.fromEntries(Object.entries(ST_DIFF).map(([k, v]) => [k, v.def])), ...(this.opts.diff || {}) };
     const ak = DIFF_K.ammo[g.diff.ammo] || 1;
@@ -1062,13 +1083,18 @@ export class Stealth {
     const want = g.diff.count === 'few' ? Math.max(2, Math.round(n * 0.5)) : g.diff.count === 'many' ? n : Math.max(3, Math.round(n * 0.75));
     const chosen = [];
     for (let j = 0; j < want; j++) chosen.push(all[Math.floor((j * n) / want)]);
-    chosen.forEach((pts, i) => this.addGuard(pts.map(([c, r]) => this.cellCenter(c, r)), g.partners[i] || null));
+    const typeOf = (i) => {
+      if (g.diff.types === 'basic') return 'soldier';
+      const cyc = g.diff.types === 'elite' ? ['heavy', 'scout', 'soldier', 'heavy', 'scout'] : ['soldier', 'scout', 'soldier', 'heavy', 'soldier'];
+      return cyc[i % cyc.length];
+    };
+    chosen.forEach((pts, i) => this.addGuard(pts.map(([c, r]) => this.cellCenter(c, r)), g.partners[i] || null, typeOf(i)));
     if (g.diff.count === 'many') {
       // two extra sentries somewhere away from the start
       const spots = this.freeCells((c, r) => Math.hypot(c - g.startCell[0], r - g.startCell[1]) > 8);
       for (let k = 0; k < 2 && spots.length; k++) {
         const [c, r] = spots.splice(Math.floor(Math.random() * spots.length), 1)[0];
-        this.addGuard([this.cellCenter(c, r)], g.partners[chosen.length + k] || null);
+        this.addGuard([this.cellCenter(c, r)], g.partners[chosen.length + k] || null, typeOf(chosen.length + k));
       }
     }
     // the plant disguise
@@ -1186,26 +1212,27 @@ export class Stealth {
     }
   }
 
-  addGuard(points, partner = null) {
+  addGuard(points, partner = null, type = 'soldier') {
     const g = this.g;
     const u = g.u;
+    const T = GUARD_TYPES[type] || GUARD_TYPES.soldier;
     let m;
     if (partner && partner.vrm) {
       partner.vrm.scene.visible = true;
       const pu = (partner.hipsRest ? partner.hipsRest.y : 0.9) / 0.9;
       m = { obj: partner.vrm.scene, torso: null, legs: null, visor: null, partner, top: 2.0 * pu, rotBase: partner.baseRotY };
       partner.setMotion(this.ctx.motion('idle'), true);
-    } else m = { ...guardMesh(u), top: 2.1 * u, rotBase: 0 };
+    } else m = { ...guardMesh(u, type), top: 2.1 * u * T.scale, rotBase: 0 };
     const onHigh = points[0].y > g.H * 0.8;
     const vk = DIFF_K.vision[g.diff.vision] || 1;
-    const cone = coneMesh(7 * u * (onHigh ? 1.8 : 1) * vk, 1.45 * Math.min(1.15, Math.max(0.85, vk)));
+    const cone = coneMesh(7 * u * (onHigh ? 1.8 : 1) * vk * T.vision, 1.45 * Math.min(1.15, Math.max(0.85, vk)));
     if (!m.partner) g.root.add(m.obj);
     g.root.add(cone);
     m.obj.position.copy(points[0]);
     const gd = {
       ...m, cone, points, motionId: null, wp: points.length > 1 ? 1 : 0, yaw: 0, state: 'patrol', stateT: 0, wait: 0, aware: 0,
       target: null, pathPts: [], repath: 0, look: 0, sleepT: 0, shootT: 1, sentry: points.length === 1, baseYaw: 0, phase: rand(0, 6),
-      mark: null, sayT: 0,
+      mark: null, sayT: 0, type, T, hp: T.hp, darts: 0, no: g.guards.length + 1,
     };
     if (gd.sentry) gd.yaw = gd.baseYaw = Math.atan2(-1, 0); // facing west
     else {
@@ -1246,7 +1273,7 @@ export class Stealth {
     if (c.partnerVrm && c.partnerVrm()) c.partnerVrm().scene.visible = true;
     c.controls.enabled = true;
     document.body.classList.remove('in-battle', 'in-stealth');
-    for (const id of ['st-hud', 'st-pad', 'st-radar', 'st-result', 'st-help', 'st-say', 'st-phase', 'st-boss', 'sh-talk', 'st-scope', 'st-peek', 'st-touch']) $(id).hidden = true;
+    for (const id of ['st-hud', 'st-pad', 'st-radar', 'st-result', 'st-help', 'st-say', 'st-phase', 'st-boss', 'sh-talk', 'st-scope', 'st-peek', 'st-touch', 'st-radio']) $(id).hidden = true;
     $('st-letterbox').classList.remove('on');
     $('st-marks').innerHTML = '';
     c.onExit();
@@ -2204,9 +2231,10 @@ export class Stealth {
     if (gd === g.boss) return this.damageBoss(dmg / 4);
     if (gd.state === 'down') return;
     gd.hp = (gd.hp === undefined ? 100 : gd.hp) - dmg;
+    if (gd.type === 'heavy' && gd.hp > 0 && dmg < 999) this.popMark(gd.obj.position.clone().setY(gd.obj.position.y + (gd.top || 2.1 * g.u) + 0.3 * g.u), `装甲 ${Math.ceil(gd.hp)}`, 'alert');
     if (gd.partner) gd.partner.react('hit', 0.35);
     if (gd.hp <= 0) {
-      if (!g.exec && gd.state !== 'alert') this.gainFocus(8, '');
+      if (!g.exec && gd.state !== 'alert') this.gainFocus(12, '');
       gd.state = 'down';
       gd.cone.visible = false;
       g.kills++;
@@ -2227,6 +2255,97 @@ export class Stealth {
       gd.aware = 1;
       this.spotted(gd);
     }
+  }
+
+  // ----- ⚡ caution & 📻 radio -----
+  startCaution(why) {
+    const g = this.g;
+    if (g.phase === 'alert' || g.phase === 'evasion') return;
+    if (g.phase !== 'caution') {
+      g.cautions++;
+      sfx.huh();
+      this.say(pick(['警戒されちゃった…', '見回りが厳しくなった', 'ちょっと動きにくくなったね']), 1.6);
+    }
+    g.phase = 'caution';
+    g.phaseT = Math.max(g.phaseT || 0, PHASE_CAUTION);
+  }
+
+  radioLine(text, sec = 3.2) {
+    const el = $('st-radio');
+    if (!el) return;
+    el.textContent = text;
+    el.hidden = false;
+    clearTimeout(this._radioTo);
+    this._radioTo = setTimeout(() => (el.hidden = true), sec * 1000);
+  }
+
+  // HQ calls one guard every so often; a guard who can't answer gets the base on edge
+  updateRadio(dt) {
+    const g = this.g;
+    if (g.diff.radio === 'off' || g.over || g.clear || g.focusMode || g.exec) return;
+    const R = g.radio;
+    if (R) {
+      R.t += dt;
+      const gd = R.gd;
+      const can = !gd.stashed && (gd.state === 'patrol' || gd.state === 'sus' || gd.state === 'alert');
+      if (gd.state === 'held' && !R.forced && R.t > 1.2) {
+        // held at gunpoint: make them say it's fine
+        R.forced = true;
+        this.guardSay(gd, 'こ、こちら異常なし…');
+        this.radioLine(`📻 ${gd.no}番「こ…こちら異常なし…」（ホールドアップで言わせた）`);
+        this.gainFocus(10, '偽装連絡');
+        g.radio = null;
+        return;
+      }
+      if (can && R.t > 1.4) {
+        this.guardSay(gd, pick(['こちら異常なし', '異常なし、引き続き巡回する', '問題ない']));
+        this.radioLine(`📻 ${gd.no}番「こちら異常なし」`, 2.2);
+        g.radio = null;
+        return;
+      }
+      if (!can && R.t > 2.5 && !R.warned) {
+        R.warned = true;
+        this.radioLine(`📻 HQ「${gd.no}番、応答せよ！ ${gd.no}番！」`, 3);
+      }
+      if (!can && R.t > 6) {
+        g.radio = null;
+        this.radioLine(`📻 HQ「${gd.no}番の応答なし。様子を見に行け！」`, 3.2);
+        this.startCaution('radio');
+        // the nearest active guard goes to check the last known spot
+        const at = gd.stashed ? this.cellCenter(gd.stashed.c, gd.stashed.r) : gd.obj.position.clone();
+        let best = null;
+        let bd = Infinity;
+        for (const o of g.guards) {
+          if (o === gd || o.state !== 'patrol' || o.stashed) continue;
+          const d = o.obj.position.distanceTo(at);
+          if (d < bd) {
+            bd = d;
+            best = o;
+          }
+        }
+        if (best) {
+          this.suspect(best, at, 'radio');
+          best.stateT = 14;
+          if (!gd.stashed) best.wakeTarget = gd;
+          this.guardSay(best, '了解、確認に向かう');
+        }
+      }
+      return;
+    }
+    if (g.phase === 'alert' || g.phase === 'evasion' || g.cine || g.talk) return;
+    g.radioT -= dt;
+    if (g.radioT > 0) return;
+    g.radioT = rand(35, 50);
+    const pool = g.guards.filter((gd) => !gd.reinf && gd.state !== 'alert');
+    if (!pool.length) return;
+    // prefer a guard who is out of action, so the system matters
+    const out = pool.filter((gd) => gd.state === 'sleep' || gd.state === 'down' || gd.state === 'held' || gd.stashed);
+    const gd = out.length && Math.random() < 0.6 ? pick(out) : pick(pool);
+    g.radioN++;
+    g.radio = { gd, t: 0 };
+    sfx.lock();
+    this.radioLine(`📻 HQ「定時連絡。${gd.no}番、状況を報告せよ」`, 2.4);
+    this.popMark(gd.obj.position.clone().setY(gd.obj.position.y + (gd.top || 2.1 * g.u) + 0.4 * g.u), '📻', 'focus');
   }
 
   // ----- 🕶️ focus (bullet time) -----
@@ -2258,7 +2377,7 @@ export class Stealth {
   trySpot(gd) {
     const g = this.g;
     if (g.reflex && g.reflex.gd === gd) return; // already in slow motion for this one
-    if (g.phase === 'normal' && !g.reflex && !g.exec && !g.focusMode && g.focus >= FOCUS_REFLEX && gd !== g.boss) {
+    if ((g.phase === 'normal' || g.phase === 'caution') && g.diff.autof === 'on' && !g.reflex && !g.exec && !g.focusMode && g.focus >= FOCUS_REFLEX && gd !== g.boss) {
       g.focus -= FOCUS_REFLEX;
       g.focusUsed++;
       g.reflex = { gd, t: 0, dur: 2.6 };
@@ -2282,7 +2401,7 @@ export class Stealth {
     if (!g.focusMode && !g.exec && !g.dodge) this.btLook(false);
     if (ok) {
       this.say(pick(['セーフ…！', 'あぶなかった…', '気づかれる前に…！']), 1.5);
-      this.gainFocus(5, '');
+      this.gainFocus(8, '');
       for (const o of g.guards) if (o !== R.gd && o.state === 'patrol') o.aware = Math.min(o.aware, 0.5);
     } else if (R.gd.state !== 'sleep' && R.gd.state !== 'down' && R.gd.state !== 'alert') this.spotted(R.gd);
   }
@@ -2423,6 +2542,7 @@ export class Stealth {
     if (tranq) {
       sfx.dart();
       if (g.ammo > 0) g.ammo--;
+      if (gd.T) gd.darts = Math.max(gd.darts, gd.T.darts - 1); // both guns: armor doesn't help
       this.sleepGuard(gd, true);
     } else {
       const w = ST_WEAPONS[g.weapon];
@@ -2474,6 +2594,14 @@ export class Stealth {
         if (!g.reflex && !g.exec && !g.focusMode) this.btLook(false);
       }
     }
+    // slow regen while nobody is hunting you (faster when crouched or hidden)
+    if (g.phase !== 'alert' && !g.focusMode && !g.exec && !g.reflex && !g.over && !g.clear && g.focus < 100) {
+      const before = g.focus;
+      g.focus = Math.min(100, g.focus + dt * FOCUS_REGEN * (g.crouch || g.hide ? 1.6 : 1) * (DIFF_K.focus[g.diff.focus] || 1));
+      if (before < FOCUS_MARK && g.focus >= FOCUS_MARK) this.say('フォーカスOK！ 🕶️で時間をゆっくりに', 1.8);
+      if (Math.floor(before) !== Math.floor(g.focus)) this.renderHUD();
+    }
+    this.updateRadio(dt);
     // reinforcements arrive a few seconds into an alert
     if (g.reinfT > 0) {
       g.reinfT -= dt;
@@ -2585,8 +2713,16 @@ export class Stealth {
   sleepGuard(gd, dart) {
     const g = this.g;
     if (gd.state === 'sleep') return;
+    if (dart && gd.T && gd.darts + 1 < gd.T.darts) {
+      // armored: one dart is not enough
+      gd.darts++;
+      this.popMark(gd.obj.position.clone().setY(gd.obj.position.y + (gd.top || 2.1 * g.u) + 0.3 * g.u), `あと${gd.T.darts - gd.darts}発`, 'focus');
+      this.guardSay(gd, pick(['…なんだ、チクッと？', 'ん…眠い…？', '効かんな…']));
+      if (gd.state === 'patrol') this.suspect(gd, g.pos, 'noise');
+      return;
+    }
     const wasAlert = gd.state === 'alert';
-    if (!g.exec) this.gainFocus(wasAlert ? 5 : dart ? 15 : 25, wasAlert ? '' : dart ? 'ステルス' : 'サイレント');
+    if (!g.exec) this.gainFocus(wasAlert ? 6 : dart ? 20 : 30, wasAlert ? '' : dart ? 'ステルス' : 'サイレント');
     gd.state = 'sleep';
     gd.sleepT = rand(35, 45);
     gd.stateT = 0;
@@ -2855,7 +2991,7 @@ export class Stealth {
       ch.radio.forEach((rd, i) => {
         if (g.story.radio.has(i)) return;
         const ctr = this.cellCenter(rd.at[0], rd.at[1]);
-        if (Math.hypot(ctr.x - g.pos.x, ctr.z - g.pos.z) < 1.6 * g.cs && g.phase === 'normal') {
+        if (Math.hypot(ctr.x - g.pos.x, ctr.z - g.pos.z) < 1.6 * g.cs && (g.phase === 'normal' || g.phase === 'caution')) {
           g.story.radio.add(i);
           sfx.lock();
           this.dialog(rd.lines);
@@ -2882,7 +3018,7 @@ export class Stealth {
     const d = Math.hypot(to.x, to.z);
     const high = gd.obj.position.y > g.H * 0.8;
     const vk = DIFF_K.vision[g.diff.vision] || 1;
-    const range = (gd.state === 'alert' ? 10 : gd.state === 'sus' ? 8 : 7) * u * (g.crouch ? 0.65 : 1) * (high ? 1.8 : 1) * vk;
+    const range = (gd.state === 'alert' ? 10 : gd.state === 'sus' ? 8 : 7) * u * (g.crouch ? 0.65 : 1) * (high ? 1.8 : 1) * vk * (gd.T ? gd.T.vision : 1) * (g.phase === 'caution' ? 1.15 : 1);
     if (d > range) return 0;
     const ang = Math.abs(wrapAng(Math.atan2(to.x, to.z) - gd.yaw));
     const fov = (gd.state === 'alert' ? 1.2 : 0.73) * Math.min(1.15, Math.max(0.85, vk));
@@ -3009,6 +3145,7 @@ export class Stealth {
       if (gd.state === 'patrol' || gd.state === 'sus') {
         for (const o of g.guards) {
           if (o === gd || (o.state !== 'sleep' && o.state !== 'down') || o.stashed || (g.drag === o && o.obj.position.distanceTo(g.pos) < 1.5 * u && false)) continue;
+          if (o.bodyCd > g.t) continue;
           const d = o.obj.position.distanceTo(p);
           if (o.state === 'down') {
             if (o.found) continue;
@@ -3016,19 +3153,30 @@ export class Stealth {
               o.found = true;
               gd.wakeTarget = null;
               this.guardSay(gd, '仲間がやられてる！ 警戒しろ！');
-              if (g.phase === 'normal') {
+              g.found++;
+              this.radioLine(`📻 ${gd.no}番「${o.no}番が倒れている！ 侵入者だ、全員捜索しろ！」`);
+              if (g.phase === 'normal' || g.phase === 'caution') {
                 g.phase = 'evasion';
                 g.phaseT = 20;
                 music.play('battle');
+                // everyone searches around the body
+                for (const q of g.guards) {
+                  if (q === gd || q.state !== 'patrol' || q.stashed) continue;
+                  if (q.obj.position.distanceTo(o.obj.position) < 18 * u) this.suspect(q, o.obj.position, 'body');
+                }
               }
               continue;
             }
           }
           if (gd.state === 'sus' && gd.wakeTarget === o && d < 1.3 * u) {
             o.sleepT = 0;
+            o.bodyCd = g.t + 30;
             gd.wakeTarget = null;
+            g.found++;
             this.guardSay(gd, 'おい、起きろ！');
-          } else if (gd.state === 'patrol' && d < 6 * u) {
+            this.radioLine(`📻 ${gd.no}番「${o.no}番が眠らされていた。誰か潜り込んでるぞ」`);
+            this.startCaution('body');
+          } else if ((gd.state === 'patrol' || (gd.state === 'sus' && !gd.wakeTarget)) && d < (g.phase === 'caution' ? 8 : 6) * u) {
             const to = o.obj.position.clone().sub(p);
             if (Math.abs(wrapAng(Math.atan2(to.x, to.z) - gd.yaw)) < 0.73 && this.sees(p.clone().setY(p.y + 1.6 * u), o.obj.position.clone().setY(o.obj.position.y + 0.3 * u), false)) {
               this.suspect(gd, o.obj.position, 'body');
@@ -3101,6 +3249,17 @@ export class Stealth {
           gd.pathPts = this.path(p, gd.target);
         }
       }
+      if (gd.T) speed *= gd.T.speed;
+      if (g.phase === 'caution' && gd.state === 'patrol') speed *= 1.25;
+      // a suspicious scout radios it in
+      if (gd.type === 'scout' && gd.state === 'sus' && g.phase === 'normal') {
+        gd.scoutT = (gd.scoutT || 0) + dt;
+        if (gd.scoutT > 2.2) {
+          gd.scoutT = 0;
+          this.radioLine(`📻 ${gd.no}番（偵察）「不審な気配あり。警戒を強めろ」`);
+          this.startCaution('scout');
+        }
+      } else if (gd.type === 'scout') gd.scoutT = 0;
       if (moveTo) {
         const dir = moveTo.clone().sub(p).setY(0);
         const len = dir.length();
@@ -3212,10 +3371,18 @@ export class Stealth {
     } else if (g.phase === 'evasion') {
       g.phaseT -= dt;
       if (g.phaseT <= 0) {
-        g.phase = 'normal';
+        g.phase = 'caution';
+        g.phaseT = PHASE_CAUTION;
         music.play('sneak');
         if (g.sayCd <= 0) this.say(pick(LINES.evaded), 1.6);
         for (const gd of g.guards) if (gd.state === 'sus') this.backToPatrol(gd);
+        this.radioLine('📻 HQ「警戒態勢を維持。見回りを強化せよ」');
+      }
+    } else if (g.phase === 'caution') {
+      g.phaseT -= dt;
+      if (g.phaseT <= 0) {
+        g.phase = 'normal';
+        this.radioLine('📻 HQ「警戒態勢を解除する」');
         this.dismissReinforcements();
       }
     }
@@ -3223,7 +3390,7 @@ export class Stealth {
     else {
       el.hidden = false;
       el.className = g.phase;
-      el.textContent = `${g.phase === 'alert' ? '⚠ ALERT' : '👀 EVASION'}  ${g.phaseT.toFixed(1)}`;
+      el.textContent = `${g.phase === 'alert' ? '⚠ ALERT' : g.phase === 'evasion' ? '👀 EVASION' : '⚡ CAUTION'}  ${g.phaseT.toFixed(1)}`;
     }
   }
 
@@ -3251,7 +3418,7 @@ export class Stealth {
         gone = true;
         if (g.exec || g.dodge) {
           // mid-acrobatics: it flies past
-        } else if (g.focus >= FOCUS_DODGE && g.dodgeCd <= 0 && !g.hide && !g.climb && !g.hold) this.startDodge();
+        } else if (g.diff.autof !== 'off' && g.focus >= FOCUS_DODGE && g.dodgeCd <= 0 && !g.hide && !g.climb && !g.hold) this.startDodge();
         else this.hurt(12);
       }
       if (gone) {
@@ -3317,7 +3484,7 @@ export class Stealth {
 
   rank() {
     const g = this.g;
-    let pts = 100 - g.alerts * 25 - g.damage * 0.3 - Math.max(0, g.t - 120) * 0.2 - g.kills * 10 - g.focusUsed * 3;
+    let pts = 100 - g.cautions * 5 - g.alerts * 25 - g.damage * 0.3 - Math.max(0, g.t - 120) * 0.2 - g.kills * 10 - g.focusUsed * 3;
     if (g.diff.count === 'many') pts += 5;
     if (g.diff.vision === 'wide') pts += 5;
     if (g.alerts === 0) pts += 10;
@@ -3335,7 +3502,7 @@ export class Stealth {
     $('st-r-name').textContent = title;
     const m = Math.floor(g.t / 60);
     const s = Math.floor(g.t % 60);
-    $('st-r-stats').innerHTML = `タイム ${m}:${String(s).padStart(2, '0')}<br>発見された回数 ${g.alerts}　眠らせた数 ${g.slept}　倒した数 ${g.kills}${g.headshots ? `（ヘッドショット ${g.headshots}）` : ''}<br>受けたダメージ ${Math.round(g.damage)}　フォーカス使用 ${g.focusUsed}回`;
+    $('st-r-stats').innerHTML = `タイム ${m}:${String(s).padStart(2, '0')}<br>発見された回数 ${g.alerts}　眠らせた数 ${g.slept}　倒した数 ${g.kills}${g.headshots ? `（ヘッドショット ${g.headshots}）` : ''}<br>受けたダメージ ${Math.round(g.damage)}　フォーカス使用 ${g.focusUsed}回<br>警戒態勢 ${g.cautions}回　見つかった仲間 ${g.found}人　定時連絡 ${g.radioN}回`;
     $('st-result').hidden = false;
   }
 

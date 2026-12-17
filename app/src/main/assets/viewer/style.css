@@ -616,10 +616,15 @@ body.in-stealth #battle-hud, body.in-stealth #battle-pad { display: none; }
 .st-top { display: flex; align-items: center; gap: 8px; }
 .st-top button { pointer-events: auto; }
 .st-ammo { font-weight: 900; text-shadow: 0 2px 3px #000; }
-#st-phase { position: fixed; top: calc(env(safe-area-inset-top) + 50px); left: 10px; z-index: 7; font-weight: 900; font-size: 18px;
+#st-phase { position: fixed; top: calc(env(safe-area-inset-top) + 72px); left: 10px; z-index: 7; font-weight: 900; font-size: 18px;
   padding: 4px 12px; border-radius: 8px; pointer-events: none; font-variant-numeric: tabular-nums; }
 #st-phase.alert { background: rgba(200,0,0,0.8); color: #fff; animation: sh-low 0.4s ease-in-out infinite alternate; }
 #st-phase.evasion { background: rgba(220,160,0,0.85); color: #222; }
+#st-phase.caution { background: rgba(40,110,200,0.85); color: #fff; }
+#st-radio { position: fixed; top: calc(env(safe-area-inset-top) + 124px); left: 50%; transform: translateX(-50%); z-index: 7; max-width: 92vw;
+  background: rgba(10,40,30,0.88); color: #8fffc0; border: 1px solid #3ddc84; padding: 5px 12px; border-radius: 8px; font-size: 13px;
+  font-weight: 700; pointer-events: none; font-family: monospace; }
+#st-radio[hidden] { display: none; }
 #st-phase[hidden] { display: none; }
 #st-say { position: fixed; top: calc(env(safe-area-inset-top) + 92px); left: 50%; transform: translateX(-50%); z-index: 7;
   background: rgba(255,255,255,0.94); color: #222; padding: 6px 14px; border-radius: 16px; font-size: 14px; font-weight: 700;
