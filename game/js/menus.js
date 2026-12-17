@@ -143,9 +143,10 @@ function equipScreen(c){
   const SL=SYS().SLOTS;
   const w={sel:0,stage:'slot',L:null,
     update(){
-      if(this.stage==='slot'){this.sel=T().nav(this.sel,SL.length);
+      if(this.stage==='slot'){this.sel=T().nav(this.sel,SL.length+1);
         if(G.P('prev')||G.P('next')){const P=SYS().party();const i=(P.indexOf(c)+(G.P('next')?1:P.length-1))%P.length;c=P[i];G.sfx('cur');}
         if(G.P('cancel')){G.sfx('ok');close(this);return;}
+        if(G.P('ok')&&this.sel===SL.length){const n=SYS().optimizeEquip(c);G.sfx(n?'equip':'no');this.msg=n?'さいきょう装備にした！（綴石も移動）':'いまの装備が いちばん強い';this.msgT=1.6;return;}
         if(G.P('ok')){const slot=SL[this.sel];const cand=S().equips.filter(e=>SYS().canEquip(c,e.id,slot));
           this.L=new (T().List)({x:8,y:258,w:248,rows:6,items:[{label:'（はずす）',inst:null},...cand.map(e=>({label:SYS().equipLabel(e)+(e.gems.some(Boolean)?' ◆':''),inst:e}))]});
           this.stage='pick';G.sfx('ok');}
@@ -157,13 +158,16 @@ function equipScreen(c){
     draw(){
       T().win(8,8,W-16,56);T().txt(c.name,28,24);T().txt(SYS().jobDef(c).name||'',140,24,'#c8d0ff');T().txt('Q/E:キャラ切替',W-28,26,'#8890b0',G.font(12),'right');
       T().win(8,68,W-16,186);
-      SL.forEach((s,i)=>{const e=c.equip[s];const y=82+i*28;T().txt(SYS().SLOT_NAMES[s],48,y,'#c8d0ff');T().fit(e?SYS().equipLabel(e):'－',150,y,330,e?'#fff':'#8890b0');});
-      if(this.stage==='slot')T().hand(16,82+this.sel*28);else{G.ctx.globalAlpha=.5;T().hand(16,82+this.sel*28);G.ctx.globalAlpha=1;}
+      if(this.msgT>0){this.msgT-=G.dt||.016;}
+      T().fit(this.msgT>0?this.msg:'さいきょう装備',48,82+SL.length*25+2,300,this.msgT>0?'#ffe890':'#9fe0a0');
+      SL.forEach((s,i)=>{const e=c.equip[s];const y=82+i*25;T().txt(SYS().SLOT_NAMES[s],48,y,'#c8d0ff');T().fit(e?SYS().equipLabel(e):'－',150,y,330,e?'#fff':'#8890b0');});
+      const hy=82+this.sel*25+(this.sel===SL.length?2:0);if(this.stage==='slot')T().hand(16,hy);else{G.ctx.globalAlpha=.5;T().hand(16,hy);G.ctx.globalAlpha=1;}
       let prev=null,desc='';
       if(this.stage==='pick'){const it=this.L.current();prev=SYS().previewEquip(c,SL[this.sel],it?it.inst:null);this.L.draw(true);if(it&&it.inst)desc=(SYS().itemDef(it.inst.id)||{}).desc||'';}
+      else if(this.sel===SL.length)desc='強い装備に 自動で付け替え';
       else{const e=c.equip[SL[this.sel]];if(e)desc=(SYS().itemDef(e.id)||{}).desc||'';}
       statPanel(260,258,c,prev);
-      if(this.stage!=='pick'){T().win(8,258,248,182);T().fit(desc,24,272,220,'#e0e4ff',15);const e=c.equip[SL[this.sel]];if(e){const tr=SYS().equipTraits(e);if(tr.length)T().fit('特性：'+tr.join(' '),24,300,220,'#ffe890',12);}}
+      if(this.stage!=='pick'){T().win(8,258,248,182);T().fit(desc,24,272,220,'#e0e4ff',15);if(this.sel===SL.length)T().fit('付け替えた時、綴石は 新しい装備へ 移ります',24,300,220,'#ffe890',13);const e=this.sel<SL.length&&c.equip[SL[this.sel]];if(e){const tr=SYS().equipTraits(e);if(tr.length)T().fit('特性：'+tr.join(' '),24,300,220,'#ffe890',12);}}
     }};
   return push(w);
 }

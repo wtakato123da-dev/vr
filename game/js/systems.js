@@ -237,15 +237,27 @@ function canEquip(c,itemId,slot,skipTraitCheck){
   if(slot==='offhand'){if(s==='offhand')return !(c.equip.weapon&&(itemDef(c.equip.weapon.id)||{}).twoHanded);if(s==='weapon')return !d.twoHanded&&hasTrait(c,'dualWield');return false;}
   return s===slot;
 }
+/* gems never stay on equipment that goes back to the bag: they move to the new piece (same socket when free, else the
+   first free one), and whatever does not fit returns to the gem bag */
+function moveGems(from,to){
+  if(!from||!from.gems)return;const left=[];
+  if(to){const n=sockets(to);while(to.gems.length<n)to.gems.push(null);
+    from.gems.forEach((g,i)=>{if(!g)return;if(i<n&&!to.gems[i]){to.gems[i]=g;}else left.push(g);});
+    for(const g of left.slice()){const k=to.gems.findIndex((x,i)=>!x&&i<n);if(k<0)break;to.gems[k]=g;left.splice(left.indexOf(g),1);}}
+  else from.gems.forEach(g=>{if(g)left.push(g);});
+  for(const g of left)S.gems.push(g);
+  from.gems=from.gems.map(()=>null);
+}
+function toBag(e){if(!e)return;moveGems(e,null);S.equips.push(e);}
 function equip(c,slot,inst){
   const old=c.equip[slot];
   if(inst){const k=S.equips.indexOf(inst);if(k>=0)S.equips.splice(k,1);}
-  if(old)S.equips.push(old);
+  if(old){moveGems(old,inst);S.equips.push(old);}
   c.equip[slot]=inst||null;
-  if(inst&&slot==='weapon'&&(itemDef(inst.id)||{}).twoHanded&&c.equip.offhand){S.equips.push(c.equip.offhand);c.equip.offhand=null;}
+  if(inst&&slot==='weapon'&&(itemDef(inst.id)||{}).twoHanded&&c.equip.offhand){toBag(c.equip.offhand);c.equip.offhand=null;}
   dirty();
   // re-validate (e.g. lost dualWield)
-  for(const s of SLOTS){const e=c.equip[s];if(e&&!canEquip(c,e.id,s)){S.equips.push(e);c.equip[s]=null;dirty();}}
+  for(const s of SLOTS){const e=c.equip[s];if(e&&!canEquip(c,e.id,s)){toBag(e);c.equip[s]=null;dirty();}}
   const st=stats(c);c.hp=Math.min(c.hp,st.mhp);c.mp=Math.min(c.mp,st.mmp);
 }
 function plusBonus(base,plus){if(!plus||!base)return 0;const p=D.config.forgeRules.statPct||10;return Math.max(plus,Math.ceil(base*p*plus/100));}
@@ -316,6 +328,21 @@ function stats(c){
 }
 const hasTraitIn=(tr,t)=>tr.includes(t);
 /* preview stats as if `inst` were equipped in `slot` */
+/* best gear: per slot, the bag piece that raises a weighted stat score most (accessories with special traits are kept) */
+function optimizeEquip(c){
+  const st0=stats(c);const phys=(st0.atk||0)>=(st0.mag||0);
+  const score=st=>(st.atk||0)*(phys?2:.4)+(st.mag||0)*(phys?.4:2)+(st.def||0)+(st.mdef||0)+(st.agi||0)*.8+(st.mhp||0)/12+(st.mmp||0)/8;
+  let changed=0;
+  for(const slot of SLOTS){
+    if(slot==='offhand'&&c.equip.weapon&&(itemDef(c.equip.weapon.id)||{}).twoHanded)continue;
+    const cur=c.equip[slot];if(cur&&slot.startsWith('acc')&&equipTraits(cur).length)continue;
+    let best=cur,bs=score(previewEquip(c,slot,cur));
+    for(const e of S.equips){if(!canEquip(c,e.id,slot))continue;if(slot.startsWith('acc')&&equipTraits(e).length)continue;
+      const v=score(previewEquip(c,slot,e));if(v>bs+0.01){bs=v;best=e;}}
+    if(best!==cur){equip(c,slot,best);changed++;}
+  }
+  return changed;
+}
 function previewEquip(c,slot,inst){
   const save={...c.equip};c.equip[slot]=inst||null;dirty();const st=stats(c);c.equip=save;dirty();return st;
 }
@@ -553,7 +580,7 @@ G.sys={STATS,SLOTS,SLOT_NAMES,applyDefaults,newGame,blankState,dirty,get ver(){r
   makeChar,char,party,roster,leader,join,leave,setParty,expNext,expTotal,gainExp,setLevel,healChar,healAll,
   jobDef,jobState,learn,gainJP,jobLevel,jobMastered,slotCount,slottable,setSlot,changeJob,activeAbilities,
   gemLevel,gemMaxLevel,gemSpells,gemTraits,sockets,links,equippedGems,linkedPartner,supportMods,socketGem,
-  equipCatsFor,canEquip,equip,equipStat,equipTraits,equipLabel,stats,previewEquip,traitsOf,hasTrait,
+  equipCatsFor,canEquip,equip,optimizeEquip,moveGems,equipStat,equipTraits,equipLabel,stats,previewEquip,traitsOf,hasTrait,
   commandsOf,knownSkills,skillsForCommand,counterSkills,
   forgeRules,canAfford,pay,upgradeCost,socketCost,linkable,doUpgrade,doSocket,doLink,canImbue,doImbue,doCraft,
   cond,interp,fmtTime,fmtDate,save,load,slotData,slotHeader,hasAnySave,lastSlot,setSaveOverride,readMeta,writeMeta,snapshot,restore,
