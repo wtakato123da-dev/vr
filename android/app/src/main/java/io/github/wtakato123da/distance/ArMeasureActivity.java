@@ -68,6 +68,11 @@ public class ArMeasureActivity extends Activity implements GLSurfaceView.Rendere
     // GL スレッドとの受け渡し
     private volatile boolean addRequested;
     private volatile boolean clearRequested;
+    private volatile boolean undoRequested;
+    private volatile boolean countMode;           // true: 物を数えるモード
+    private final List<Anchor> countAnchors = new ArrayList<>();
+    private Button addBtn, undoBtn;
+    private TextView modeMeasure, modeCount;
     private volatile boolean viewportChanged;
     private int viewWidth;
     private int viewHeight;
@@ -125,15 +130,29 @@ public class ArMeasureActivity extends Activity implements GLSurfaceView.Rendere
         guideText = text(15, Color.WHITE, false);
         guideText.setGravity(Gravity.START);
         guideText.setLineSpacing(0, 1.25f);
+        // モード切替（計測 / カウント）と使い方
+        LinearLayout modes = new LinearLayout(this);
+        modes.setOrientation(LinearLayout.HORIZONTAL);
+        modes.setPadding(0, 0, 0, dp(10));
+        modeMeasure = modeTab("計測", v -> setCountMode(false));
+        modeCount = modeTab("カウント", v -> setCountMode(true));
+        TextView help = modeTab("？ 使い方", v -> showHelp());
+        modes.addView(modeMeasure, weightH(36));
+        modes.addView(modeCount, weightH(36));
+        modes.addView(help, weightH(36));
+        bottom.addView(modes);
+
         bottom.addView(stepText);
         bottom.addView(guideText);
 
         LinearLayout buttons = new LinearLayout(this);
         buttons.setOrientation(LinearLayout.HORIZONTAL);
         buttons.setPadding(0, dp(12), 0, 0);
-        buttons.addView(button("点を追加", true, v -> addRequested = true), weight());
+        addBtn = button("点を追加", true, v -> addRequested = true);
+        undoBtn = button("1つ戻す", false, v -> undoRequested = true);
+        buttons.addView(addBtn, weight());
+        buttons.addView(undoBtn, weight());
         buttons.addView(button("リセット", false, v -> clearRequested = true), weight());
-        buttons.addView(button("使い方", false, v -> showHelp()), weight());
         buttons.addView(button("終了", false, v -> finish()), weight());
         bottom.addView(buttons);
 
@@ -141,6 +160,7 @@ public class ArMeasureActivity extends Activity implements GLSurfaceView.Rendere
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
 
         setContentView(root);
+        setCountMode(false);
         setReadout("--", "準備中…");
         setGuide(1, "スマホをゆっくり左右に動かして、周りを認識させてください。");
 
@@ -151,7 +171,48 @@ public class ArMeasureActivity extends Activity implements GLSurfaceView.Rendere
         }
     }
 
+    private void setCountMode(boolean on) {
+        countMode = on;
+        addBtn.setText(on ? "＋ 数える" : "点を追加");
+        undoBtn.setVisibility(on ? View.VISIBLE : View.GONE);
+        styleTab(modeMeasure, !on);
+        styleTab(modeCount, on);
+    }
+
+    private TextView modeTab(String label, View.OnClickListener l) {
+        TextView t = text(14, Color.WHITE, true);
+        t.setText(label);
+        t.setOnClickListener(l);
+        styleTab(t, false);
+        return t;
+    }
+
+    private void styleTab(TextView t, boolean selected) {
+        t.setTextColor(selected ? Color.BLACK : Color.WHITE);
+        t.setBackground(rounded(selected ? Color.rgb(255, 204, 0) : Color.argb(40, 255, 255, 255), 18));
+    }
+
+    private LinearLayout.LayoutParams weightH(int hDp) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(hDp), 1f);
+        lp.setMargins(dp(3), 0, dp(3), 0);
+        return lp;
+    }
+
     private void showHelp() {
+        if (countMode) {
+            new AlertDialog.Builder(this)
+                    .setTitle("AR カウントの使い方")
+                    .setMessage(
+                            "① スマホをゆっくり動かして、周りを認識させます。\n\n"
+                                    + "② 中央の十字を、数えたい物の 1 つに合わせて「＋ 数える」。番号の付いた印がその場所に残ります。\n\n"
+                                    + "③ 次の物に十字を合わせて「＋ 数える」をくり返します。上に合計の数が出ます。\n\n"
+                                    + "④ 印はスマホを動かしても物の上に残るので、画面に入りきらない数でも二重に数えません（同じ場所はもう数えられません）。\n\n"
+                                    + "⑤ 間違えたら「1つ戻す」、全部やり直すなら「リセット」。\n\n"
+                                    + "画面に全部入る物を自動で数えたいときは、前の画面の「カウント」タブを使ってください。")
+                    .setPositiveButton("OK", null)
+                    .show();
+            return;
+        }
         new AlertDialog.Builder(this)
                 .setTitle("AR 計測の使い方")
                 .setMessage(
@@ -286,12 +347,21 @@ public class ArMeasureActivity extends Activity implements GLSurfaceView.Rendere
         Camera camera = frame.getCamera();
         if (clearRequested) {
             clearRequested = false;
-            clearAnchors();
+            if (countMode) {
+                for (Anchor a : countAnchors) a.detach();
+                countAnchors.clear();
+            } else {
+                clearAnchors();
+            }
+        }
+        if (undoRequested) {
+            undoRequested = false;
+            if (!countAnchors.isEmpty()) countAnchors.remove(countAnchors.size() - 1).detach();
         }
         if (camera.getTrackingState() != TrackingState.TRACKING) {
             addRequested = false;
             String why = trackingHint(camera.getTrackingFailureReason());
-            post(new float[0][], null, false, "--", "認識中…", 1, why);
+            post(new float[0][], null, false, countMode ? countAnchors.size() + " 個" : "--", "認識中…", 1, why, countMode);
             return;
         }
 
@@ -308,6 +378,15 @@ public class ArMeasureActivity extends Activity implements GLSurfaceView.Rendere
             }
         }
 
+        camera.getViewMatrix(viewMatrix, 0);
+        camera.getProjectionMatrix(projMatrix, 0, 0.05f, 100f);
+        Matrix.multiplyMM(vpMatrix, 0, projMatrix, 0, viewMatrix, 0);
+
+        if (countMode) {
+            drawCountFrame(hit);
+            return;
+        }
+
         if (addRequested) {
             addRequested = false;
             if (hit != null) {
@@ -315,10 +394,6 @@ public class ArMeasureActivity extends Activity implements GLSurfaceView.Rendere
                 anchors.add(hit.createAnchor());
             }
         }
-
-        camera.getViewMatrix(viewMatrix, 0);
-        camera.getProjectionMatrix(projMatrix, 0, 0.05f, 100f);
-        Matrix.multiplyMM(vpMatrix, 0, projMatrix, 0, viewMatrix, 0);
 
         float[][] screenPts = new float[anchors.size()][];
         for (int i = 0; i < anchors.size(); i++) {
@@ -361,11 +436,56 @@ public class ArMeasureActivity extends Activity implements GLSurfaceView.Rendere
         post(screenPts, line, hit != null, main, sub, step, guide);
     }
 
+    /** カウントモードの 1 コマ（GL スレッド）。 */
+    private void drawCountFrame(HitResult hit) {
+        if (addRequested) {
+            addRequested = false;
+            if (hit != null) {
+                Pose hp = hit.getHitPose();
+                boolean dup = false;
+                for (Anchor a : countAnchors) {
+                    if (a.getTrackingState() != TrackingState.STOPPED && distance(a.getPose(), hp) < 0.02f) dup = true;
+                }
+                if (dup) {
+                    runOnUiThread(() -> Toast.makeText(this, "そこはもう数えています", Toast.LENGTH_SHORT).show());
+                } else {
+                    countAnchors.add(hit.createAnchor());
+                }
+            } else {
+                runOnUiThread(() -> Toast.makeText(this, "十字が物に当たっていません。少し近づくか、角度を変えてください。",
+                        Toast.LENGTH_SHORT).show());
+            }
+        }
+        float[][] pts = new float[countAnchors.size()][];
+        for (int i = 0; i < countAnchors.size(); i++) pts[i] = project(countAnchors.get(i).getPose());
+        int n = countAnchors.size();
+        String guide;
+        int step;
+        if (hit == null) {
+            step = 1;
+            guide = "数えたい物に十字を向けてください。十字が青くならないときは、少し近づくか、スマホをゆっくり動かします。";
+        } else if (n == 0) {
+            step = 2;
+            guide = "十字を 1 つ目の物に合わせて「＋ 数える」を押してください。";
+        } else {
+            step = 3;
+            guide = "次の物に十字を合わせて「＋ 数える」。間違えたら「1つ戻す」。印は物の上に残るので、動き回っても二重に数えません。";
+        }
+        post(pts, null, hit != null, n + " 個", "数えた数", step, guide, true);
+    }
+
     private void post(float[][] pts, float[] line, boolean target, String main, String sub, int step, String guide) {
+        post(pts, line, target, main, sub, step, guide, false);
+    }
+
+    private void post(float[][] pts, float[] line, boolean target, String main, String sub, int step, String guide,
+                      boolean numbered) {
+        int total = numbered ? 3 : 4;
         runOnUiThread(() -> {
-            overlay.update(pts, line, target);
+            overlay.update(pts, line, target, numbered);
             setReadout(main, sub);
-            setGuide(step, guide);
+            stepText.setText("手順 " + step + " / " + total);
+            guideText.setText(guide);
         });
     }
 

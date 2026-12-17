@@ -21,6 +21,8 @@ class MeasureOverlayView extends View {
     /** 線の両端（画面座標）。null なら線なし。 */
     private float[] line;
     private boolean hasTarget;
+    private boolean numbered;
+    private final Paint num = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     MeasureOverlayView(Context c) {
         super(c);
@@ -30,9 +32,19 @@ class MeasureOverlayView extends View {
         shadow.setStyle(Paint.Style.STROKE);
         shadow.setStrokeCap(Paint.Cap.ROUND);
         shadow.setColor(Color.argb(150, 0, 0, 0));
+        num.setTextAlign(Paint.Align.CENTER);
+        num.setFakeBoldText(true);
+        num.setColor(Color.BLACK);
+        num.setTextSize(12 * density);
     }
 
     void update(float[][] pts, float[] ln, boolean target) {
+        update(pts, ln, target, false);
+    }
+
+    /** numbered が true なら、点に 1, 2, 3… の番号を付けて大きめに描く（カウント用）。 */
+    void update(float[][] pts, float[] ln, boolean target, boolean numbered) {
+        this.numbered = numbered;
         points = pts;
         line = ln;
         hasTarget = target;
@@ -49,12 +61,15 @@ class MeasureOverlayView extends View {
             stroke.setStrokeWidth(3 * d);
             c.drawLine(line[0], line[1], line[2], line[3], stroke);
         }
-        for (float[] p : points) {
+        for (int i = 0; i < points.length; i++) {
+            float[] p = points[i];
             if (p == null) continue;
+            float r = numbered ? 13 * d : 7 * d;
             fill.setColor(Color.BLACK);
-            c.drawCircle(p[0], p[1], 9 * d, fill);
-            fill.setColor(YELLOW);
-            c.drawCircle(p[0], p[1], 7 * d, fill);
+            c.drawCircle(p[0], p[1], r + 2 * d, fill);
+            fill.setColor(numbered ? Color.rgb(60, 220, 120) : YELLOW);
+            c.drawCircle(p[0], p[1], r, fill);
+            if (numbered) c.drawText(String.valueOf(i + 1), p[0], p[1] + 4.5f * d, num);
         }
         // 中央の十字
         float cx = getWidth() / 2f, cy = getHeight() / 2f, s = 22 * d;

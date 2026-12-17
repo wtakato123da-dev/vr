@@ -30,6 +30,13 @@
   }
   #stage { position: fixed; inset: 0; }
   #video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #111; }
+  #freeze { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #freeze[hidden] { display: none; }
+  .cnt-auto { fill: rgba(60, 220, 120, 0.18); stroke: #3cdc78; stroke-width: 2.5; }
+  .cnt-manual { fill: rgba(79, 209, 255, 0.2); stroke: var(--accent2); stroke-width: 2.5; }
+  .cnt-num { fill: #fff; font-size: 12px; font-weight: 800; paint-order: stroke; stroke: #000; stroke-width: 3px; }
+  .cnt-box { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 6 4; }
+  input[type=range] { padding: 0; border: 0; background: none; accent-color: var(--accent); min-width: 0; }
   #overlay { position: absolute; inset: 0; width: 100%; height: 100%; }
   .handle { fill: rgba(255, 204, 0, 0.25); stroke: var(--accent); stroke-width: 3; cursor: grab; }
   .handle-core { fill: var(--accent); pointer-events: none; }
@@ -149,6 +156,7 @@
 <body>
 <div id="stage">
   <video id="video" playsinline muted autoplay></video>
+  <canvas id="freeze" hidden></canvas>
   <svg id="overlay"></svg>
 </div>
 
@@ -156,6 +164,7 @@
   <button class="tab" role="tab" data-mode="size" aria-selected="true">サイズ法</button>
   <button class="tab" role="tab" data-mode="tilt" aria-selected="false">傾き法</button>
   <button class="tab" role="tab" data-mode="ar" aria-selected="false">AR</button>
+  <button class="tab" role="tab" data-mode="count" aria-selected="false">カウント</button>
   <button class="help-btn" id="helpBtn" aria-label="使い方">？</button>
 </header>
 
@@ -217,8 +226,23 @@
   <div class="row">
     <button class="btn primary" id="arStart" disabled>ARを開始</button>
   </div>
-  <p class="hint" style="opacity:.7">バージョン 1.2</p>
-  <p class="hint" id="arNote">床や壁などの面を認識し、カメラから面までの距離や、2点間の長さを測れます。Web 版は Android の Chrome（ARCore 対応端末）で使えます。</p>
+  <p class="hint" style="opacity:.7">バージョン 1.3</p>
+  <p class="hint" id="arNote">床や壁などの面を認識し、カメラから面までの距離や、2点間の長さを測れます。アプリ版では、物を1つずつ数える「カウント」モードも使えます。Web 版は Android の Chrome（ARCore 対応端末）で使えます。</p>
+</section>
+
+<!-- カウント -->
+<section class="panel" id="panel-count" hidden>
+  <p class="hint" id="countHint"></p>
+  <div class="row" id="countThrRow" hidden>
+    <label for="countThr">似ている度</label>
+    <input id="countThr" class="grow" type="range" min="0.5" max="0.95" step="0.01" value="0.72">
+    <span id="countThrVal">0.72</span>
+  </div>
+  <div class="row">
+    <button class="btn primary" id="countShot">撮影する</button>
+    <button class="btn" id="countReselect" hidden>見本を選び直す</button>
+    <button class="btn" id="countRetake" hidden>撮り直す</button>
+  </div>
 </section>
 
 <div id="msg" hidden></div>
@@ -664,6 +688,271 @@
   }
   $('arStart').addEventListener('click', startAR);
 
+  // ---------- カウント（見本と同じ物を数える） ----------
+  // 撮影した画像の中で、指で囲んだ「見本」と似た場所を正規化相互相関（明るさの違いに強い比較）で探す。
+  const freeze = $('freeze');
+  const cnt = {
+    phase: 'live',       // live → select（見本を囲む）→ result
+    cap: null,           // { canvas, W, H, dpr } 撮影した画像
+    box: null,           // 見本の四角（画面座標）
+    drag: null,
+    cands: [],           // 自動で見つけた候補 { id, cx, cy, w, h, score }
+    removed: new Set(),  // タップで外した候補の id
+    manual: [],          // タップで追加した点 { cx, cy, w, h }
+    down: null,
+  };
+
+  function countCapture() {
+    const vw = video.videoWidth, vh = video.videoHeight;
+    if (!vw || !vh) { alert('カメラの準備中です。少し待ってからもう一度押してください。'); return; }
+    const W = svg.clientWidth, H = svg.clientHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const sc = Math.max(W / vw, H / vh); // object-fit: cover と同じ切り取り方
+    const sw = W / sc, sh = H / sc;
+    const c = document.createElement('canvas');
+    c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
+    c.getContext('2d').drawImage(video, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, c.width, c.height);
+    cnt.cap = { canvas: c, W, H, dpr };
+    freeze.width = c.width; freeze.height = c.height;
+    freeze.getContext('2d').drawImage(c, 0, 0);
+    freeze.hidden = false;
+    Object.assign(cnt, { phase: 'select', box: null, cands: [], removed: new Set(), manual: [] });
+    updateCountUi(); drawCount();
+  }
+
+  function countAnalyze() {
+    const { canvas, W, H, dpr } = cnt.cap;
+    const b = cnt.box;
+    // 見本が 28px 前後になるまで縮めて計算する（速さのため）
+    const k = Math.min(28 / Math.max(b.w, b.h), dpr);
+    const ww = Math.max(8, Math.round(W * k)), wh = Math.max(8, Math.round(H * k));
+    const wc = document.createElement('canvas'); wc.width = ww; wc.height = wh;
+    const wg = wc.getContext('2d', { willReadFrequently: true });
+    wg.drawImage(canvas, 0, 0, ww, wh);
+    const px = wg.getImageData(0, 0, ww, wh).data;
+    const gray = new Float32Array(ww * wh);
+    for (let i = 0; i < ww * wh; i++) gray[i] = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2];
+    // 合計を素早く出すための積分画像
+    const IW = ww + 1;
+    const S = new Float64Array(IW * (wh + 1)), S2 = new Float64Array(IW * (wh + 1));
+    for (let y = 0; y < wh; y++) {
+      let r = 0, r2 = 0;
+      for (let x = 0; x < ww; x++) {
+        const v = gray[y * ww + x]; r += v; r2 += v * v;
+        S[(y + 1) * IW + x + 1] = S[y * IW + x + 1] + r;
+        S2[(y + 1) * IW + x + 1] = S2[y * IW + x + 1] + r2;
+      }
+    }
+    const rect = (A, x, y, w, h) => A[(y + h) * IW + x + w] - A[y * IW + x + w] - A[(y + h) * IW + x] + A[y * IW + x];
+    const chroma = (x, y, w, h) => { // 範囲の平均の色味（明るさを除いた色）
+      let r = 0, g = 0, bb = 0;
+      for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) {
+        const i = (yy * ww + xx) * 4; r += px[i]; g += px[i + 1]; bb += px[i + 2];
+      }
+      const t = r + g + bb + 1;
+      return [r / t, g / t];
+    };
+
+    const found = [];
+    for (const f of [0.85, 1, 1.18]) {
+      const tw = Math.max(6, Math.round(b.w * k * f)), th = Math.max(6, Math.round(b.h * k * f));
+      if (tw >= ww || th >= wh) continue;
+      const tc = document.createElement('canvas'); tc.width = tw; tc.height = th;
+      const tg = tc.getContext('2d', { willReadFrequently: true });
+      tg.drawImage(canvas, b.x * dpr, b.y * dpr, b.w * dpr, b.h * dpr, 0, 0, tw, th);
+      const tp = tg.getImageData(0, 0, tw, th).data;
+      const n = tw * th;
+      const tpl = new Float32Array(n);
+      let mean = 0, tr = 0, tgc = 0, tb = 0;
+      for (let i = 0; i < n; i++) {
+        tpl[i] = 0.299 * tp[i * 4] + 0.587 * tp[i * 4 + 1] + 0.114 * tp[i * 4 + 2];
+        mean += tpl[i]; tr += tp[i * 4]; tgc += tp[i * 4 + 1]; tb += tp[i * 4 + 2];
+      }
+      mean /= n;
+      let norm = 0;
+      for (let i = 0; i < n; i++) { tpl[i] -= mean; norm += tpl[i] * tpl[i]; }
+      norm = Math.sqrt(norm);
+      if (norm < 1e-3) continue; // 模様のない見本
+      const tsum = tr + tgc + tb + 1, tChroma = [tr / tsum, tgc / tsum];
+
+      const score = (x, y) => {
+        const s1 = rect(S, x, y, tw, th), s2 = rect(S2, x, y, tw, th);
+        const varI = s2 - s1 * s1 / n;
+        if (varI < n * 4) return -1;
+        let dot = 0;
+        for (let ty = 0; ty < th; ty++) {
+          const ro = (y + ty) * ww + x, to = ty * tw;
+          for (let tx = 0; tx < tw; tx++) dot += gray[ro + tx] * tpl[to + tx];
+        }
+        return dot / (Math.sqrt(varI) * norm);
+      };
+      // 2px おきに調べて、周りより高い所だけ 1px 単位で詰める
+      const step = 2, gw = Math.floor((ww - tw) / step) + 1, gh = Math.floor((wh - th) / step) + 1;
+      const map = new Float32Array(gw * gh);
+      for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) map[gy * gw + gx] = score(gx * step, gy * step);
+      for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+        const v = map[gy * gw + gx];
+        if (v < 0.45) continue;
+        let isMax = true;
+        for (let dy = -1; dy <= 1 && isMax; dy++) for (let dx = -1; dx <= 1; dx++) {
+          if (!dx && !dy) continue;
+          const nx = gx + dx, ny = gy + dy;
+          if (nx >= 0 && ny >= 0 && nx < gw && ny < gh && map[ny * gw + nx] > v) { isMax = false; break; }
+        }
+        if (!isMax) continue;
+        let best = v, bx = gx * step, by = gy * step;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const x = gx * step + dx, y = gy * step + dy;
+          if (x < 0 || y < 0 || x > ww - tw || y > wh - th) continue;
+          const sv = score(x, y);
+          if (sv > best) { best = sv; bx = x; by = y; }
+        }
+        const ch = chroma(bx, by, tw, th);
+        const cd = Math.abs(ch[0] - tChroma[0]) + Math.abs(ch[1] - tChroma[1]);
+        if (cd > 0.08) best *= 0.75; // 色が違う物は似ていないとみなす
+        found.push({ cx: (bx + tw / 2) / k, cy: (by + th / 2) / k, w: tw / k, h: th / k, score: best });
+      }
+    }
+    // 見本そのものは必ず入れる
+    found.push({ cx: b.x + b.w / 2, cy: b.y + b.h / 2, w: b.w, h: b.h, score: 1.01 });
+    cnt.cands = found.map((c, i) => ({ ...c, id: i }));
+  }
+
+  // 似ている度以上の候補から、重なっているものを除く
+  function countAuto() {
+    const thr = parseFloat($('countThr').value);
+    const list = cnt.cands.filter((c) => c.score >= thr).sort((a, b) => b.score - a.score);
+    const keep = [];
+    for (const c of list) {
+      const r = Math.min(c.w, c.h) * 0.6;
+      if (keep.every((q) => Math.hypot(q.cx - c.cx, q.cy - c.cy) > Math.min(r, Math.min(q.w, q.h) * 0.6))) keep.push(c);
+    }
+    return keep.filter((c) => !cnt.removed.has(c.id));
+  }
+
+  function countMarkers() {
+    return countAuto().map((c) => ({ ...c, kind: 'auto' })).concat(cnt.manual.map((c) => ({ ...c, kind: 'manual' })))
+      .sort((a, b) => (a.cy - b.cy) || (a.cx - b.cx));
+  }
+
+  function drawCount() {
+    if (mode !== 'count') return;
+    svg.innerHTML = '';
+    if (cnt.phase === 'live') {
+      setReadout('撮影して数える', 'なるべく正面から、全部が入るように');
+      return;
+    }
+    if (cnt.drag) {
+      const d = cnt.drag;
+      el('rect', { x: Math.min(d.x0, d.x1), y: Math.min(d.y0, d.y1), width: Math.abs(d.x1 - d.x0), height: Math.abs(d.y1 - d.y0), class: 'cnt-box' }, svg);
+    }
+    if (cnt.phase === 'select') {
+      setReadout('見本を囲む', '数えたい物を 1 つ、指でなぞって囲んでください');
+      return;
+    }
+    if (cnt.box) el('rect', { x: cnt.box.x, y: cnt.box.y, width: cnt.box.w, height: cnt.box.h, class: 'cnt-box' }, svg);
+    const ms = countMarkers();
+    ms.forEach((m, i) => {
+      const r = Math.max(9, Math.min(m.w, m.h) * 0.42);
+      el('circle', { cx: m.cx, cy: m.cy, r, class: m.kind === 'auto' ? 'cnt-auto' : 'cnt-manual' }, svg);
+      const t = el('text', { x: m.cx, y: m.cy + 4, 'text-anchor': 'middle', class: 'cnt-num' }, svg);
+      t.textContent = String(i + 1);
+    });
+    const nAuto = ms.filter((m) => m.kind === 'auto').length;
+    setReadout(ms.length + ' 個', '自動 ' + nAuto + ' ＋ 手で追加 ' + (ms.length - nAuto));
+  }
+
+  function updateCountUi() {
+    const ph = cnt.phase;
+    $('countHint').textContent = ph === 'live'
+      ? '数えたい物が全部画面に入るように写して「撮影する」を押してください。明るい場所で、なるべく真正面から撮ると正確です。'
+      : ph === 'select'
+        ? '止まった画像の上で、数えたい物を 1 つ、指でなぞって四角く囲んでください。それが見本になります。'
+        : '見落としはタップで追加（青）、間違いは丸をタップで外せます。多すぎる・少なすぎるときは「似ている度」を動かしてください。';
+    $('countShot').hidden = ph !== 'live';
+    $('countRetake').hidden = ph === 'live';
+    $('countReselect').hidden = ph !== 'result';
+    $('countThrRow').hidden = ph !== 'result';
+  }
+
+  function countTap(x, y) {
+    const ms = countMarkers();
+    // 近い順に、丸の中をタップしていたら外す
+    let hit = null, hd = Infinity;
+    for (const m of ms) {
+      const d = Math.hypot(m.cx - x, m.cy - y);
+      if (d < Math.max(14, Math.min(m.w, m.h) * 0.5) && d < hd) { hit = m; hd = d; }
+    }
+    if (hit) {
+      if (hit.kind === 'auto') cnt.removed.add(hit.id);
+      else cnt.manual = cnt.manual.filter((q) => !(q.cx === hit.cx && q.cy === hit.cy));
+    } else {
+      const b = cnt.box;
+      cnt.manual.push({ cx: x, cy: y, w: b.w, h: b.h });
+    }
+    drawCount();
+  }
+
+  const svgPos = (e) => { const r = svg.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  svg.addEventListener('pointerdown', (e) => {
+    if (mode !== 'count' || cnt.phase === 'live') return;
+    const p = svgPos(e);
+    svg.setPointerCapture(e.pointerId);
+    if (cnt.phase === 'select') cnt.drag = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
+    else cnt.down = p;
+  });
+  svg.addEventListener('pointermove', (e) => {
+    if (mode !== 'count' || !cnt.drag) return;
+    const p = svgPos(e);
+    cnt.drag.x1 = p.x; cnt.drag.y1 = p.y;
+    drawCount();
+  });
+  svg.addEventListener('pointerup', (e) => {
+    if (mode !== 'count') return;
+    const p = svgPos(e);
+    if (cnt.drag) {
+      const d = cnt.drag; cnt.drag = null;
+      const box = { x: Math.min(d.x0, d.x1), y: Math.min(d.y0, d.y1), w: Math.abs(d.x1 - d.x0), h: Math.abs(d.y1 - d.y0) };
+      if (box.w < 12 || box.h < 12) { drawCount(); showMsgBrief('もう少し大きく囲んでください'); return; }
+      cnt.box = box;
+      setReadout('探しています…', '少し待ってください');
+      svg.innerHTML = '';
+      el('rect', { x: box.x, y: box.y, width: box.w, height: box.h, class: 'cnt-box' }, svg);
+      // 「探しています」を表示してから計算する
+      setTimeout(() => {
+        try { countAnalyze(); } catch (err) { cnt.cands = [{ id: 0, cx: box.x + box.w / 2, cy: box.y + box.h / 2, w: box.w, h: box.h, score: 1.01 }]; }
+        cnt.removed = new Set(); cnt.manual = [];
+        cnt.phase = 'result';
+        updateCountUi(); drawCount();
+      }, 30);
+      return;
+    }
+    if (cnt.down && cnt.phase === 'result') {
+      if (Math.hypot(p.x - cnt.down.x, p.y - cnt.down.y) < 12) countTap(p.x, p.y);
+      cnt.down = null;
+    }
+  });
+  svg.addEventListener('pointercancel', () => { cnt.drag = null; cnt.down = null; });
+
+  function showMsgBrief(t) { showMsg(t); setTimeout(() => showMsg(''), 1500); }
+
+  $('countShot').addEventListener('click', countCapture);
+  $('countRetake').addEventListener('click', () => {
+    Object.assign(cnt, { phase: 'live', box: null, cands: [], removed: new Set(), manual: [] });
+    freeze.hidden = true;
+    updateCountUi(); drawCount();
+  });
+  $('countReselect').addEventListener('click', () => {
+    Object.assign(cnt, { phase: 'select', box: null, cands: [], removed: new Set(), manual: [] });
+    updateCountUi(); drawCount();
+  });
+  $('countThr').addEventListener('input', () => {
+    $('countThrVal').textContent = parseFloat($('countThr').value).toFixed(2);
+    store.set('countThr', $('countThr').value);
+    drawCount();
+  });
+  $('countThr').value = store.get('countThr', '0.72');
+  $('countThrVal').textContent = parseFloat($('countThr').value).toFixed(2);
+
   // ---------- 手順ガイド ----------
   const GUIDES = {
     size: [
@@ -686,6 +975,13 @@
       { t: '距離を測る', b: '中央の十字が青くなったら、その場所までの距離が上に表示されます。' },
       { t: '2点間の長さを測る', b: '始点に十字を合わせて「点を追加」→ 終点に十字を動かして、もう一度「点を追加」。2点間の長さが表示されます。' },
       { t: '終わるとき', b: '「終了」で元の画面に戻ります。AR 画面の下にも、次にやることが表示されます。' },
+    ],
+    count: [
+      { t: '全部を写して撮影', b: '数えたい物が全部画面に入るように、なるべく正面から、明るい場所で写して「撮影する」を押します。', el: 'countShot' },
+      { t: '見本を 1 つ囲む', b: '止まった画像の上で、数えたい物を 1 つ、指でなぞって四角く囲みます。これが見本になります。' },
+      { t: '自動で数える', b: '見本と似た物が自動で探され、番号の付いた丸が付きます。上に合計の数が出ます。' },
+      { t: '修正する', b: '見落としはその場所をタップすると追加（青い丸）。間違った丸はタップで外せます。全体に多すぎる・少なすぎるときは「似ている度」を動かします。' },
+      { t: 'AR で数える（アプリ版）', b: '画面に入りきらない数は、AR タブ →「ARを開始」→「カウント」で、十字を物に合わせて「＋ 数える」。印がその場に残るので二重に数えません。' },
     ],
   };
   let guideMode = null, guideIdx = 0, focused = null;
@@ -736,11 +1032,14 @@
     $('panel-size').hidden = m !== 'size';
     $('panel-tilt').hidden = m !== 'tilt';
     $('panel-ar').hidden = m !== 'ar';
+    $('panel-count').hidden = m !== 'count';
+    freeze.hidden = m !== 'count' || cnt.phase === 'live';
     readout.style.display = m === 'ar' ? 'none' : '';
     svg.innerHTML = '';
     if (m === 'ar') { stopCamera(); checkAR(); maybeAutoGuide(m); return; }
     startCamera();
     if (m === 'size') drawSize();
+    if (m === 'count') { updateCountUi(); drawCount(); }
     if (m === 'tilt') {
       enableOrientation().then(() => { if (!orientationOn && typeof DeviceOrientationEvent?.requestPermission === 'function') $('sensorBtn').hidden = false; });
       drawTilt();
