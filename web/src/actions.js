@@ -932,3 +932,184 @@ export const FG = {
     },
   }),
 };
+
+// ---------- 🕶️ bullet-time acrobatics (slow, dodging while shooting) ----------
+// hips can take a quaternion so the whole body can tumble on two axes at once
+const qAxis = (x, y, z, a) => {
+  const s = Math.sin(a / 2);
+  return { x: x * s, y: y * s, z: z * s, w: Math.cos(a / 2) };
+};
+const qMul = (a, b) => ({
+  x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+  y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+  z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+  w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
+  isQuaternion: true,
+});
+const GUNS2 = [
+  ['rightHand', 'gun'],
+  ['leftHand', 'gun'],
+];
+// rapid alternating fire; returns [rightRecoil, leftRecoil]
+function fireBoth(P, t, period = 0.22, on = true) {
+  const rr = recoilAt(t, period);
+  const rl = recoilAt(t, period, period / 2);
+  if (on) {
+    const f = [];
+    if (rr > 0.75) f.push('rightHand');
+    if (rl > 0.75) f.push('leftHand');
+    if (f.length) P.fx.flash = f;
+  }
+  return [on ? rr : 0, on ? rl : 0];
+}
+const btFace = (P) => {
+  P.face('angry', 0.45);
+  P.face('surprised', 0.15);
+};
+
+ACTION_MOTIONS.push(
+  {
+    id: 'bt_lean',
+    label: 'のけぞり回避撃ち',
+    icon: '🕶️',
+    bulletTime: true,
+    props: GUNS2,
+    fn(P, t) {
+      stand(P, t);
+      const p = (t / 6) % 1;
+      // lean back slowly, hold while the bullets pass, come back up
+      const k = smooth(seg(p, 0.12, 0.42)) * (1 - smooth(seg(p, 0.66, 0.88)));
+      P.set('hips', -1.15 * k, 0, 0);
+      P.move(0, -0.23 * P.h * k, -0.2 * P.h * k);
+      P.set('leftUpperLeg', 0.35 * k, 0, 0.12 * k);
+      P.set('rightUpperLeg', 0.35 * k, 0, -0.12 * k);
+      P.set('leftLowerLeg', 1.1 * k, 0, 0);
+      P.set('rightLowerLeg', 1.1 * k, 0, 0);
+      P.set('leftFoot', -0.3 * k, 0, 0);
+      P.set('rightFoot', -0.3 * k, 0, 0);
+      P.set('spine', -0.3 * k, 0, 0);
+      P.set('chest', -0.2 * k, 0, 0);
+      P.set('neck', 0.35 * k, 0, 0);
+      P.set('head', 0.3 * k, 0, 0);
+      const [rr, rl] = fireBoth(P, t, 0.24, k < 0.15 || k > 0.6);
+      // right gun keeps firing; the left arm swings out for balance at the deepest point
+      aimRight(P, rr);
+      P.add('rightUpperArm', -0.6 * k, 0, 0);
+      const flail = k * (0.6 + 0.4 * Math.sin(t * 1.3));
+      P.set('leftUpperArm', -0.05 - rl * 0.15 - 0.3 * flail, -1.45 * (1 - flail), -0.05 + 0.9 * flail);
+      P.set('leftLowerArm', 0, -0.3 * flail, 0);
+      P.set('leftHand', 0, 0, rl * 0.25);
+      P.hand('both', 'fist');
+      btFace(P);
+    },
+  },
+  {
+    id: 'bt_cork',
+    label: 'きりもみ回転撃ち',
+    icon: '🌪️',
+    bulletTime: true,
+    props: GUNS2,
+    fn(P, t) {
+      stand(P, t);
+      const p = (t / 4.5) % 1;
+      const j = jumpPhase(P, p, 0.15, 0.82);
+      const [rr, rl] = fireBoth(P, t, 0.2);
+      if (j.air >= 0) {
+        const a = j.air;
+        // tip over onto the side, then spin around the body's long axis
+        const tilt = smooth(seg(a, 0, 0.22)) * (1 - smooth(seg(a, 0.82, 1)));
+        const spin = smooth(seg(a, 0.08, 0.92)) * TAU * 2;
+        P.setQ('hips', qMul(qAxis(0, 0, 1, (-Math.PI / 2) * tilt), qAxis(0, 1, 0, spin)));
+        P.move(0.25 * P.h * Math.sin(a * Math.PI), j.up * 0.85 * P.h + 0.35 * P.h * tilt, 0);
+        // arms out wide, both guns firing outward while spinning
+        P.set('rightUpperArm', 0, 0.2, -rr * 0.2);
+        P.set('leftUpperArm', 0, -0.2, rl * 0.2);
+        P.set('rightLowerArm', 0, 0, 0);
+        P.set('leftLowerArm', 0, 0, 0);
+        for (const s of ['left', 'right']) {
+          P.set(`${s}UpperLeg`, 0, 0, 0);
+          P.set(`${s}LowerLeg`, 0.1, 0, 0);
+          P.set(`${s}Foot`, 0.5, 0, 0);
+        }
+        P.set('head', 0, 0, 0.3 * tilt);
+      } else {
+        aimRight(P, rr);
+        aimLeft(P, rl);
+      }
+      P.hand('both', 'fist');
+      btFace(P);
+    },
+  },
+  {
+    id: 'bt_dive',
+    label: '横っ飛び撃ち',
+    icon: '🐬',
+    bulletTime: true,
+    props: GUNS2,
+    fn(P, t) {
+      stand(P, t);
+      const p = (t / 4.2) % 1;
+      const j = jumpPhase(P, p, 0.14, 0.62);
+      const [rr, rl] = fireBoth(P, t, 0.2, p > 0.12 && p < 0.8);
+      aimRight(P, rr);
+      aimLeft(P, rl);
+      let lie = 0;
+      let x = 0;
+      if (j.air >= 0) {
+        const a = j.air;
+        lie = smooth(seg(a, 0, 0.35));
+        x = 1.5 * P.h * smooth(a);
+        P.move(0, j.up * 0.45 * P.h, 0);
+      } else if (p >= 0.62) {
+        // slide on the floor, then get back up and return to the start
+        const g = seg(p, 0.62, 1);
+        lie = 1 - smooth(seg(g, 0.45, 0.85));
+        x = 1.5 * P.h * (1 - smooth(seg(g, 0.4, 1)));
+      }
+      // body horizontal, head leading towards +X, face and guns towards the camera
+      P.set('hips', 0, 0, -1.45 * lie);
+      P.move(x, -(P.h - 0.24 * P.h) * lie, 0);
+      P.set('spine', 0, 0, 0.15 * lie);
+      P.set('neck', 0, 0, 0.35 * lie);
+      P.set('head', 0, 0, 0.45 * lie);
+      // aim back down to the target while lying sideways
+      P.add('rightUpperArm', 0, 0, 0.35 * lie);
+      P.add('leftUpperArm', 0, 0, 0.35 * lie);
+      P.set('leftUpperLeg', -0.3 * lie, 0, -0.15 * lie);
+      P.set('rightUpperLeg', 0.15 * lie, 0, -0.1 * lie);
+      P.set('leftLowerLeg', 0.5 * lie, 0, 0);
+      P.set('rightLowerLeg', 0.2 * lie, 0, 0);
+      P.hand('both', 'fist');
+      btFace(P);
+    },
+  },
+  {
+    id: 'bt_flip',
+    label: 'バク宙撃ち',
+    icon: '🎯',
+    bulletTime: true,
+    props: GUNS2,
+    fn(P, t) {
+      stand(P, t);
+      const p = (t / 3.8) % 1;
+      const j = jumpPhase(P, p, 0.2, 0.8);
+      const [rr, rl] = fireBoth(P, t, 0.2);
+      aimRight(P, rr);
+      aimLeft(P, rl);
+      if (j.air >= 0) {
+        // a slow layout backflip, body straight, guns firing the whole way round
+        const a = j.air;
+        P.set('hips', -smooth(a) * TAU, 0, 0);
+        P.move(0, j.up * 1.0 * P.h + Math.sin(a * Math.PI) * 0.15 * P.h, -0.2 * P.h * a);
+        P.set('spine', -0.15 * Math.sin(a * Math.PI), 0, 0);
+        for (const s of ['left', 'right']) {
+          P.set(`${s}UpperLeg`, 0.1 * Math.sin(a * Math.PI), 0, 0);
+          P.set(`${s}LowerLeg`, 0.15, 0, 0);
+          P.set(`${s}Foot`, 0.5, 0, 0);
+        }
+      }
+      P.hand('both', 'fist');
+      btFace(P);
+    },
+  }
+);

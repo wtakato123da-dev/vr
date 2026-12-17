@@ -909,6 +909,81 @@ const aff = new Affection({
   mood: (kind, sec) => (moodState = { kind, until: performance.now() + sec * 1000 }),
 });
 
+// ---------- 🕶️ bullet time: slow bullets with ripple trails flying past, the camera circling ----------
+let bt = null;
+const btBulletGeo = new THREE.CylinderGeometry(0.012, 0.018, 0.07, 8);
+const btBulletMat = new THREE.MeshStandardMaterial({ color: 0xd8a640, metalness: 0.9, roughness: 0.25, emissive: 0x402a00 });
+const btRingGeo = new THREE.TorusGeometry(0.05, 0.006, 6, 24);
+function updateBulletTime(dt) {
+  const on = !!(vrm && !vrmaAction && motion && motion.bulletTime && !jk && !battle && !shooter.active && !stealth.active && !brawler.active);
+  if (on && !bt) {
+    bt = { bullets: [], rings: [], next: 0, auto: controls.autoRotate, speed: controls.autoRotateSpeed };
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 0.9;
+    document.body.classList.add('bullet-time');
+  }
+  if (!bt) return;
+  if (!on) {
+    for (const b of bt.bullets) scene.remove(b.mesh);
+    for (const r of bt.rings) {
+      scene.remove(r);
+      r.material.dispose();
+    }
+    controls.autoRotate = bt.auto;
+    controls.autoRotateSpeed = bt.speed;
+    document.body.classList.remove('bullet-time');
+    bt = null;
+    return;
+  }
+  const h = hipsRest ? hipsRest.y : 0.9;
+  const base = vrm.scene.position;
+  bt.next -= dt;
+  if (bt.next <= 0 && bt.bullets.length < 10) {
+    bt.next = 0.3 + Math.random() * 0.35;
+    // aim at a point just beside her body, from a random direction
+    const ang = Math.random() * Math.PI * 2;
+    const side = new THREE.Vector3(-Math.sin(ang), 0, Math.cos(ang)).multiplyScalar((Math.random() < 0.5 ? -1 : 1) * (0.28 + Math.random() * 0.3) * (h / 0.9));
+    const target = new THREE.Vector3(base.x, base.y + h * (0.5 + Math.random() * 1.1), base.z).add(side);
+    const from = target.clone().add(new THREE.Vector3(Math.cos(ang) * 5, (Math.random() - 0.5) * 0.6, Math.sin(ang) * 5));
+    const dir = target.clone().sub(from).normalize();
+    const mesh = new THREE.Mesh(btBulletGeo, btBulletMat);
+    mesh.position.copy(from);
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+    scene.add(mesh);
+    bt.bullets.push({ mesh, dir, life: 0, trail: 0 });
+  }
+  for (const b of bt.bullets) {
+    b.life += dt;
+    b.mesh.position.addScaledVector(b.dir, dt * 1.8);
+    b.trail -= dt;
+    if (b.trail <= 0) {
+      // a ripple in the air behind the bullet
+      b.trail = 0.07;
+      const r = new THREE.Mesh(btRingGeo, new THREE.MeshBasicMaterial({ color: 0xcfe8ff, transparent: true, opacity: 0.55, depthWrite: false }));
+      r.position.copy(b.mesh.position);
+      r.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), b.dir);
+      r.userData.age = 0;
+      scene.add(r);
+      bt.rings.push(r);
+    }
+  }
+  bt.bullets = bt.bullets.filter((b) => {
+    if (b.life < 5.6) return true;
+    scene.remove(b.mesh);
+    return false;
+  });
+  bt.rings = bt.rings.filter((r) => {
+    r.userData.age += dt;
+    const a = r.userData.age;
+    r.scale.setScalar(1 + a * 2.2);
+    r.material.opacity = Math.max(0, 0.55 * (1 - a / 0.9));
+    if (a < 0.9) return true;
+    scene.remove(r);
+    r.material.dispose();
+    return false;
+  });
+}
+
 // ---------- hand props (gun / sword) ----------
 const activeProps = new Map(); // key -> Object3D
 
@@ -1146,6 +1221,7 @@ function animate() {
     }
     const motionExpr = applyBody(gdt);
     updateProps();
+    updateBulletTime(dt);
     aff.update(dt);
     updateJanken(dt);
     updateDuo(gdt, dt);
@@ -4466,6 +4542,7 @@ window.viewer = {
   _forceJ: (id) => forceMotion(JANKEN_MOTIONS[id]),
   _tkr: tkrPose,
   _pose: () => { const P = buildPose(motion, motionTime); return JSON.stringify({ id: motion.id, head: P.rot.get('head'), neck: P.rot.get('neck'), spine: P.rot.get('spine') }); },
+  _cam: () => ({ camera, controls }),
   _select2: (id) => selectMotion([...MOTIONS, ...ACTION_MOTIONS].find((m) => m.id === id)),
   _tap: (part) => (reaction = { fn: REACTIONS[part], t: 0, dur: 1.4 }),
 };
