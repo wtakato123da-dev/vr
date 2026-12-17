@@ -151,6 +151,51 @@
   #arPanel { display: flex; gap: 8px; justify-content: center; }
   #arPanel button { flex: 1; max-width: 150px; }
   .ar-dot { fill: var(--accent); stroke: #000; stroke-width: 2; }
+
+  /* ---------- 見やすさの調整 ---------- */
+  [hidden] { display: none !important; }
+  .tab { font-size: 15px; padding: 10px 4px; }
+  #readout small { font-size: 13px; color: #d4d4d8; margin-top: 2px; }
+  .panel {
+    border-radius: 18px 18px 0 0; background: rgba(18, 19, 24, 0.94);
+    padding: 14px 16px calc(env(safe-area-inset-bottom) + 14px); max-height: 54vh;
+  }
+  .ptitle { font-size: 17px; font-weight: 800; margin: 0 0 8px; }
+  .do {
+    font-size: 15px; line-height: 1.5; margin: 0 0 10px; color: #fff;
+    background: rgba(255, 204, 0, 0.12); border-left: 4px solid var(--accent);
+    padding: 8px 10px; border-radius: 8px;
+  }
+  .hint { font-size: 13px; color: #c4c4cc; margin: 6px 0 0; }
+  .fields { display: grid; grid-template-columns: 1fr 118px; gap: 10px; margin: 4px 0; }
+  .fields.one { grid-template-columns: 1fr; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin: 0 0 4px; }
+  .field select, .field input[type=number] { width: 100%; min-height: 46px; }
+  .unit { display: flex; align-items: center; gap: 6px; }
+  .unit input[type=number] { flex: 1; min-width: 0; width: auto; }
+  .btns { display: flex; gap: 8px; margin-top: 12px; }
+  .btns .btn { flex: 1; min-height: 50px; font-size: 16px; }
+  .link {
+    display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 8px; padding: 10px 0;
+    background: none; border: 0; border-top: 1px solid var(--border);
+    color: var(--accent2); font: inherit; font-size: 14px; font-weight: 600; text-align: left;
+  }
+  .link #calibInfo { margin-left: auto; color: var(--muted); font-size: 12px; font-weight: 400; }
+  .sub { padding-bottom: 4px; }
+  .stepper { display: flex; gap: 6px; list-style: none; padding: 0; margin: 0 0 10px; counter-reset: st; }
+  .stepper li {
+    flex: 1; text-align: center; font-size: 12px; padding: 6px 2px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08); color: var(--muted); counter-increment: st;
+  }
+  .stepper li::before { content: counter(st) ". "; }
+  .stepper li.now { background: var(--accent); color: #000; font-weight: 800; }
+  .stepper li.done { background: rgba(60, 220, 120, 0.22); color: #bff5d3; }
+  .stepper li.done::before { content: "✓ "; }
+  .range { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); text-align: center; line-height: 1.2; }
+  .range input { flex: 1; }
+  #countThrVal { color: var(--accent); }
+  .feat { margin: 12px 0 4px; padding-left: 20px; font-size: 14px; line-height: 1.8; }
+  .ver { font-size: 11px; color: #71717a; margin: 8px 0 0; }
 </style>
 </head>
 <body>
@@ -172,74 +217,91 @@
 
 <!-- サイズ法 -->
 <section class="panel" id="panel-size">
-  <div class="row">
-    <label for="preset">対象物</label>
-    <select id="preset">
-      <option value="">カスタム（下に入力）</option>
-      <option value="8.56">クレジットカード 横 (8.56cm)</option>
-      <option value="16">一万円札 横 (16.0cm)</option>
-      <option value="21">A4用紙 短辺 (21.0cm)</option>
-      <option value="29.7">A4用紙 長辺 (29.7cm)</option>
-      <option value="200">ドアの高さ (約200cm)</option>
-      <option value="170">大人の身長 (約170cm)</option>
-      <option value="450">乗用車の全長 (約450cm)</option>
-    </select>
+  <h2 class="ptitle">📏 大きさの分かる物で測る</h2>
+  <p class="do">黄色い丸 2 つを、物の両端に合わせてください</p>
+  <div class="fields">
+    <div class="field">
+      <label for="preset">写っている物</label>
+      <select id="preset">
+        <option value="">自分で入力する</option>
+        <option value="8.56">クレジットカード 横 (8.56cm)</option>
+        <option value="16">一万円札 横 (16.0cm)</option>
+        <option value="21">A4用紙 短辺 (21.0cm)</option>
+        <option value="29.7">A4用紙 長辺 (29.7cm)</option>
+        <option value="200">ドアの高さ (約200cm)</option>
+        <option value="170">大人の身長 (約170cm)</option>
+        <option value="450">乗用車の全長 (約450cm)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="realSize">その長さ</label>
+      <div class="unit"><input id="realSize" type="number" inputmode="decimal" min="0.1" step="0.1" value="21"><span>cm</span></div>
+    </div>
   </div>
-  <div class="row">
-    <label for="realSize">実際の長さ</label>
-    <input id="realSize" type="number" inputmode="decimal" min="0.1" step="0.1" value="21">
-    <span>cm</span>
-  </div>
-  <p class="hint">黄色い2つの丸を、対象物の両端に合わせてください。対象物はカメラに対して正面（傾けない）に置くと正確になります。</p>
-  <div class="row">
-    <button class="btn" id="calibBtn">校正する</button>
-    <span class="hint grow" id="calibInfo"></span>
-  </div>
-  <div class="row" id="calibRow" hidden>
-    <label for="calibDist">今の実距離</label>
-    <input id="calibDist" type="number" inputmode="decimal" min="1" step="1" value="100">
-    <span>cm</span>
-    <button class="btn primary" id="calibApply">適用</button>
-    <button class="btn" id="calibReset">初期値</button>
-    <p class="hint">メジャーで測った距離に対象物を置き、両端に丸を合わせてから「適用」を押すと、お使いのカメラに合わせて精度が上がります。</p>
+  <p class="hint">物はカメラに対して正面に向けると正確です。</p>
+  <button class="link" id="calibBtn">🎯 精度を上げる（校正）<span id="calibInfo"></span></button>
+  <div class="sub" id="calibRow" hidden>
+    <p class="hint">メジャーで測った距離に物を置き、丸を両端に合わせてから「適用」を押します。</p>
+    <div class="fields one">
+      <div class="field">
+        <label for="calibDist">物までの実際の距離</label>
+        <div class="unit"><input id="calibDist" type="number" inputmode="decimal" min="1" step="1" value="100"><span>cm</span></div>
+      </div>
+    </div>
+    <div class="btns">
+      <button class="btn primary" id="calibApply">適用</button>
+      <button class="btn" id="calibReset">初期値に戻す</button>
+    </div>
   </div>
 </section>
 
 <!-- 傾き法 -->
 <section class="panel" id="panel-tilt" hidden>
-  <div class="row">
-    <label for="camHeight">カメラの高さ</label>
-    <input id="camHeight" type="number" inputmode="decimal" min="10" step="1" value="140">
-    <span>cm（床から）</span>
+  <h2 class="ptitle">📐 スマホの傾きで測る</h2>
+  <p class="do">十字を、物が床に接している所（足元）に合わせてください</p>
+  <div class="fields one">
+    <div class="field">
+      <label for="camHeight">床からカメラまでの高さ</label>
+      <div class="unit"><input id="camHeight" type="number" inputmode="decimal" min="10" step="1" value="140"><span>cm</span></div>
+    </div>
   </div>
-  <p class="hint">スマホを縦に持ち、中央の十字を対象物が床に接している点（足元）に合わせます。床からのカメラの高さが正確なほど距離も正確になります。</p>
-  <div class="row">
+  <p class="hint">目の高さで構えるなら「身長 − 15cm」くらい。スマホは縦向きで使います。</p>
+  <div class="btns">
     <button class="btn" id="sensorBtn" hidden>センサーを許可</button>
     <button class="btn primary" id="lockBtn">距離を固定</button>
-    <span class="hint grow" id="tiltInfo"></span>
   </div>
+  <p class="hint" id="tiltInfo"></p>
 </section>
 
 <!-- AR -->
 <section class="panel" id="panel-ar" hidden>
-  <p class="hint" id="arSupport">確認中…</p>
-  <div class="row">
-    <button class="btn primary" id="arStart" disabled>ARを開始</button>
-  </div>
-  <p class="hint" style="opacity:.7">バージョン 1.3</p>
-  <p class="hint" id="arNote">床や壁などの面を認識し、カメラから面までの距離や、2点間の長さを測れます。アプリ版では、物を1つずつ数える「カウント」モードも使えます。Web 版は Android の Chrome（ARCore 対応端末）で使えます。</p>
+  <h2 class="ptitle">🧊 AR で測る・数える</h2>
+  <p class="do" id="arSupport">確認中…</p>
+  <div class="btns"><button class="btn primary" id="arStart" disabled>AR を開始</button></div>
+  <ul class="feat">
+    <li>十字の先までの距離</li>
+    <li>2 点間の長さ（メジャーの代わり）</li>
+    <li>物を 1 つずつ数える（アプリ版）</li>
+  </ul>
+  <p class="hint" id="arNote">床や壁などの面を認識して測ります。Web 版は Android の Chrome（ARCore 対応端末）で使えます。</p>
+  <p class="ver">バージョン 1.4</p>
 </section>
 
 <!-- カウント -->
 <section class="panel" id="panel-count" hidden>
-  <p class="hint" id="countHint"></p>
-  <div class="row" id="countThrRow" hidden>
-    <label for="countThr">似ている度</label>
-    <input id="countThr" class="grow" type="range" min="0.5" max="0.95" step="0.01" value="0.72">
-    <span id="countThrVal">0.72</span>
+  <h2 class="ptitle">🔢 同じ物を数える</h2>
+  <ol class="stepper" id="countSteps">
+    <li>撮影</li>
+    <li>見本を囲む</li>
+    <li>確認・修正</li>
+  </ol>
+  <p class="do" id="countHint"></p>
+  <div class="field" id="countThrRow" hidden>
+    <label for="countThr">似ている度 <b id="countThrVal">0.72</b>（数が合わないときに調整）</label>
+    <div class="range"><span>多めに<br>数える</span><input id="countThr" type="range" min="0.5" max="0.95" step="0.01" value="0.72"><span>少なめに<br>数える</span></div>
   </div>
-  <div class="row">
-    <button class="btn primary" id="countShot">撮影する</button>
+  <div class="btns">
+    <button class="btn primary" id="countShot">📷 撮影する</button>
     <button class="btn" id="countReselect" hidden>見本を選び直す</button>
     <button class="btn" id="countRetake" hidden>撮り直す</button>
   </div>
@@ -521,7 +583,7 @@
       if (!isFinite(d)) return;
       locked = { dist: d, h };
       $('lockBtn').textContent = '固定を解除';
-      $('tiltInfo').textContent = '固定中：十字を対象物の上端に向けると高さが分かります';
+      $('tiltInfo').textContent = '固定中：十字を物のてっぺんに向けると、高さが上に出ます';
     }
     drawTilt();
   });
@@ -876,10 +938,14 @@
   function updateCountUi() {
     const ph = cnt.phase;
     $('countHint').textContent = ph === 'live'
-      ? '数えたい物が全部画面に入るように写して「撮影する」を押してください。明るい場所で、なるべく真正面から撮ると正確です。'
+      ? '数えたい物を全部画面に入れて「撮影する」を押してください（明るい場所で、正面から）'
       : ph === 'select'
-        ? '止まった画像の上で、数えたい物を 1 つ、指でなぞって四角く囲んでください。それが見本になります。'
-        : '見落としはタップで追加（青）、間違いは丸をタップで外せます。多すぎる・少なすぎるときは「似ている度」を動かしてください。';
+        ? '数えたい物を 1 つ、指でなぞって四角く囲んでください'
+        : '見落としはその場所をタップで追加、間違いは丸をタップで外せます';
+    const idx = ph === 'live' ? 0 : ph === 'select' ? 1 : 2;
+    document.querySelectorAll('#countSteps li').forEach((li, i) => {
+      li.className = i < idx ? 'done' : i === idx ? 'now' : '';
+    });
     $('countShot').hidden = ph !== 'live';
     $('countRetake').hidden = ph === 'live';
     $('countReselect').hidden = ph !== 'result';
@@ -972,7 +1038,7 @@
       { t: '物を写す', b: 'スマホを構えて、その物が画面に大きめに写るようにします。物はカメラに対して正面に向けてください（斜めだと誤差が出ます）。' },
       { t: '丸を両端に合わせる', b: '画面の黄色い丸2つを指でドラッグして、物の両端（左端と右端、または上端と下端）にぴったり合わせます。' },
       { t: '距離を読む', b: '上に表示されている数字が、カメラから物までの距離です。', el: 'readout' },
-      { t: '最初に一度「校正」を', b: '精度を上げるには、メジャーで測った距離（例：1m）に物を置き、丸を合わせて「校正する」→ 実際の距離を入れて「適用」。設定は保存されます。', el: 'calibBtn' },
+      { t: '最初に一度「校正」を', b: '精度を上げるには、メジャーで測った距離（例：1m）に物を置き、「精度を上げる（校正）」→ 丸を合わせて実際の距離を入れて「適用」。設定は保存されます。', el: 'calibBtn' },
     ],
     tilt: [
       { t: 'カメラの高さを入れる', b: '床からスマホのカメラまでの高さを cm で入力します。目の高さで構えるなら「身長 − 15〜20cm」が目安です。', el: 'camHeight' },
