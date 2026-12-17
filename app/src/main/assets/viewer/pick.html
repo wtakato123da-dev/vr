@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>モデルを選ぶ</title>
+<style>
+:root{--bg:#2b2f3a;--card:#3a4050;--ink:#f2f4f8;--sub:#aab3c5;--acc:#ff8fb8;--ok:#7be0a0;--ng:#ff8a8a}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+header{position:sticky;top:0;display:flex;align-items:center;gap:10px;padding:10px 14px;background:rgba(43,47,58,.96);z-index:2}
+header h1{font-size:16px;margin:0;flex:1}
+header small{display:block;font-weight:400;color:var(--sub);font-size:12px;margin-top:2px}
+button{font:inherit;color:var(--ink);background:var(--card);border:1px solid #556;border-radius:8px;padding:8px 14px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;padding:10px 14px 24px}
+.m{background:var(--card);border-radius:10px;overflow:hidden;border:2px solid transparent;text-align:left;padding:0;display:flex;flex-direction:column}
+.m:active{border-color:var(--acc)}
+.m .th{aspect-ratio:1;background:#222 center/cover no-repeat;display:flex;align-items:center;justify-content:center;font-size:30px;color:#667}
+.m b{font-size:13px;padding:6px 8px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m span{font-size:11px;color:var(--sub);padding:2px 8px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m i{font-style:normal;font-size:11px;padding:0 8px 8px}
+.m i.ng{color:var(--ng)}
+#empty,#busy{padding:40px 20px;text-align:center;color:var(--sub);line-height:1.7}
+[hidden]{display:none!important}
+#busy{position:fixed;inset:0;background:rgba(20,22,30,.85);display:flex;align-items:center;justify-content:center;font-size:16px;color:var(--ink);z-index:5}
+</style>
+</head>
+<body>
+<header>
+  <h1>モデルを選ぶ<small id="who">ほかのアプリでキャラクターとして使います</small></h1>
+  <button id="cancel" type="button">やめる</button>
+</header>
+<div id="grid"></div>
+<div id="empty" hidden>ライブラリにモデルがありません。<br>VRM Viewer で一度 VRM を開くと、ここに出ます。</div>
+<div id="busy" hidden>渡しています…</div>
+<script>
+// VRM Viewer のライブラリ（IndexedDB 'vrm-viewer'）から 1 体選んで、呼び出したアプリへ渡す
+const $ = id => document.getElementById(id);
+const B = window.AndroidPick;
+const app = new URLSearchParams(location.search).get('app');
+if (app) $('who').textContent = '「' + app + '」でキャラクターとして使います';
+$('cancel').onclick = () => B && B.cancel();
+
+function openDB() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('vrm-viewer', 1);
+    r.onupgradeneeded = () => {
+      const db = r.result;
+      if (!db.objectStoreNames.contains('models')) db.createObjectStore('models', { keyPath: 'id' });
+      if (!db.objectStoreNames.contains('blobs')) db.createObjectStore('blobs', { keyPath: 'id' });
+    };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+const get = (db, store, key) =>
+  new Promise((res, rej) => {
+    const q = key === undefined ? db.transaction(store).objectStore(store).getAll() : db.transaction(store).objectStore(store).get(key);
+    q.onsuccess = () => res(q.result);
+    q.onerror = () => rej(q.error);
+  });
+// 改変 NG などのモデルは一言そえる（使うかどうかは本人が決める）
+function licNote(rec) {
+  const it = rec.license && rec.license.items;
+  if (!it) return '';
+  const bad = it.filter(x => !x.info && x.ok === false).map(x => x.label);
+  return bad.length ? '注意：' + bad.join('・') + ' NG' : '';
+}
+
+async function main() {
+  let db, list;
+  try {
+    db = await openDB();
+    list = ((await get(db, 'models')) || []).sort((a, b) => (b.lastUsed || 0) - (a.lastUsed || 0));
+  } catch (e) {
+    list = [];
+  }
+  if (!list.length) {
+    $('empty').hidden = false;
+    return;
+  }
+  for (const rec of list) {
+    const el = document.createElement('button');
+    el.className = 'm';
+    el.type = 'button';
+    const th = document.createElement('div');
+    th.className = 'th';
+    if (rec.thumb instanceof Blob) th.style.backgroundImage = 'url(' + URL.createObjectURL(rec.thumb) + ')';
+    else th.textContent = '👤';
+    const b = document.createElement('b');
+    b.textContent = rec.title || (rec.fileName || 'model').replace(/\.vrm$/i, '');
+    const s = document.createElement('span');
+    s.textContent = rec.author || rec.fileName || '';
+    el.append(th, b, s);
+    const note = licNote(rec);
+    if (note) {
+      const i = document.createElement('i');
+      i.className = 'ng';
+      i.textContent = note;
+      el.append(i);
+    }
+    el.onclick = () => send(db, rec);
+    $('grid').append(el);
+  }
+}
+
+async function send(db, rec) {
+  if (!B) return;
+  $('busy').hidden = false;
+  try {
+    const blob = await get(db, 'blobs', rec.id);
+    const data = blob && blob.data;
+    if (!data) throw new Error('no data');
+    const u8 = new Uint8Array(data);
+    const name = (rec.title || (rec.fileName || 'model').replace(/\.vrm$/i, '')).replace(/[\\/:*?"<>|]/g, '_') + '.vrm';
+    B.begin(name);
+    const CH = 384 * 1024;
+    for (let i = 0; i < u8.length; i += CH) {
+      let s = '';
+      const part = u8.subarray(i, Math.min(u8.length, i + CH));
+      for (let j = 0; j < part.length; j += 0x8000) s += String.fromCharCode.apply(null, part.subarray(j, j + 0x8000));
+      B.chunk(btoa(s));
+      if (i % (CH * 8) === 0) await new Promise(r => setTimeout(r, 0));
+    }
+    B.end(name);
+  } catch (e) {
+    $('busy').hidden = true;
+    alert('モデルを読めませんでした');
+  }
+}
+main();
+</script>
+</body>
+</html>

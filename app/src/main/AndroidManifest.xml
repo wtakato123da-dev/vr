@@ -47,5 +47,17 @@
                 <data android:mimeType="application/x-zip-compressed" />
             </intent-filter>
         </activity>
+
+        <!-- ほかのアプリ（ほしいろリコールなど）へライブラリのモデルを渡す -->
+        <activity
+            android:name=".PickActivity"
+            android:exported="true"
+            android:label="モデルを選ぶ"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode">
+            <intent-filter>
+                <action android:name="io.github.wtakato123dadev.vrmviewer.PICK_VRM" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>
