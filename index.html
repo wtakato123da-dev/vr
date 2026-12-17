@@ -829,9 +829,21 @@
     return keep.filter((c) => !cnt.removed.has(c.id));
   }
 
+  // 番号は、上の行から順に、行の中では左から振る
   function countMarkers() {
-    return countAuto().map((c) => ({ ...c, kind: 'auto' })).concat(cnt.manual.map((c) => ({ ...c, kind: 'manual' })))
-      .sort((a, b) => (a.cy - b.cy) || (a.cx - b.cx));
+    const all = countAuto().map((c) => ({ ...c, kind: 'auto' })).concat(cnt.manual.map((c) => ({ ...c, kind: 'manual' })))
+      .sort((a, b) => a.cy - b.cy);
+    const out = [];
+    let row = [];
+    for (const m of all) {
+      if (row.length && m.cy - row[0].cy > Math.min(row[0].h, m.h) * 0.5) {
+        out.push(...row.sort((a, b) => a.cx - b.cx));
+        row = [];
+      }
+      row.push(m);
+    }
+    out.push(...row.sort((a, b) => a.cx - b.cx));
+    return out;
   }
 
   function drawCount() {
