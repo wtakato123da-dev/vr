@@ -30,12 +30,23 @@
   }
   #stage { position: fixed; inset: 0; }
   #video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #111; }
-  #freeze { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #freeze { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: 0 0; }
   #freeze[hidden] { display: none; }
   .cnt-auto { fill: rgba(60, 220, 120, 0.18); stroke: #3cdc78; stroke-width: 2.5; }
   .cnt-manual { fill: rgba(79, 209, 255, 0.2); stroke: var(--accent2); stroke-width: 2.5; }
   .cnt-num { fill: #fff; font-size: 12px; font-weight: 800; paint-order: stroke; stroke: #000; stroke-width: 3px; }
   .cnt-box { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 6 4; }
+  .cnt-auto, .cnt-manual, .cnt-box { vector-effect: non-scaling-stroke; }
+  #zoomBar {
+    position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+    display: flex; flex-direction: column; gap: 8px; z-index: 5;
+  }
+  #zoomBar button {
+    width: 48px; height: 48px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.25);
+    background: rgba(0,0,0,0.6); color: #fff; font-size: 22px; font-weight: 700; padding: 0;
+  }
+  #zoomBar #zoomReset { font-size: 12px; }
+  #zoomLevel { text-align: center; font-size: 12px; font-weight: 700; color: #fff; text-shadow: 0 1px 3px #000; }
   input[type=range] { padding: 0; border: 0; background: none; accent-color: var(--accent); min-width: 0; }
   #overlay { position: absolute; inset: 0; width: 100%; height: 100%; }
   .handle { fill: rgba(255, 204, 0, 0.25); stroke: var(--accent); stroke-width: 3; cursor: grab; }
@@ -203,6 +214,12 @@
   <video id="video" playsinline muted autoplay></video>
   <canvas id="freeze" hidden></canvas>
   <svg id="overlay"></svg>
+  <div id="zoomBar" hidden>
+    <button id="zoomIn" aria-label="拡大">＋</button>
+    <div id="zoomLevel">1.0×</div>
+    <button id="zoomOut" aria-label="縮小">－</button>
+    <button id="zoomReset">等倍</button>
+  </div>
 </div>
 
 <header role="tablist">
@@ -284,7 +301,7 @@
     <li>物を 1 つずつ数える（アプリ版）</li>
   </ul>
   <p class="hint" id="arNote">床や壁などの面を認識して測ります。Web 版は Android の Chrome（ARCore 対応端末）で使えます。</p>
-  <p class="ver">バージョン 1.4</p>
+  <p class="ver">バージョン 1.5</p>
 </section>
 
 <!-- カウント -->
@@ -762,7 +779,38 @@
     removed: new Set(),  // タップで外した候補の id
     manual: [],          // タップで追加した点 { cx, cy, w, h }
     down: null,
+    view: { s: 1, tx: 0, ty: 0 }, // 拡大表示（画面 = 画像 × s + t）
+    ptrs: new Map(),             // 画面に触れている指
+    pinch: null,
   };
+
+  // ---------- 拡大・縮小 ----------
+  function viewClamp() {
+    const v = cnt.view, W = svg.clientWidth, H = svg.clientHeight;
+    v.s = Math.min(6, Math.max(1, v.s));
+    v.tx = Math.min(0, Math.max(W - W * v.s, v.tx));
+    v.ty = Math.min(0, Math.max(H - H * v.s, v.ty));
+  }
+  function viewApply() {
+    viewClamp();
+    const v = cnt.view;
+    freeze.style.transform = `translate(${v.tx}px, ${v.ty}px) scale(${v.s})`;
+    $('zoomLevel').textContent = v.s.toFixed(1) + '×';
+  }
+  function viewReset() { cnt.view = { s: 1, tx: 0, ty: 0 }; viewApply(); }
+  // 画面上の点 (cx, cy) を中心に倍率を変える
+  function viewZoomAt(ns, cx, cy) {
+    const v = cnt.view, os = v.s;
+    ns = Math.min(6, Math.max(1, ns));
+    v.tx = cx - (cx - v.tx) * ns / os;
+    v.ty = cy - (cy - v.ty) * ns / os;
+    v.s = ns;
+    viewApply(); drawCount();
+  }
+  const toImg = (p) => ({ x: (p.x - cnt.view.tx) / cnt.view.s, y: (p.y - cnt.view.ty) / cnt.view.s });
+  $('zoomIn').addEventListener('click', () => viewZoomAt(cnt.view.s * 1.5, svg.clientWidth / 2, svg.clientHeight / 2));
+  $('zoomOut').addEventListener('click', () => viewZoomAt(cnt.view.s / 1.5, svg.clientWidth / 2, svg.clientHeight / 2));
+  $('zoomReset').addEventListener('click', () => { viewReset(); drawCount(); });
 
   function countCapture() {
     const vw = video.videoWidth, vh = video.videoHeight;
@@ -777,6 +825,7 @@
     freeze.width = c.width; freeze.height = c.height;
     freeze.getContext('2d').drawImage(c, 0, 0);
     freeze.hidden = false;
+    viewReset();
     Object.assign(cnt, { phase: 'select', box: null, cands: [], removed: new Set(), manual: [] });
     updateCountUi(); drawCount();
   }
@@ -915,20 +964,23 @@
       setReadout('撮影して数える', 'なるべく正面から、全部が入るように');
       return;
     }
+    const v = cnt.view;
+    const g = el('g', { transform: `translate(${v.tx} ${v.ty}) scale(${v.s})` }, svg);
     if (cnt.drag) {
       const d = cnt.drag;
-      el('rect', { x: Math.min(d.x0, d.x1), y: Math.min(d.y0, d.y1), width: Math.abs(d.x1 - d.x0), height: Math.abs(d.y1 - d.y0), class: 'cnt-box' }, svg);
+      el('rect', { x: Math.min(d.x0, d.x1), y: Math.min(d.y0, d.y1), width: Math.abs(d.x1 - d.x0), height: Math.abs(d.y1 - d.y0), class: 'cnt-box' }, g);
     }
     if (cnt.phase === 'select') {
-      setReadout('見本を囲む', '数えたい物を 1 つ、指でなぞって囲んでください');
+      setReadout('見本を囲む', v.s > 1.01 ? '1 本指で囲む・2 本指で拡大や移動' : '2 本指で広げると拡大できます');
       return;
     }
-    if (cnt.box) el('rect', { x: cnt.box.x, y: cnt.box.y, width: cnt.box.w, height: cnt.box.h, class: 'cnt-box' }, svg);
+    if (cnt.box) el('rect', { x: cnt.box.x, y: cnt.box.y, width: cnt.box.w, height: cnt.box.h, class: 'cnt-box' }, g);
     const ms = countMarkers();
     ms.forEach((m, i) => {
       const r = Math.max(9, Math.min(m.w, m.h) * 0.42);
-      el('circle', { cx: m.cx, cy: m.cy, r, class: m.kind === 'auto' ? 'cnt-auto' : 'cnt-manual' }, svg);
-      const t = el('text', { x: m.cx, y: m.cy + 4, 'text-anchor': 'middle', class: 'cnt-num' }, svg);
+      el('circle', { cx: m.cx, cy: m.cy, r, class: m.kind === 'auto' ? 'cnt-auto' : 'cnt-manual' }, g);
+      // 番号は拡大しても同じ大きさで読めるように、画面座標で書く
+      const t = el('text', { x: m.cx * v.s + v.tx, y: m.cy * v.s + v.ty + 4, 'text-anchor': 'middle', class: 'cnt-num' }, svg);
       t.textContent = String(i + 1);
     });
     const nAuto = ms.filter((m) => m.kind === 'auto').length;
@@ -940,7 +992,7 @@
     $('countHint').textContent = ph === 'live'
       ? '数えたい物を全部画面に入れて「撮影する」を押してください（明るい場所で、正面から）'
       : ph === 'select'
-        ? '数えたい物を 1 つ、指でなぞって四角く囲んでください'
+        ? '数えたい物を 1 つ、指でなぞって四角く囲んでください。小さいときは 2 本指で広げて拡大（＋ボタンでも可）'
         : '見落としはその場所をタップで追加、間違いは丸をタップで外せます';
     const idx = ph === 'live' ? 0 : ph === 'select' ? 1 : 2;
     document.querySelectorAll('#countSteps li').forEach((li, i) => {
@@ -950,6 +1002,7 @@
     $('countRetake').hidden = ph === 'live';
     $('countReselect').hidden = ph !== 'result';
     $('countThrRow').hidden = ph !== 'result';
+    $('zoomBar').hidden = mode !== 'count' || ph === 'live';
   }
 
   function countTap(x, y) {
@@ -958,7 +1011,7 @@
     let hit = null, hd = Infinity;
     for (const m of ms) {
       const d = Math.hypot(m.cx - x, m.cy - y);
-      if (d < Math.max(14, Math.min(m.w, m.h) * 0.5) && d < hd) { hit = m; hd = d; }
+      if (d < Math.max(14 / cnt.view.s, Math.min(m.w, m.h) * 0.5) && d < hd) { hit = m; hd = d; }
     }
     if (hit) {
       if (hit.kind === 'auto') cnt.removed.add(hit.id);
@@ -971,30 +1024,66 @@
   }
 
   const svgPos = (e) => { const r = svg.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  const pinchInfo = () => {
+    const [p1, p2] = [...cnt.ptrs.values()];
+    return { d: Math.max(1, Math.hypot(p2.x - p1.x, p2.y - p1.y)), cx: (p1.x + p2.x) / 2, cy: (p1.y + p2.y) / 2 };
+  };
   svg.addEventListener('pointerdown', (e) => {
     if (mode !== 'count' || cnt.phase === 'live') return;
-    const p = svgPos(e);
+    const sp = svgPos(e);
     svg.setPointerCapture(e.pointerId);
+    cnt.ptrs.set(e.pointerId, sp);
+    if (cnt.ptrs.size >= 2) {
+      // 2 本目の指：囲む・タップを取り消して、拡大・移動に切り替える
+      cnt.drag = null; cnt.down = null;
+      const pi = pinchInfo();
+      cnt.pinch = { ...pi, s: cnt.view.s, tx: cnt.view.tx, ty: cnt.view.ty };
+      drawCount();
+      return;
+    }
+    if (cnt.pinch) return;
+    const p = toImg(sp);
     if (cnt.phase === 'select') cnt.drag = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
-    else cnt.down = p;
+    else cnt.down = sp;
   });
   svg.addEventListener('pointermove', (e) => {
-    if (mode !== 'count' || !cnt.drag) return;
-    const p = svgPos(e);
+    if (mode !== 'count' || !cnt.ptrs.has(e.pointerId)) return;
+    const sp = svgPos(e);
+    cnt.ptrs.set(e.pointerId, sp);
+    if (cnt.pinch && cnt.ptrs.size >= 2) {
+      const pi = pinchInfo(), q = cnt.pinch;
+      const ns = Math.min(6, Math.max(1, q.s * pi.d / q.d));
+      // 指の間の点が、画像の同じ場所を指し続けるように動かす
+      const ix = (q.cx - q.tx) / q.s, iy = (q.cy - q.ty) / q.s;
+      cnt.view = { s: ns, tx: pi.cx - ix * ns, ty: pi.cy - iy * ns };
+      viewApply(); drawCount();
+      return;
+    }
+    if (!cnt.drag) return;
+    const p = toImg(sp);
     cnt.drag.x1 = p.x; cnt.drag.y1 = p.y;
     drawCount();
   });
+  const ptrEnd = (e) => {
+    cnt.ptrs.delete(e.pointerId);
+    if (cnt.pinch) {
+      if (cnt.ptrs.size === 0) cnt.pinch = null;
+      return true;
+    }
+    return false;
+  };
   svg.addEventListener('pointerup', (e) => {
     if (mode !== 'count') return;
-    const p = svgPos(e);
+    if (ptrEnd(e)) return;
+    const sp = svgPos(e), p = toImg(sp);
     if (cnt.drag) {
       const d = cnt.drag; cnt.drag = null;
       const box = { x: Math.min(d.x0, d.x1), y: Math.min(d.y0, d.y1), w: Math.abs(d.x1 - d.x0), h: Math.abs(d.y1 - d.y0) };
-      if (box.w < 12 || box.h < 12) { drawCount(); showMsgBrief('もう少し大きく囲んでください'); return; }
+      if (box.w * cnt.view.s < 12 || box.h * cnt.view.s < 12) { drawCount(); showMsgBrief('もう少し大きく囲んでください'); return; }
+      if (box.w < 4 || box.h < 4) { drawCount(); showMsgBrief('小さすぎます。少し縮小してから囲んでください'); return; }
       cnt.box = box;
       setReadout('探しています…', '少し待ってください');
-      svg.innerHTML = '';
-      el('rect', { x: box.x, y: box.y, width: box.w, height: box.h, class: 'cnt-box' }, svg);
+      drawCount();
       // 「探しています」を表示してから計算する
       setTimeout(() => {
         try { countAnalyze(); } catch (err) { cnt.cands = [{ id: 0, cx: box.x + box.w / 2, cy: box.y + box.h / 2, w: box.w, h: box.h, score: 1.01 }]; }
@@ -1005,11 +1094,11 @@
       return;
     }
     if (cnt.down && cnt.phase === 'result') {
-      if (Math.hypot(p.x - cnt.down.x, p.y - cnt.down.y) < 12) countTap(p.x, p.y);
+      if (Math.hypot(sp.x - cnt.down.x, sp.y - cnt.down.y) < 12) countTap(p.x, p.y);
       cnt.down = null;
     }
   });
-  svg.addEventListener('pointercancel', () => { cnt.drag = null; cnt.down = null; });
+  svg.addEventListener('pointercancel', (e) => { ptrEnd(e); cnt.drag = null; cnt.down = null; });
 
   function showMsgBrief(t) { showMsg(t); setTimeout(() => showMsg(''), 1500); }
 
@@ -1017,6 +1106,7 @@
   $('countRetake').addEventListener('click', () => {
     Object.assign(cnt, { phase: 'live', box: null, cands: [], removed: new Set(), manual: [] });
     freeze.hidden = true;
+    viewReset();
     updateCountUi(); drawCount();
   });
   $('countReselect').addEventListener('click', () => {
@@ -1112,6 +1202,7 @@
     $('panel-ar').hidden = m !== 'ar';
     $('panel-count').hidden = m !== 'count';
     freeze.hidden = m !== 'count' || cnt.phase === 'live';
+    $('zoomBar').hidden = m !== 'count' || cnt.phase === 'live';
     readout.style.display = m === 'ar' ? 'none' : '';
     svg.innerHTML = '';
     if (m === 'ar') { stopCamera(); checkAR(); maybeAutoGuide(m); return; }
