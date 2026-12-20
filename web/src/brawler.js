@@ -767,7 +767,7 @@ export class Brawler {
       enemies: [], items: [], drums: [], projectiles: [], shots: [],
       section: -1, lockX: null, camX: 3 * u, queue: [], cleared: false, over: false, hitStop: 0, boss: null, lastHit: null, lastHitT: 0, sayCd: 0,
       pools: L.pools || {}, bossModel: L.boss, poolUsed: new Set(), talk: null, shake: 0,
-      hz: [], hzT: 0, bonus: null, wall: null, belts: [], spin: [], guardSayT: 0,
+      hz: [], hzT: 0, tossCd: 0, bonus: null, wall: null, belts: [], spin: [], guardSayT: 0,
     });
     if (keep) Object.assign(g.p, { star: keep.star, starExp: keep.starExp });
     if (L.buddy && L.buddy.vrm) {
@@ -1934,7 +1934,10 @@ export class Brawler {
         const maxTok = (g.b ? 3 : 2) + (e.isBoss ? 1 : 0);
         if (!e.token && attackers < maxTok && e.cd <= 0) e.token = true;
         const want = e.token ? (d.keep ? d.keep * u : 0.95 * u * (e.isBoss ? 1.2 : 1)) : 2.6 * u;
-        const tx = tgt.x - Math.sign(toX || 1) * want;
+        let tx = tgt.x - Math.sign(toX || 1) * want;
+        // stay where you can be seen (and hit back): never hang around off screen
+        const hwS = this.halfWidth();
+        tx = clamp(tx, g.camX - hwS + 0.8 * u, g.camX + hwS - 0.8 * u);
         const tz = e.token ? tgt.z : tgt.z + (e.x < tgt.x ? -1 : 1) * 1.2 * u;
         const dx = tx - e.x;
         const dz = tz - e.z;
@@ -2064,6 +2067,8 @@ export class Brawler {
     const g = this.g;
     const u = g.u;
     const inZ = adz < 0.4 * u;
+    // ranged attacks only from inside the screen
+    const onScreen = Math.abs(e.x - g.camX) < this.halfWidth() - 0.6 * u;
     const inX = adx < d.range * u * (e.isBoss ? 1.15 : 1) + 0.1 * u;
     const opts = [];
     for (const k of d.moves) {
@@ -2073,9 +2078,9 @@ export class Brawler {
       } else if (k === 'jump') {
         if (adx > 1.5 * u && adx < 3.5 * u && adz < 1 * u) opts.push(k);
       } else if (k === 'ball') {
-        if (inZ && adx > 3 * u) opts.push(k);
+        if (inZ && adx > 3 * u && onScreen) opts.push(k);
       } else if (k === 'toss') {
-        if (inZ && adx > 1.8 * u && adx < 7 * u) opts.push(k);
+        if (inZ && adx > 1.8 * u && adx < 6 * u && onScreen && g.tossCd <= 0) opts.push(k);
       } else if (k === 'shoryu') {
         if (inX && inZ && tgt.y > 0.3 * u) opts.push(k, k, k);
         else if (inX && inZ && Math.random() < 0.3) opts.push(k);
@@ -2135,6 +2140,7 @@ export class Brawler {
       A.ballDone = true;
       const pos = new THREE.Vector3(e.x + e.facing * 0.6 * u, 1.2 * u, e.z);
       if (def.bottle) {
+        g.tossCd = rand(2.2, 3.2);
         g.projectiles.push({ ball: this.bottle(pos), x: pos.x, z: pos.z, vx: e.facing * 4.6 * u, t: 0, dmg: def.dmg, spin: true });
         sfx.whoosh(1);
       } else {
@@ -2185,6 +2191,7 @@ export class Brawler {
       e.y = 0;
       e.atk = null;
       e.cd = rand(0.9, 1.8) * (e.isBoss ? 0.6 : 1);
+      if (A.kind === 'toss') e.cd = rand(3, 4.5);
       e.token = Math.random() < 0.6;
       if (e.partner) this.enemyMotion(e, BM.fight, true);
       if (!e.partner) this.resetRobot(e);
@@ -2511,6 +2518,7 @@ export class Brawler {
     const g = this.g;
     const u = g.u;
     g.guardSayT -= dt;
+    g.tossCd -= dt;
     for (const w of g.spin) w.rotation.z += dt * 0.12;
     // conveyor belts carry everyone standing on them
     for (const b of g.belts) {
