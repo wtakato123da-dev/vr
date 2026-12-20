@@ -27,6 +27,7 @@ jobs:
           VER=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
           cp app/build/outputs/apk/release/app-release.apk "VrmViewer-$VER.apk"
           echo "APK=VrmViewer-$VER.apk" >> "$GITHUB_ENV"
+          echo "VER=$VER" >> "$GITHUB_ENV"
 
       - name: Verify APK
         run: |
@@ -37,5 +38,5 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: vrm-viewer-apk
+          name: VrmViewer-${{ env.VER }}
           path: ${{ env.APK }}
