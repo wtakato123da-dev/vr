@@ -102,6 +102,13 @@ const SPECIALS = {
 const STAR_EXP = [0, 10, 26];
 
 // ---------- stages ----------
+// A section can be more than "beat everyone up" (so a stage never feels the same all the way through):
+//   enemies: 'punk' | { t: 'bruiser', elite: '名前' }  (elite = a named mid-boss: tougher, drops food)
+//   ambush: 'side' (from both sides at once) | 'drop' (they jump down from above)
+//   hazard: { kind: 'car' | 'crate' | 'vent', every } — a stage gimmick that hurts enemies too
+//   bonus: { time, n } — no enemies: smash n crates before the time runs out
+//   wall: { to, speed } — a wall closes in from behind and the screen scrolls on its own
+// stage: theme ('city' | 'site' | 'factory' | 'park'), vehicle {name, color}, vent color, belts [[x0, x1, speed]]
 export const BRAWL_STAGES = [
   {
     id: 'street',
@@ -112,12 +119,13 @@ export const BRAWL_STAGES = [
     walk: '#6a6560',
     facade: ['#4a3a5a', '#3a4a5a', '#5a4a3a', '#3a3a4a'],
     neon: ['BAR', 'ラーメン', 'GAME', 'カラオケ', '24H', 'コロッケ'],
+    vehicle: { name: '暴走スクーター', color: 0xe04060, len: 1.6 },
     length: 76,
     sections: [
       { at: 10, enemies: ['punk', 'punk'] },
       { at: 24, enemies: ['punk', 'kicker', 'punk'] },
-      { at: 40, enemies: ['kicker', 'punk', 'kicker', 'punk'] },
-      { at: 56, enemies: ['punk', 'bruiser', 'punk'] },
+      { at: 40, enemies: ['kicker', 'punk', 'kicker', 'punk'], ambush: 'side' },
+      { at: 56, enemies: ['punk', { t: 'bruiser', elite: '商店街の番長' }, 'punk'], hazard: { kind: 'car', every: 6 } },
       { at: 70, boss: { kind: 'robot', name: '用心棒ロボ ガンテツ' }, enemies: ['punk', 'punk'] },
     ],
     drums: [6, 18, 31, 47, 62],
@@ -131,15 +139,17 @@ export const BRAWL_STAGES = [
     walk: '#5a5a52',
     facade: ['#6a3a2a', '#2a4a6a', '#3a6a3a', '#7a6a2a'],
     neon: ['WAREHOUSE', '第3倉庫', 'DANGER', '関係者以外'],
+    vehicle: { name: 'フォークリフト', color: 0xf0b020, len: 2.2 },
     length: 84,
     sections: [
-      { at: 10, enemies: ['punk', 'kicker'] },
-      { at: 26, enemies: ['bruiser', 'punk', 'punk'] },
-      { at: 42, enemies: ['kicker', 'kicker', 'punk', 'punk'] },
-      { at: 58, enemies: ['bruiser', 'kicker', 'punk', 'punk'] },
+      { at: 10, enemies: ['punk', 'thrower'] },
+      { at: 26, enemies: ['bruiser', 'punk', 'punk'], hazard: { kind: 'car', every: 5.5 } },
+      { at: 42, enemies: ['kicker', 'thrower', 'punk', 'thrower'], hazard: { kind: 'crate', every: 4.5 } },
+      { at: 58, enemies: [], bonus: { time: 14, n: 8 } },
+      { at: 66, enemies: ['kicker', { t: 'thrower', elite: '投げ屋のビンジロー' }, 'punk', 'punk'], ambush: 'side' },
       { at: 78, boss: { kind: 'model', name: '倉庫の親分' }, enemies: ['kicker', 'punk'] },
     ],
-    drums: [8, 20, 36, 52, 68],
+    drums: [8, 20, 36, 52, 70],
   },
   {
     id: 'roof',
@@ -150,15 +160,85 @@ export const BRAWL_STAGES = [
     walk: '#6a6470',
     facade: ['#3a2a4a', '#4a2a3a', '#2a2a4a'],
     neon: ['逆襲団', 'HQ', 'ぷにぷに万歳', 'VIP'],
+    vent: 0xd8e8ff,
     length: 90,
     sections: [
-      { at: 10, enemies: ['punk', 'kicker', 'punk'] },
-      { at: 28, enemies: ['bruiser', 'bruiser', 'punk'] },
-      { at: 46, enemies: ['kicker', 'kicker', 'kicker', 'punk'] },
-      { at: 64, enemies: ['bruiser', 'punk', 'kicker', 'punk', 'punk'] },
-      { at: 84, boss: { kind: 'model', name: '最強の番人', final: true }, enemies: ['bruiser', 'kicker'] },
+      { at: 10, enemies: ['punk', 'shield', 'punk'] },
+      { at: 28, enemies: ['bruiser', 'shield', 'thrower'], hazard: { kind: 'vent', every: 4 } },
+      { at: 46, enemies: ['kicker', 'kicker', 'kicker', 'punk'], ambush: 'drop' },
+      { at: 64, enemies: ['bruiser', 'thrower', { t: 'shield', elite: '鉄壁のカタイ' }, 'punk', 'punk'] },
+      { at: 84, boss: { kind: 'model', name: '最強の番人' }, enemies: ['bruiser', 'kicker'] },
     ],
     drums: [6, 22, 38, 56, 74],
+  },
+  {
+    id: 'site',
+    name: 'ステージ4　夜の工事現場',
+    theme: 'site',
+    sky: 0x141a22,
+    fog: 0x141a22,
+    ground: '#5a4c3a',
+    walk: '#6a6050',
+    facade: ['#3a3a40', '#4a4030', '#30343a'],
+    neon: ['工事中', '安全第一', 'ご安全に', '立入禁止', 'ぷにぷにランド建設予定地'],
+    vehicle: { name: 'ダンプカー', color: 0xe0a020, len: 3 },
+    length: 100,
+    sections: [
+      { at: 10, enemies: ['punk', 'shield', 'thrower'] },
+      { at: 26, enemies: ['kicker', 'punk', 'bruiser', 'punk'], hazard: { kind: 'crate', every: 3.8 } },
+      { at: 42, enemies: [], bonus: { time: 13, n: 9 } },
+      { at: 50, enemies: ['thrower', 'thrower', 'shield', 'kicker'], ambush: 'drop', hazard: { kind: 'car', every: 6 } },
+      { at: 68, enemies: ['punk', { t: 'bruiser', elite: '鉄骨のテツ' }, 'shield', 'punk'], hazard: { kind: 'crate', every: 4.2 } },
+      { at: 94, boss: { kind: 'robot', name: '現場監督ロボ ドカタン' }, enemies: ['shield', 'thrower'] },
+    ],
+    drums: [6, 20, 36, 60, 82],
+  },
+  {
+    id: 'factory',
+    name: 'ステージ5　ぷにぷに工場',
+    theme: 'factory',
+    sky: 0x1a1420,
+    fog: 0x1a1420,
+    ground: '#4a4650',
+    walk: '#5a5462',
+    facade: ['#4a4a58', '#3a4250', '#50404a'],
+    neon: ['ぷにぷに', '製造ライン', '品質第一', 'ぷるぷる注意', '検品中'],
+    vent: 0xff9a50,
+    belts: [[20, 34, 1.8], [56, 70, -2.2], [104, 116, 2.4]],
+    length: 124,
+    sections: [
+      { at: 12, enemies: ['punk', 'kicker', 'thrower'] },
+      { at: 30, enemies: ['shield', 'kicker', 'punk', 'thrower'], hazard: { kind: 'vent', every: 3.6 } },
+      { at: 46, enemies: ['kicker', 'punk', 'bruiser', 'thrower', 'punk'], wall: { to: 84, speed: 1.7 } },
+      { at: 92, enemies: ['punk', 'punk', 'kicker', 'kicker', 'thrower'], ambush: 'side' },
+      { at: 108, enemies: ['shield', { t: 'kicker', elite: '検品係ケリコ' }, 'thrower'], hazard: { kind: 'vent', every: 3.2 } },
+      { at: 118, boss: { kind: 'model', name: 'ぷにぷに工場長' }, enemies: ['shield', 'thrower'] },
+    ],
+    drums: [8, 26, 40, 88, 100],
+  },
+  {
+    id: 'park',
+    name: 'ステージ6　夜の遊園地',
+    theme: 'park',
+    sky: 0x1a0c2a,
+    fog: 0x1a0c2a,
+    ground: '#4a3a52',
+    walk: '#6a5070',
+    facade: ['#7a3a5a', '#3a5a7a', '#7a6a3a', '#4a3a7a'],
+    neon: ['ぷにぷにランド', 'わたあめ', 'コーヒーカップ', 'お化け屋敷', 'ようこそ'],
+    vehicle: { name: 'パレードカー', color: 0xff70c0, len: 3 },
+    vent: 0xffd040,
+    length: 116,
+    sections: [
+      { at: 10, enemies: ['punk', 'kicker', 'thrower', 'punk'], ambush: 'drop' },
+      { at: 26, enemies: ['shield', 'shield', 'thrower', 'kicker'], hazard: { kind: 'vent', every: 3.5 } },
+      { at: 42, enemies: ['bruiser', 'kicker', 'punk', 'thrower', 'punk'], hazard: { kind: 'car', every: 5.5 } },
+      { at: 58, enemies: [], bonus: { time: 12, n: 10 } },
+      { at: 66, enemies: [{ t: 'bruiser', elite: 'ぷにぷに四天王 ドスコイ' }, { t: 'kicker', elite: 'ぷにぷに四天王 ハヤテ' }, 'punk'], ambush: 'side' },
+      { at: 84, enemies: ['thrower', 'shield', 'kicker', 'bruiser', 'punk'], ambush: 'drop', hazard: { kind: 'vent', every: 3.2 } },
+      { at: 108, boss: { kind: 'model', name: 'ぷにぷに総帥', final: true }, enemies: ['shield', 'kicker'] },
+    ],
+    drums: [6, 22, 38, 54, 80, 100],
   },
 ];
 
@@ -178,10 +258,13 @@ const ATK = {
   tatsu: { dur: 1.15, hits: [0.3, 0.52, 0.74], dmg: 6, range: 1.3, knock: true, move: [0.15, 0.95, 3], seq: [[0, FG.tatsu]] },
   ball: { dur: 0.9, hits: [], ball: 0.3, dmg: 12, seq: [[0, FG.fireball]] },
   super: { dur: 2.1, hits: [], beam: [0.65, 0.85, 1.05, 1.25, 1.45], dmg: 7, range: 11, seq: [[0, FG.super]] },
+  toss: { dur: 0.8, hits: [], ball: 0.35, bottle: true, dmg: 8, seq: [[0, FG.fireball]] },
 };
 const ENEMY = {
   punk: { name: 'チンピラロボ', hp: 38, speed: 1.5, scale: 1, color: 0xc0392b, range: 1.0, score: 100, moves: ['punch', 'combo', 'combo', 'sweep'] },
   kicker: { name: 'ケリタロウ', hp: 34, speed: 2.4, scale: 0.95, color: 0x2a7ab8, range: 1.3, score: 150, moves: ['spin', 'dash', 'jump', 'sweep'] },
+  thrower: { name: 'ナゲール', hp: 30, speed: 1.7, scale: 0.95, color: 0x3a9a4a, range: 1.0, score: 200, keep: 3.6, moves: ['toss', 'toss', 'punch'] },
+  shield: { name: 'タテガード', hp: 60, speed: 1.1, scale: 1.1, color: 0x5a6a7a, range: 1.1, score: 250, shield: true, moves: ['punch', 'heavy', 'charge'] },
   bruiser: { name: 'デカマッチョ', hp: 90, speed: 1.0, scale: 1.3, color: 0x8a5a2a, range: 1.15, score: 300, moves: ['heavy', 'charge', 'hug', 'heavy'] },
   boss: { name: 'BOSS', hp: 260, speed: 1.45, scale: 1.45, color: 0x6a2a8a, range: 1.3, score: 3000, moves: ['combo', 'upper', 'shoryu', 'tatsu', 'heavy', 'dash'] },
 };
@@ -242,6 +325,12 @@ function thugMesh(type, u) {
   box(0.24, 0.06, 0.02, 0, 0.15, 0.16, eye, head);
   if (type === 'punk') box(0.08, 0.18, 0.32, 0, 0.34, 0, new THREE.MeshStandardMaterial({ color: 0xff5ac8 }), head); // mohawk
   if (type === 'kicker') box(0.34, 0.06, 0.34, 0, 0.3, 0, new THREE.MeshStandardMaterial({ color: 0xffffff }), head); // headband
+  if (type === 'thrower') box(0.36, 0.08, 0.4, 0, 0.3, 0.04, new THREE.MeshStandardMaterial({ color: 0xf0e040 }), head); // cap
+  if (type === 'shield') {
+    const sm = new THREE.MeshStandardMaterial({ color: 0xc8d0d8, metalness: 0.7, roughness: 0.3 });
+    box(0.62, 0.8, 0.06, 0, 0.25, 0.32, sm, torso);
+    box(0.5, 0.06, 0.07, 0, 0.3, 0.355, new THREE.MeshStandardMaterial({ color: 0xffb020, emissive: 0x804000 }), torso);
+  }
   const limb = (x, y, len, w, m, parent) => {
     const piv = new THREE.Group();
     piv.position.set(x, y, 0);
@@ -299,20 +388,77 @@ function buildScenery(st, u, root) {
     const w = rand(4, 7) * u;
     const h = rand(6, 11) * u;
     const col = st.facade[i % st.facade.length];
+    const theme = st.theme || 'city';
     const tex = canvasTex(128, 256, (c, cw, ch) => {
       c.fillStyle = col;
       c.fillRect(0, 0, cw, ch);
+      if (theme === 'factory') {
+        // panels, pipes and warning stripes instead of windows
+        for (let yy = 0; yy < ch; yy += 64) {
+          c.fillStyle = 'rgba(0,0,0,0.25)';
+          c.fillRect(0, yy, cw, 3);
+        }
+        for (let k = 0; k < 3; k++) {
+          c.fillStyle = pick(['#8a8f98', '#a07040', '#6a7a6a']);
+          c.fillRect(0, 40 + k * 55 + Math.random() * 10, cw, 9);
+        }
+        for (let xx = 0; xx < cw; xx += 16) {
+          c.fillStyle = (xx / 16) % 2 ? '#e0b020' : '#222';
+          c.fillRect(xx, ch - 52, 16, 12);
+        }
+        c.fillStyle = 'rgba(255,170,80,0.85)';
+        c.fillRect(cw * 0.3, 18, cw * 0.4, 10);
+        c.fillStyle = 'rgba(0,0,0,0.5)';
+        c.fillRect(0, ch - 38, cw, 38);
+        return;
+      }
+      if (theme === 'park') {
+        // a festival stall: striped awning, lit counter
+        const hue = pick(['#ff5a8a', '#5ac8ff', '#ffd040', '#8aff6a']);
+        for (let xx = 0; xx < cw; xx += 16) {
+          c.fillStyle = (xx / 16) % 2 ? hue : '#fff';
+          c.fillRect(xx, ch - 110, 16, 26);
+        }
+        c.fillStyle = 'rgba(255,230,160,0.9)';
+        c.fillRect(8, ch - 84, cw - 16, 40);
+        for (let k = 0; k < 6; k++) {
+          c.fillStyle = `hsl(${Math.random() * 360},80%,65%)`;
+          c.beginPath();
+          c.arc(16 + k * 19, ch - 64, 6, 0, TAU);
+          c.fill();
+        }
+        c.fillStyle = 'rgba(0,0,0,0.5)';
+        c.fillRect(0, ch - 38, cw, 38);
+        return;
+      }
       for (let yy = 20; yy < ch - 40; yy += 30) {
         for (let xx = 12; xx < cw - 20; xx += 28) {
           c.fillStyle = Math.random() < 0.45 ? `rgba(255,${200 + Math.random() * 55},${120 + Math.random() * 80},0.9)` : 'rgba(10,12,20,0.85)';
           c.fillRect(xx, yy, 16, 18);
         }
       }
+      if (theme === 'site') {
+        // scaffolding over the half-built walls
+        c.strokeStyle = 'rgba(200,170,90,0.8)';
+        c.lineWidth = 3;
+        for (let yy = 10; yy < ch; yy += 40) {
+          c.beginPath();
+          c.moveTo(0, yy);
+          c.lineTo(cw, yy);
+          c.stroke();
+        }
+        for (let xx = 6; xx < cw; xx += 40) {
+          c.beginPath();
+          c.moveTo(xx, 0);
+          c.lineTo(xx, ch);
+          c.stroke();
+        }
+      }
       c.fillStyle = 'rgba(0,0,0,0.5)';
       c.fillRect(0, ch - 38, cw, 38);
     });
-    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, 3 * u), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }));
-    b.position.set(x + w / 2, h / 2, -6 * u);
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w, theme === 'park' ? h * 0.45 : h, 3 * u), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }));
+    b.position.set(x + w / 2, (theme === 'park' ? h * 0.45 : h) / 2, -6 * u);
     root.add(b);
     // neon sign
     if (Math.random() < 0.7) {
@@ -339,6 +485,7 @@ function buildScenery(st, u, root) {
     x += w + rand(0, 0.6) * u;
     i++;
   }
+  themeProps(st, u, root, L);
   // street lamps
   const pole = new THREE.MeshStandardMaterial({ color: 0x333840, metalness: 0.6 });
   const bulb = new THREE.MeshStandardMaterial({ color: 0xfff0c0, emissive: 0xfff0c0, emissiveIntensity: 1.5 });
@@ -349,6 +496,71 @@ function buildScenery(st, u, root) {
     const bl = new THREE.Mesh(new THREE.SphereGeometry(0.2 * u, 12, 8), bulb);
     bl.position.set(lx, 4 * u, -2.4 * u);
     root.add(bl);
+  }
+}
+
+// big background pieces so each stage has its own skyline
+function themeProps(st, u, root, L) {
+  const theme = st.theme || 'city';
+  const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.7, ...o });
+  if (theme === 'site') {
+    const yel = std(0xe0a020, { metalness: 0.4 });
+    for (let x = 14 * u; x < L; x += 34 * u) {
+      // a tower crane
+      const mast = new THREE.Mesh(new THREE.BoxGeometry(0.5 * u, 16 * u, 0.5 * u), yel);
+      mast.position.set(x, 8 * u, -10 * u);
+      root.add(mast);
+      const jib = new THREE.Mesh(new THREE.BoxGeometry(12 * u, 0.4 * u, 0.4 * u), yel);
+      jib.position.set(x + 3 * u, 16 * u, -10 * u);
+      root.add(jib);
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.25 * u, 8, 6), std(0xff3030, { emissive: 0xff2020, emissiveIntensity: 2 }));
+      lamp.position.set(x, 16.5 * u, -10 * u);
+      root.add(lamp);
+    }
+    const cone = std(0xff7020);
+    for (let x = 3 * u; x < L; x += 7 * u) {
+      const c = new THREE.Mesh(new THREE.ConeGeometry(0.22 * u, 0.6 * u, 10), cone);
+      c.position.set(x + rand(-1, 1) * u, 0.45 * u, -3.1 * u);
+      root.add(c);
+    }
+  } else if (theme === 'factory') {
+    const pipe = std(0x8a8f98, { metalness: 0.7, roughness: 0.35 });
+    for (const [y, r] of [[5.5, 0.35], [7.2, 0.22], [8.4, 0.5]]) {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(r * u, r * u, L + 40 * u, 12), pipe);
+      p.rotation.z = Math.PI / 2;
+      p.position.set(L / 2, y * u, -4.6 * u);
+      root.add(p);
+    }
+    const tank = std(0xc8b0d8, { metalness: 0.3 });
+    for (let x = 10 * u; x < L; x += 26 * u) {
+      const t = new THREE.Mesh(new THREE.CylinderGeometry(2 * u, 2 * u, 7 * u, 20), tank);
+      t.position.set(x, 3.5 * u, -9 * u);
+      root.add(t);
+    }
+  } else if (theme === 'park') {
+    // a ferris wheel and a roller coaster rail far behind, strings of lights
+    const wheel = new THREE.Group();
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(9 * u, 0.18 * u, 8, 64), std(0xffffff, { emissive: 0xff70c0, emissiveIntensity: 0.8 }));
+    wheel.add(rim);
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * TAU;
+      const sp = new THREE.Mesh(new THREE.BoxGeometry(0.1 * u, 9 * u, 0.1 * u), std(0xcccccc));
+      sp.rotation.z = a;
+      sp.position.set(Math.sin(-a) * 4.5 * u, Math.cos(a) * 4.5 * u, 0);
+      wheel.add(sp);
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(0.9 * u, 0.9 * u, 0.9 * u), std(new THREE.Color().setHSL(k / 12, 0.7, 0.6), { emissive: new THREE.Color().setHSL(k / 12, 0.8, 0.3) }));
+      cab.position.set(Math.sin(a) * 9 * u, Math.cos(a) * 9 * u, 0);
+      wheel.add(cab);
+    }
+    wheel.position.set(L * 0.55, 11 * u, -16 * u);
+    wheel.userData.spin = true;
+    root.add(wheel);
+    const bulbs = [0xff5a8a, 0x5ac8ff, 0xffd040, 0x8aff6a].map((c) => std(c, { emissive: c, emissiveIntensity: 1.6 }));
+    for (let x = 0; x < L; x += 0.9 * u) {
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.09 * u, 6, 4), bulbs[Math.floor(x / (0.9 * u)) % 4]);
+      b.position.set(x, (4.2 + Math.sin((x / u) * 0.35) * 0.35) * u, -4.4 * u);
+      root.add(b);
+    }
   }
 }
 
@@ -548,13 +760,14 @@ export class Brawler {
     this.active = true;
     const L = this.loaded || { pools: {}, boss: null, buddy: null };
     const g = (this.g = {
-      u, st, stageIdx, root, t: 0,
+      u, st, stageIdx, lv: st.level ?? stageIdx, root, t: 0,
       p: this.newFighter('player', 2 * u, 0.4 * u),
       b: null,
       lives: keep ? keep.lives : 3, score: keep ? keep.score : 0,
       enemies: [], items: [], drums: [], projectiles: [], shots: [],
       section: -1, lockX: null, camX: 3 * u, queue: [], cleared: false, over: false, hitStop: 0, boss: null, lastHit: null, lastHitT: 0, sayCd: 0,
       pools: L.pools || {}, bossModel: L.boss, poolUsed: new Set(), talk: null, shake: 0,
+      hz: [], hzT: 0, bonus: null, wall: null, belts: [], spin: [], guardSayT: 0,
     });
     if (keep) Object.assign(g.p, { star: keep.star, starExp: keep.starExp });
     if (L.buddy && L.buddy.vrm) {
@@ -565,6 +778,8 @@ export class Brawler {
       if (keep && keep.buddyStar) Object.assign(b, { star: keep.buddyStar });
     }
     buildScenery(st, u, root);
+    g.spin = root.children.filter((o) => o.userData.spin);
+    for (const [x0, x1, sp] of st.belts || []) g.belts.push(this.beltMesh(x0 * u, x1 * u, sp * u));
     for (const dx of st.drums) {
       const d = drumMesh(u);
       d.position.set(dx * u, 0, rand(-1.6, 1.2) * u);
@@ -659,6 +874,7 @@ export class Brawler {
     this.ctx.fx.clear();
     $('bs-marks').innerHTML = '';
     $('sh-talk').hidden = true;
+    this.evText('');
     this.g = null;
   }
 
@@ -1095,6 +1311,7 @@ export class Brawler {
       g.b.partner.update(dt, { lookTarget: null });
     }
     this.updateSections(dt);
+    this.updateEvents(dt);
     this.updateEnemies(dt);
     this.updateProjectiles(dt);
     this.updateItems(dt);
@@ -1449,8 +1666,28 @@ export class Brawler {
   damage(e, dmg, dir, o = {}, by = null) {
     const g = this.g;
     const u = g.u;
+    // shields stop plain hits from the front: jump in, get behind it, throw it, or use a special
+    if (e.def.shield && e.guardBreak <= 0 && !o.knock && !o.special && !o.hazard && !(by && by.weapon) && ['walk', 'idle', 'enter', 'hurt'].includes(e.state) && e.facing === -dir) {
+      e.hp -= 1;
+      e.guardHits++;
+      e.x += dir * 0.12 * u;
+      this.ctx.fx.spark(new THREE.Vector3(e.x - dir * 0.4 * u, 1.2 * u * (e.scale || 1), e.z + 0.3 * u), 1, 'guard');
+      sfx.guard();
+      if (e.guardHits >= 4) {
+        e.guardBreak = 2.5;
+        e.guardHits = 0;
+        this.popMark(new THREE.Vector3(e.x, 2.2 * u, e.z), 'ガードブレイク！', 'gold');
+      } else if (g.guardSayT <= 0) {
+        g.guardSayT = 4;
+        this.popMark(new THREE.Vector3(e.x, 2.2 * u, e.z), 'ガード！ 後ろかジャンプで！', 'heal');
+      }
+      g.lastHit = e;
+      g.lastHitT = g.t;
+      return;
+    }
     e.hp -= dmg;
     g.score += dmg * 10;
+    if (e.isBoss && !e.phase2 && e.hp > 0 && e.hp < e.maxHp * 0.5) this.bossPhase2(e);
     g.lastHit = e;
     g.lastHitT = g.t;
     if (o.special && by) this.gainStar(by, 1);
@@ -1511,21 +1748,26 @@ export class Brawler {
       g.queue = next.enemies.slice();
       if (next.boss) g.queue.push({ boss: next.boss });
       g.spawnT = 0.4;
+      g.side = Math.random() < 0.5 ? -1 : 1;
       $('bs-go').hidden = true;
+      this.sectionStart(next);
     }
     if (g.lockX != null) {
       g.spawnT -= dt;
       const alive = g.enemies.filter((e) => e.hp > 0).length;
-      const max = g.b ? 4 : 3;
+      const sec0 = st.sections[g.section];
+      const max = (g.b ? 4 : 3) + (sec0.ambush ? 1 : 0);
       if (g.queue.length && g.spawnT <= 0 && alive < max) {
-        g.spawnT = rand(0.6, 1.3);
+        g.spawnT = sec0.ambush ? rand(0.2, 0.45) : rand(0.6, 1.3);
         const q = g.queue.shift();
         if (q.boss) this.spawnBoss(q.boss);
-        else this.spawnEnemy(q);
+        else if (typeof q === 'object') this.spawnEnemy(q.t, { ...q, ambush: sec0.ambush, wall: !!sec0.wall });
+        else this.spawnEnemy(q, { ambush: sec0.ambush, wall: !!sec0.wall });
       }
-      if (!g.queue.length && alive === 0) {
+      if (!g.queue.length && alive === 0 && !g.bonus && !(g.wall && !g.wall.done)) {
         const sec = st.sections[g.section];
         g.lockX = null;
+        this.sectionEnd(sec);
         if (sec.boss) this.stageClear();
         else {
           $('bs-go').hidden = false;
@@ -1537,11 +1779,14 @@ export class Brawler {
     }
   }
 
-  spawnEnemy(type) {
+  spawnEnemy(type, o = {}) {
     const g = this.g;
     const u = g.u;
-    const d = ENEMY[type];
-    const side = Math.random() < 0.5 ? -1 : 1;
+    let d = ENEMY[type] || ENEMY.punk;
+    // ambushes come from both sides in turn; a closing wall sends them from the front
+    let side = Math.random() < 0.5 ? -1 : 1;
+    if (o.ambush === 'side') side = g.side = -(g.side || 1);
+    if (o.wall) side = 1;
     const hw = this.halfWidth();
     const x = g.camX + side * (hw + 0.8 * u);
     const z = rand(-2, 2) * u;
@@ -1557,13 +1802,49 @@ export class Brawler {
       g.root.add(m.obj);
       e = { ...m, rotBase: 0, name: d.name, scale: d.scale };
     }
+    // elites: named mid-bosses, plus the odd surprise "改" from stage 2 on
+    const elite = o.elite || (!o.noElite && g.lv >= 1 && Math.random() < 0.07);
+    let hp = d.hp + g.lv * 8;
+    if (elite) {
+      hp = Math.round(hp * (typeof elite === 'string' ? 2.8 : 1.9));
+      d = { ...d, speed: d.speed * 1.15, score: d.score * 3 };
+      e.name = typeof elite === 'string' ? `★${elite}` : `★${e.name}・改`;
+      if (!e.partner) {
+        e.obj.scale.multiplyScalar(1.15);
+        e.scale *= 1.15;
+        e.obj.traverse((m) => {
+          if (m.material && m.material.color && m.material.color.getHex() === ENEMY[type].color) {
+            m.material.color.setHex(0xd8a020);
+            m.material.emissive = new THREE.Color(0x402800);
+            m.material.metalness = 0.7;
+          }
+        });
+      }
+      if (typeof elite === 'string') {
+        this.title(`中ボス  ${e.name}`);
+        sfx.alarm();
+      }
+    }
     Object.assign(e, {
-      type, x, z, y: 0, vy: 0, vx: 0, facing: -side, hp: d.hp + g.stageIdx * 8, maxHp: d.hp + g.stageIdx * 8, state: 'enter', t: 0, cd: rand(0.6, 1.4),
-      invuln: 0, def: d, isBoss: false, pushV: 0, motion: null, sayT: 0, walkPh: rand(0, 6), atk: null,
+      type, x, z, y: 0, vy: 0, vx: 0, facing: -side, hp, maxHp: hp, state: 'enter', t: 0, cd: rand(0.6, 1.4),
+      invuln: 0, def: d, isBoss: false, pushV: 0, motion: null, sayT: 0, walkPh: rand(0, 6), atk: null, elite: !!elite, guardHits: 0, guardBreak: 0,
     });
     e.enterX = g.camX + side * (hw - rand(0.6, 2) * u);
+    if (o.ambush === 'drop') {
+      // jumps down from above, somewhere on screen (not right on top of you)
+      let dx = rand(-hw * 0.7, hw * 0.7);
+      if (Math.abs(g.camX + dx - g.p.x) < 1.4 * u) dx += (dx < 0 ? -1.6 : 1.6) * u;
+      e.x = clamp(g.camX + dx, g.camX - hw * 0.85, g.camX + hw * 0.85);
+      e.y = 7 * u;
+      e.state = 'air';
+      e.dropIn = true;
+      e.vx = 0;
+      e.vy = 0;
+      this.warnCircle(e.x, e.z, 0.9 * u, 0.9);
+      if (e.partner) this.enemyMotion(e, BM.air, true);
+    }
     g.enemies.push(e);
-    if (Math.random() < 0.3) this.enemySay(e, pick(ENEMY_LINES.enter));
+    if (Math.random() < 0.3 || elite) this.enemySay(e, pick(ENEMY_LINES.enter));
     return e;
   }
 
@@ -1580,10 +1861,10 @@ export class Brawler {
       g.root.add(m.obj);
       e = { ...m, rotBase: 0, name: b.kind === 'model' ? `${b.name}ロボ` : b.name, scale: ENEMY.boss.scale };
     }
-    const hp = ENEMY.boss.hp + g.stageIdx * 90 + (b.final ? 120 : 0) + (g.b ? 80 : 0);
+    const hp = ENEMY.boss.hp + g.lv * 90 + (b.final ? 120 : 0) + (g.b ? 80 : 0);
     const hw = this.halfWidth();
     const moves = [...ENEMY.boss.moves];
-    if (g.stageIdx >= 1) moves.push('ball', 'tatsu');
+    if (g.lv >= 1) moves.push('ball', 'tatsu');
     Object.assign(e, {
       type: 'boss', x: g.camX + hw + 1 * u, z: 0, y: 0, vy: 0, vx: 0, facing: -1, hp, maxHp: hp, state: 'enter', t: 0, cd: 1.5,
       invuln: 0, def: { ...ENEMY.boss, moves }, isBoss: true, pushV: 0, motion: null, sayT: 0, walkPh: 0, enterX: g.camX + hw * 0.5, final: !!b.final, superT: 6, atk: null,
@@ -1635,6 +1916,7 @@ export class Brawler {
       e.invuln -= dt;
       e.sayT -= dt;
       e.cd -= dt;
+      if (e.guardBreak > 0) e.guardBreak -= dt;
       if (e.superT != null) e.superT -= dt;
       const d = e.def;
       const tgt = this.targetOf(e) || g.p;
@@ -1651,7 +1933,7 @@ export class Brawler {
         e.facing = Math.sign(toX) || e.facing;
         const maxTok = (g.b ? 3 : 2) + (e.isBoss ? 1 : 0);
         if (!e.token && attackers < maxTok && e.cd <= 0) e.token = true;
-        const want = e.token ? 0.95 * u * (e.isBoss ? 1.2 : 1) : 2.6 * u;
+        const want = e.token ? (d.keep ? d.keep * u : 0.95 * u * (e.isBoss ? 1.2 : 1)) : 2.6 * u;
         const tx = tgt.x - Math.sign(toX || 1) * want;
         const tz = e.token ? tgt.z : tgt.z + (e.x < tgt.x ? -1 : 1) * 1.2 * u;
         const dx = tx - e.x;
@@ -1705,7 +1987,18 @@ export class Brawler {
         e.vy -= 16 * u * dt;
         e.y += e.vy * dt;
         e.x += e.vx * dt;
-        if (!e.partner) e.body.rotation.x = Math.max(-1.5, e.body.rotation.x - dt * 6);
+        if (!e.partner && !e.dropIn) e.body.rotation.x = Math.max(-1.5, e.body.rotation.x - dt * 6);
+        if (e.dropIn && e.y <= 0) {
+          // landed on its feet
+          e.y = 0;
+          e.dropIn = false;
+          e.state = 'walk';
+          e.cd = 0.6;
+          sfx.land();
+          g.shake = Math.max(g.shake, 0.25);
+          for (const f of this.fighters()) if (Math.abs(f.x - e.x) < 0.8 * u && Math.abs(f.z - e.z) < 0.6 * u && f.y < 0.5 * u) this.hurtFighter(f, 8, Math.sign(f.x - e.x) || 1, true);
+          if (e.partner) this.enemyMotion(e, BM.fight, true);
+        }
         if (e.state === 'thrown') {
           for (const o of g.enemies) {
             if (o === e || o.hp <= 0 || e.thrownHit.has(o) || ['down', 'air', 'thrown', 'enter'].includes(o.state)) continue;
@@ -1715,7 +2008,7 @@ export class Brawler {
             }
           }
         }
-        if (e.y <= 0) {
+        if (e.y <= 0 && (e.state === 'air' || e.state === 'thrown')) {
           e.y = 0;
           e.state = 'down';
           e.t = 0;
@@ -1731,6 +2024,7 @@ export class Brawler {
             e.t = 0;
             if (Math.random() < 0.5 || e.isBoss) this.enemySay(e, pick(e.isBoss ? ENEMY_LINES.bossKo : ENEMY_LINES.ko), 2);
             g.score += d.score;
+            if (e.elite) this.addItem(Math.random() < 0.6 ? 'meat' : 'money', e.x, e.z);
             if (e.isBoss) this.bossDefeated(e);
           } else {
             e.state = 'walk';
@@ -1767,7 +2061,8 @@ export class Brawler {
 
   chooseAttack(e, tgt, adx, adz, dt) {
     const d = e.def;
-    const u = this.g.u;
+    const g = this.g;
+    const u = g.u;
     const inZ = adz < 0.4 * u;
     const inX = adx < d.range * u * (e.isBoss ? 1.15 : 1) + 0.1 * u;
     const opts = [];
@@ -1779,6 +2074,8 @@ export class Brawler {
         if (adx > 1.5 * u && adx < 3.5 * u && adz < 1 * u) opts.push(k);
       } else if (k === 'ball') {
         if (inZ && adx > 3 * u) opts.push(k);
+      } else if (k === 'toss') {
+        if (inZ && adx > 1.8 * u && adx < 7 * u) opts.push(k);
       } else if (k === 'shoryu') {
         if (inX && inZ && tgt.y > 0.3 * u) opts.push(k, k, k);
         else if (inX && inZ && Math.random() < 0.3) opts.push(k);
@@ -1791,7 +2088,7 @@ export class Brawler {
     }
     if (!opts.length) return;
     // occasionally hold back so it isn't a constant barrage
-    if ((opts.includes('dash') || opts.includes('jump') || opts.includes('charge') || opts.includes('ball')) && !inX && Math.random() > dt * 2.5) return;
+    if ((opts.includes('dash') || opts.includes('jump') || opts.includes('charge') || opts.includes('ball') || opts.includes('toss')) && !inX && Math.random() > dt * 2.5) return;
     this.startEnemyAttack(e, pick(opts), tgt);
   }
 
@@ -1837,9 +2134,14 @@ export class Brawler {
     if (def.ball && A.t >= def.ball && !A.ballDone) {
       A.ballDone = true;
       const pos = new THREE.Vector3(e.x + e.facing * 0.6 * u, 1.2 * u, e.z);
-      const ball = this.ctx.fx.ball(pos, false);
-      g.projectiles.push({ ball, x: pos.x, z: pos.z, vx: e.facing * 5.5 * u, t: 0, dmg: def.dmg });
-      sfx.fireball();
+      if (def.bottle) {
+        g.projectiles.push({ ball: this.bottle(pos), x: pos.x, z: pos.z, vx: e.facing * 4.6 * u, t: 0, dmg: def.dmg, spin: true });
+        sfx.whoosh(1);
+      } else {
+        const ball = this.ctx.fx.ball(pos, false);
+        g.projectiles.push({ ball, x: pos.x, z: pos.z, vx: e.facing * 5.5 * u, t: 0, dmg: def.dmg });
+        sfx.fireball();
+      }
     }
     if (def.beam) {
       if (!A.beamFx && A.t >= def.beam[0] - 0.05) {
@@ -1921,6 +2223,7 @@ export class Brawler {
       pr.t += dt;
       pr.x += pr.vx * dt;
       pr.ball.obj.position.set(pr.x, 1.2 * u, pr.z);
+      if (pr.spin) pr.ball.obj.rotation.z += dt * 14;
       for (const f of this.fighters()) {
         if (Math.abs(pr.x - f.x) < 0.5 * u && Math.abs(pr.z - f.z) < 0.5 * u && f.y < 1.2 * u && f.invuln <= 0 && !['down', 'dead'].includes(f.state)) {
           this.hurtFighter(f, pr.dmg, Math.sign(pr.vx), true, true);
@@ -2104,6 +2407,19 @@ export class Brawler {
     this.renderHUD();
   }
 
+  // at half health the boss gets serious once: calls for backup and speeds up
+  bossPhase2(e) {
+    const g = this.g;
+    // at half health the boss gets serious once: calls for backup and speeds up
+    e.phase2 = true;
+    e.def = { ...e.def, speed: e.def.speed * 1.25 };
+    this.title('BOSS 本気モード！');
+    this.enemySay(e, pick(['まだだ…！ 野郎ども、出てこい！', 'ここからが本番だ！', '手加減はおしまいだ！']), 2);
+    sfx.alarm();
+    g.shake = 0.6;
+    for (const t of g.lv >= 3 ? ['shield', 'thrower'] : ['punk', 'kicker']) this.spawnEnemy(t, { noElite: true, ambush: g.lv >= 2 ? 'drop' : null });
+  }
+
   bossDefeated(e) {
     const g = this.g;
     g.hitStop = 0.6;
@@ -2150,6 +2466,472 @@ export class Brawler {
     }
   }
 
+  // ----- section events & stage gimmicks -----
+  sectionStart(sec) {
+    const g = this.g;
+    const u = g.u;
+    g.hzT = 2.2;
+    if (sec.ambush === 'side') this.title('挟み撃ち！');
+    else if (sec.ambush === 'drop') this.title('上から来るぞ！');
+    if (sec.hazard) {
+      const v = g.st.vehicle;
+      const msg = { car: `${v ? v.name : 'クルマ'}に注意！ 赤い線から逃げて`, crate: '落下物注意！ 影から離れて', vent: '足元注意！ 光った場所から離れて' }[sec.hazard.kind];
+      setTimeout(() => this.g === g && !g.talk && this.say(`⚠ ${msg}（敵も巻き込めるよ）`, 2.6), sec.ambush ? 1300 : 300);
+    }
+    if (sec.bonus) {
+      this.title('ボーナスタイム！');
+      this.say(`時間内に箱を全部こわせ！（${sec.bonus.n}こ）`, 2.4);
+      const hw = this.halfWidth();
+      g.bonus = { t: sec.bonus.time, left: sec.bonus.n, n: sec.bonus.n, crates: [] };
+      for (let i = 0; i < sec.bonus.n; i++) {
+        const x = g.lockX - hw * 0.8 + (i + 0.5) * ((hw * 1.6) / sec.bonus.n) + rand(-0.3, 0.3) * u;
+        const d = this.addCrate(x, rand(-1.8, 1.8) * u, { bonus: true });
+        g.bonus.crates.push(d);
+      }
+      sfx.bell();
+    }
+    if (sec.wall) {
+      g.wall = { to: sec.wall.to * u, speed: sec.wall.speed * u, done: false, mesh: this.wallMesh() };
+      this.title('強制スクロール！');
+      this.say('うしろから壁が迫ってくる！ 前へ進みながら戦え！', 2.6);
+      sfx.alarm();
+    }
+  }
+
+  sectionEnd(sec) {
+    const g = this.g;
+    if (g.wall) {
+      const m = g.wall.mesh;
+      g.wall = null;
+      this.fadeOut(m);
+    }
+  }
+
+  updateEvents(dt) {
+    const g = this.g;
+    const u = g.u;
+    g.guardSayT -= dt;
+    for (const w of g.spin) w.rotation.z += dt * 0.12;
+    // conveyor belts carry everyone standing on them
+    for (const b of g.belts) {
+      b.tex.offset.x -= (b.speed / (2 * u)) * dt;
+      const ents = [...this.fighters(), ...g.enemies.filter((e) => e.hp > 0 && e.state !== 'enter')];
+      for (const f of ents) if (f.x > b.x0 && f.x < b.x1 && f.y < 0.1 * u && f.z > -2.4 * u && f.z < 2.4 * u) f.x += b.speed * dt;
+    }
+    const sec = g.st.sections[g.section];
+    const live = g.lockX != null && sec && !g.cleared && !g.over && !(g.boss && g.boss.hp <= 0);
+    // hazards fire on a timer while the section is on
+    if (live && sec.hazard) {
+      g.hzT -= dt;
+      if (g.hzT <= 0) {
+        g.hzT = sec.hazard.every || 5;
+        this.fireHazard(sec.hazard.kind);
+      }
+    }
+    g.hz = g.hz.filter((h) => h.tick(dt) !== false);
+    // the bonus game
+    if (g.bonus) {
+      const B = g.bonus;
+      B.t -= dt;
+      this.evText(`🎁 ボーナス　⏱ ${Math.max(0, B.t).toFixed(1)}　のこり ${B.left}`);
+      if (B.left <= 0 || B.t <= 0) {
+        const perfect = B.left <= 0;
+        for (const d of B.crates) if (!d.broken) {
+          d.broken = true;
+          this.fadeOut(d.obj);
+        }
+        g.bonus = null;
+        this.evText('');
+        if (perfect) {
+          g.score += 5000;
+          this.title('PERFECT! +5000');
+          sfx.levelUp();
+        } else this.title(`${B.n - B.left} / ${B.n} こわした！`);
+      }
+    }
+    // the closing wall: the screen moves on its own
+    if (g.wall && !g.wall.done) {
+      const W = g.wall;
+      if (live) g.lockX = Math.min(W.to, g.lockX + W.speed * dt);
+      if (g.lockX >= W.to) W.done = true;
+      const hw = this.halfWidth();
+      W.mesh.position.x = g.camX - hw + 0.2 * u;
+      W.mesh.children[1].material.opacity = 0.35 + Math.sin(g.t * 8) * 0.15;
+      if (!g.queue.length && g.enemies.every((e) => e.hp <= 0) && W.done === false && g.lockX < W.to) W.speed = Math.max(W.speed, 3.5 * u); // nobody left: hurry on
+    }
+  }
+
+  fireHazard(kind) {
+    const g = this.g;
+    const u = g.u;
+    const hw = this.halfWidth();
+    const alive = this.fighters().filter((f) => f.state !== 'dead');
+    const tgt = pick(alive.length ? alive : [g.p]);
+    if (kind === 'car') {
+      // a vehicle tears across one lane: aimed at where you stand
+      const z = clamp(tgt.z, -1.8 * u, 1.8 * u);
+      const dir = Math.random() < 0.5 ? -1 : 1;
+      const v = g.st.vehicle || { name: 'クルマ', color: 0xcc3030, len: 2.4 };
+      const warn = this.warnLane(z, hw);
+      sfx.alarm();
+      let t = 0;
+      let car = null;
+      const hit = new Set();
+      g.hz.push({
+        tick: (dt) => {
+          t += dt;
+          if (t < 1.3) {
+            warn.position.x = g.camX;
+            warn.material.opacity = 0.25 + (Math.floor(t * 8) % 2) * 0.3;
+            return true;
+          }
+          if (!car) {
+            this.fadeOut(warn, 0);
+            car = this.vehicleMesh(v);
+            car.position.set(g.camX - dir * (hw + 3 * u), 0, z);
+            car.rotation.y = dir > 0 ? 0 : Math.PI;
+            sfx.dash();
+          }
+          car.position.x += dir * 15 * u * dt;
+          const half = ((v.len || 2.4) / 2 + 0.3) * u;
+          for (const f of this.fighters()) {
+            if (hit.has(f) || Math.abs(f.x - car.position.x) > half || Math.abs(f.z - z) > 0.7 * u || f.y > 1 * u) continue;
+            hit.add(f);
+            this.hurtFighter(f, 18, dir, true);
+          }
+          for (const e of g.enemies) {
+            if (hit.has(e) || e.hp <= 0 || ['dead', 'enter', 'down', 'air', 'thrown'].includes(e.state) || e.y > 1 * u) continue;
+            if (Math.abs(e.x - car.position.x) > half || Math.abs(e.z - z) > 0.7 * u) continue;
+            hit.add(e);
+            this.damage(e, e.isBoss ? 40 : 45, dir, { knock: true, hazard: true });
+            this.popMark(new THREE.Vector3(e.x, 2 * u, e.z), '巻き込み！', 'gold');
+            g.score += 300;
+          }
+          if (Math.abs(car.position.x - g.camX) > hw + 4 * u && t > 1.6) {
+            this.fadeOut(car, 0);
+            return false;
+          }
+          return true;
+        },
+      });
+    } else if (kind === 'crate') {
+      // crates from a crane: a shadow grows, then it drops
+      const spots = [[tgt.x, tgt.z], [g.camX + rand(-hw * 0.7, hw * 0.7), rand(-1.8, 1.8) * u]];
+      if (Math.random() < 0.5) spots.push([tgt.x + rand(-2, 2) * u, clamp(tgt.z + rand(-1, 1) * u, -2 * u, 2 * u)]);
+      for (const [x, z] of spots) this.dropCrate(x, z);
+    } else if (kind === 'vent') {
+      // steam / flames / fireworks burst from glowing spots on the floor
+      const spots = [[tgt.x, tgt.z]];
+      for (let i = 0; i < 3; i++) spots.push([g.camX + rand(-hw * 0.8, hw * 0.8), rand(-2, 2) * u]);
+      for (const [x, z] of spots) this.burst(x, z);
+    }
+  }
+
+  dropCrate(x, z) {
+    const g = this.g;
+    const u = g.u;
+    const warn = this.warnCircle(x, z, 0.85 * u, 1.15);
+    let t = 0;
+    let box = null;
+    g.hz.push({
+      tick: (dt) => {
+        t += dt;
+        if (t < 0.8) return true;
+        if (!box) {
+          box = this.crateMesh();
+          box.position.set(x, 7 * u, z);
+          g.root.add(box);
+        }
+        box.position.y = Math.max(0, 7 * u * (1 - (t - 0.8) / 0.35));
+        if (t < 1.15) return true;
+        sfx.explode(0.5);
+        g.shake = Math.max(g.shake, 0.35);
+        this.ctx.fx.spark(new THREE.Vector3(x, 0.4 * u, z), 2, 'guard');
+        for (const f of this.fighters()) if (Math.hypot(f.x - x, (f.z - z) * 1.3) < 0.95 * u) this.hurtFighter(f, 15, Math.sign(f.x - x) || 1, true);
+        for (const e of g.enemies) {
+          if (e.hp <= 0 || ['dead', 'enter', 'air', 'thrown'].includes(e.state)) continue;
+          if (Math.hypot(e.x - x, (e.z - z) * 1.3) < 0.95 * u) {
+            this.damage(e, 30, Math.sign(e.x - x) || 1, { knock: true, hazard: true });
+            this.popMark(new THREE.Vector3(e.x, 2 * u, e.z), '巻き込み！', 'gold');
+            g.score += 300;
+          }
+        }
+        // some crates stay: smash them for goodies
+        if (Math.random() < 0.4 && g.drums.length < 40) g.drums.push({ obj: box, x, z, hp: 1, empty: true });
+        else this.fadeOut(box, 0.3);
+        this.fadeOut(warn, 0);
+        return false;
+      },
+    });
+  }
+
+  burst(x, z) {
+    const g = this.g;
+    const u = g.u;
+    const col = g.st.vent || 0xffffff;
+    const warn = this.warnCircle(x, z, 0.75 * u, 1.0, col);
+    let t = 0;
+    let pillar = null;
+    const hit = new Set();
+    g.hz.push({
+      tick: (dt) => {
+        t += dt;
+        if (t < 1.0) {
+          warn.material.opacity = 0.3 + (Math.floor(t * 10) % 2) * 0.35;
+          return true;
+        }
+        if (!pillar) {
+          this.fadeOut(warn, 0);
+          pillar = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.5 * u, 0.75 * u, 4 * u, 16, 1, true),
+            new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+          );
+          pillar.position.set(x, 2 * u, z);
+          g.root.add(pillar);
+          sfx.breath(0.9);
+          this.ctx.fx.spark(new THREE.Vector3(x, 1.5 * u, z), 2, 'counter');
+        }
+        const k = (t - 1.0) / 0.7;
+        pillar.scale.set(1 + k * 0.3, 0.3 + Math.min(1, k * 4) * 0.7, 1 + k * 0.3);
+        pillar.material.opacity = 0.7 * (1 - k);
+        for (const f of this.fighters()) {
+          if (hit.has(f) || Math.hypot(f.x - x, (f.z - z) * 1.3) > 0.8 * u) continue;
+          hit.add(f);
+          this.hurtFighter(f, 12, Math.sign(f.x - x) || 1, true);
+        }
+        for (const e of g.enemies) {
+          if (hit.has(e) || e.hp <= 0 || ['dead', 'enter', 'down', 'air', 'thrown'].includes(e.state)) continue;
+          if (Math.hypot(e.x - x, (e.z - z) * 1.3) > 0.8 * u) continue;
+          hit.add(e);
+          this.damage(e, 22, Math.sign(e.x - x) || 1, { knock: true, hazard: true });
+          this.popMark(new THREE.Vector3(e.x, 2 * u, e.z), '巻き込み！', 'gold');
+          g.score += 300;
+        }
+        if (k >= 1) {
+          this.fadeOut(pillar, 0);
+          return false;
+        }
+        return true;
+      },
+    });
+  }
+
+  warnCircle(x, z, r, life, color = 0xff3030) {
+    const g = this.g;
+    const m = new THREE.Mesh(new THREE.CircleGeometry(r, 28), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.45, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(x, 0.05 * g.u, z);
+    g.root.add(m);
+    if (life) {
+      let t = 0;
+      m.scale.setScalar(0.3);
+      g.hz.push({
+        keep: true,
+        tick: (dt) => {
+          if (!m.parent) return false;
+          t += dt;
+          m.scale.setScalar(0.3 + 0.7 * Math.min(1, t / life));
+          if (t > life + 0.6) {
+            this.fadeOut(m, 0);
+            return false;
+          }
+          return true;
+        },
+      });
+    }
+    return m;
+  }
+
+  warnLane(z, hw) {
+    const g = this.g;
+    const u = g.u;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2 + 4 * u, 1.3 * u), new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: 0.4, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(g.camX, 0.05 * u, z);
+    g.root.add(m);
+    return m;
+  }
+
+  fadeOut(m, delay = 0.25) {
+    if (!m) return;
+    const g = this.g;
+    const kill = () => {
+      if (!m.parent) return;
+      m.parent.remove(m);
+      m.traverse((o) => {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) o.material.dispose();
+      });
+    };
+    if (!delay) return kill();
+    let t = 0;
+    g.hz.push({
+      keep: true,
+      tick: (dt) => {
+        t += dt;
+        if (t >= delay) {
+          kill();
+          return false;
+        }
+        m.traverse((o) => o.material && ((o.material.transparent = true), (o.material.opacity = 1 - t / delay)));
+        return true;
+      },
+    });
+  }
+
+  crateMesh() {
+    const u = this.g.u;
+    const g = new THREE.Group();
+    const tex = canvasTex(64, 64, (c, w, h) => {
+      c.fillStyle = '#a0763a';
+      c.fillRect(0, 0, w, h);
+      c.strokeStyle = '#5a3a18';
+      c.lineWidth = 6;
+      c.strokeRect(3, 3, w - 6, h - 6);
+      c.beginPath();
+      c.moveTo(3, 3);
+      c.lineTo(w - 3, h - 3);
+      c.stroke();
+    });
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 0.8), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }));
+    m.position.y = 0.4;
+    g.add(m);
+    g.scale.setScalar(u);
+    return g;
+  }
+
+  addCrate(x, z, o = {}) {
+    const g = this.g;
+    const obj = this.crateMesh();
+    obj.position.set(x, 0, z);
+    g.root.add(obj);
+    const d = { obj, x, z, hp: 1, ...o };
+    g.drums.push(d);
+    return d;
+  }
+
+  vehicleMesh(v) {
+    const g = this.g;
+    const u = g.u;
+    const len = v.len || 2.4;
+    const car = new THREE.Group();
+    const paint = new THREE.MeshStandardMaterial({ color: v.color, metalness: 0.4, roughness: 0.4 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.8 });
+    const glass = new THREE.MeshStandardMaterial({ color: 0x88c8ff, metalness: 0.5, roughness: 0.1 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(len, 0.7, 1.1), paint);
+    body.position.y = 0.6;
+    car.add(body);
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(Math.min(1.2, len * 0.45), 0.6, 1.0), glass);
+    cab.position.set(len * 0.22, 1.2, 0);
+    car.add(cab);
+    for (const sx of [-0.35, 0.35]) for (const sz of [-0.5, 0.5]) {
+      const w = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.18, 14), dark);
+      w.rotation.x = Math.PI / 2;
+      w.position.set(sx * len, 0.25, sz);
+      car.add(w);
+    }
+    const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.18, 0.8), new THREE.MeshStandardMaterial({ color: 0xfff0b0, emissive: 0xfff0b0, emissiveIntensity: 2 }));
+    lamp.position.set(len / 2 + 0.02, 0.7, 0);
+    car.add(lamp);
+    car.scale.setScalar(u);
+    g.root.add(car);
+    return car;
+  }
+
+  wallMesh() {
+    const g = this.g;
+    const u = g.u;
+    const w = new THREE.Group();
+    const tex = canvasTex(64, 64, (c, cw, ch) => {
+      for (let i = -ch; i < cw + ch; i += 16) {
+        c.fillStyle = (i / 16) % 2 ? '#e0b020' : '#202020';
+        c.beginPath();
+        c.moveTo(i, 0);
+        c.lineTo(i + 8, 0);
+        c.lineTo(i + 8 - ch, ch);
+        c.lineTo(i - ch, ch);
+        c.fill();
+      }
+    });
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(1, 6);
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(0.6 * u, 6 * u, 6 * u), new THREE.MeshStandardMaterial({ map: tex, metalness: 0.5 }));
+    slab.position.set(-0.3 * u, 3 * u, 0);
+    w.add(slab);
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.2 * u, 6 * u), new THREE.MeshBasicMaterial({ color: 0xff3020, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false }));
+    glow.rotation.x = -Math.PI / 2;
+    glow.position.set(0.5 * u, 0.06 * u, 0);
+    w.add(glow);
+    g.root.add(w);
+    return w;
+  }
+
+  beltMesh(x0, x1, speed) {
+    const g = this.g;
+    const u = g.u;
+    const tex = canvasTex(64, 64, (c, w, h) => {
+      c.fillStyle = '#2a2a30';
+      c.fillRect(0, 0, w, h);
+      c.fillStyle = '#e0b020';
+      for (let i = 0; i < 2; i++) {
+        c.beginPath();
+        const ox = i * 32 + (speed > 0 ? 0 : 20);
+        const d = speed > 0 ? 1 : -1;
+        c.moveTo(ox + 6 - d * 4, 16);
+        c.lineTo(ox + 6 + d * 8, 32);
+        c.lineTo(ox + 6 - d * 4, 48);
+        c.lineTo(ox + 6 - d * 4 + d * 6, 48);
+        c.lineTo(ox + 6 + d * 14, 32);
+        c.lineTo(ox + 6 - d * 4 + d * 6, 16);
+        c.fill();
+      }
+    });
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set((x1 - x0) / (2 * u), 1);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.06 * u, 4.8 * u), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 }));
+    m.position.set((x0 + x1) / 2, 0.03 * u, 0);
+    g.root.add(m);
+    return { x0, x1, speed, tex, mesh: m };
+  }
+
+  bottle(pos) {
+    const g = this.g;
+    const u = g.u;
+    const obj = new THREE.Group();
+    const glass = new THREE.MeshStandardMaterial({ color: 0x3aa050, transparent: true, opacity: 0.85, roughness: 0.2 });
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.32, 10), glass);
+    obj.add(b);
+    const n = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.06, 0.14, 8), glass);
+    n.position.y = 0.22;
+    obj.add(n);
+    obj.scale.setScalar(u);
+    obj.position.copy(pos);
+    g.root.add(obj);
+    return {
+      obj,
+      remove: () => {
+        this.ctx.fx.spark(obj.position.clone(), 1, 'guard');
+        sfx.guard();
+        obj.parent && obj.parent.remove(obj);
+      },
+    };
+  }
+
+  evText(t) {
+    let el = document.getElementById('bs-ev');
+    if (!t) {
+      if (el) el.remove();
+      return;
+    }
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'bs-ev';
+      el.style.cssText = 'position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:60;padding:6px 16px;border-radius:999px;background:rgba(20,10,30,.78);color:#ffe070;font:bold 18px sans-serif;pointer-events:none;border:2px solid #ffb020;white-space:nowrap';
+      document.body.append(el);
+    }
+    el.textContent = t;
+  }
+
   // ----- items -----
   breakDrum(d) {
     const g = this.g;
@@ -2157,6 +2939,13 @@ export class Brawler {
     d.obj.visible = false;
     sfx.explode(0.6);
     this.ctx.fx.spark(new THREE.Vector3(d.x, 0.5 * g.u, d.z), 3, 'guard');
+    if (d.bonus) {
+      g.score += 500;
+      this.popMark(new THREE.Vector3(d.x, 1.4 * g.u, d.z), '+500', 'gold');
+      if (g.bonus) g.bonus.left--;
+      return;
+    }
+    if (d.empty && Math.random() < 0.5) return;
     const r = Math.random();
     const kind = r < 0.4 ? 'meat' : r < 0.65 ? 'apple' : r < 0.85 ? 'money' : 'pipe';
     this.addItem(kind, d.x, d.z);

@@ -4765,7 +4765,7 @@ if (bridge && bridge.onViewerReady) bridge.onViewerReady();
       }
       if (kind === 'brawl') {
         const base = BRAWL_STAGES[0];
-        const i = slot(BRAWL_STAGES, { ...base, ...(o.stage || {}), id: 'hi', hiSlot: true });
+        const i = slot(BRAWL_STAGES, { ...base, vehicle: null, level: o.level ?? 3, ...(o.stage || {}), id: 'hi', hiSlot: true });
         BRAWL_STORY[i] = { intro: o.intro || [], preBoss: o.preBoss || [], outro: o.outro || [] };
         let buddy = null;
         if (o.buddy && E.pbuf) {
