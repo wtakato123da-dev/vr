@@ -100,6 +100,13 @@ const SPECIALS = {
   ],
 };
 const STAR_EXP = [0, 10, 26];
+// dash attacks level up on their own: land them to grow them (👟1..3)
+const DASH = [
+  { name: 'ダッシュキック', m: BM.dashkick, dur: 0.7, t: 0.3, dmg: 14, range: 1.5, knock: true, advance: 3.2, dash: 1 },
+  { name: '疾風キック', m: BM.dashkick, dur: 0.75, multi: [0.2, 0.42], dmg: 11, range: 1.7, knock: true, advance: 4.2, dash: 2, trail: 0x80c0ff },
+  { name: '烈風・突進脚', m: BM.dashkick, dur: 0.85, multi: [0.14, 0.28, 0.42, 0.58], dmg: 9, range: 1.9, knock: true, advance: 5.4, dash: 3, trail: 0xffb030, blast: true, ring: 2 },
+];
+const DASH_EXP = [0, 6, 16];
 
 // ---------- stages ----------
 // A section can be more than "beat everyone up" (so a stage never feels the same all the way through):
@@ -742,7 +749,7 @@ export class Brawler {
   newFighter(kind, x, z) {
     return {
       kind, x, z, y: 0, vy: 0, facing: 1, hp: 100, state: 'idle', t: 0, act: null, combo: 0, comboT: 0, invuln: 2, weapon: null, run: false,
-      grab: null, knees: 0, grabT: 0, pushV: 0, jumpVX: 0, airAtk: false, queued: null, motion: null, sp: 100, star: 1, starExp: 0, mash: 0, backAlt: 0, cd: 0,
+      grab: null, knees: 0, grabT: 0, pushV: 0, jumpVX: 0, airAtk: false, queued: null, motion: null, sp: 100, star: 1, starExp: 0, dashLv: 1, dashExp: 0, mash: 0, backAlt: 0, cd: 0,
     };
   }
 
@@ -769,7 +776,7 @@ export class Brawler {
       pools: L.pools || {}, bossModel: L.boss, poolUsed: new Set(), talk: null, shake: 0,
       hz: [], hzT: 0, tossCd: 0, bonus: null, wall: null, belts: [], spin: [], guardSayT: 0,
     });
-    if (keep) Object.assign(g.p, { star: keep.star, starExp: keep.starExp });
+    if (keep) Object.assign(g.p, { star: keep.star, starExp: keep.starExp, dashLv: keep.dashLv || 1, dashExp: keep.dashExp || 0 });
     if (L.buddy && L.buddy.vrm) {
       const b = (g.b = this.newFighter('buddy', 1 * u, -0.8 * u));
       b.partner = L.buddy;
@@ -942,7 +949,7 @@ export class Brawler {
     $('bs-again').addEventListener('click', () => this.start(this.g ? this.g.stageIdx : this.opts.stage));
     $('bs-next').addEventListener('click', () => {
       const g = this.g;
-      const keep = g ? { lives: g.lives, score: g.score, star: g.p.star, starExp: g.p.starExp, buddyStar: g.b && g.b.star } : null;
+      const keep = g ? { lives: g.lives, score: g.score, star: g.p.star, starExp: g.p.starExp, dashLv: g.p.dashLv, dashExp: g.p.dashExp, buddyStar: g.b && g.b.star } : null;
       this.start(Math.min(BRAWL_STAGES.length - 1, (g ? g.stageIdx : 0) + 1), keep);
     });
     $('bs-end').addEventListener('click', () => this.stop());
@@ -1059,7 +1066,7 @@ export class Brawler {
     $('bs-spgauge').style.width = `${p.sp}%`;
     $('bs-spgauge').classList.toggle('full', p.sp >= 100);
     $('bs-sp').classList.toggle('ready', p.sp >= 100);
-    $('bs-stars').textContent = '★'.repeat(p.star) + '☆'.repeat(3 - p.star);
+    $('bs-stars').textContent = '★'.repeat(p.star) + '☆'.repeat(3 - p.star) + ` 👟${p.dashLv}`;
     $('bs-lives').textContent = '♥'.repeat(Math.max(0, g.lives));
     $('bs-score').textContent = g.score.toLocaleString();
     $('bs-weapon').textContent = p.weapon ? `🔧 鉄パイプ ×${p.weapon.uses}` : '';
@@ -1148,7 +1155,10 @@ export class Brawler {
     }
     if (f.run) {
       f.run = false;
-      return this.doMove(f, MOVES.dashKick);
+      const mv = DASH[clamp(f.dashLv || 1, 1, 3) - 1];
+      if (mv.dash >= 3) f.invuln = Math.max(f.invuln, mv.dur * 0.8);
+      if (mv.dash >= 2) this.popMark(new THREE.Vector3(f.x, 2.3 * g.u, f.z), `👟${mv.dash} ${mv.name}`, 'sp');
+      return this.doMove(f, mv);
     }
     // someone right behind you and nobody in front: hit backwards
     const lane = (e) => Math.abs(e.z - f.z) < 0.5 * u && !['down', 'air', 'thrown'].includes(e.state);
@@ -1216,6 +1226,18 @@ export class Brawler {
     }
     if (f.kind === 'buddy') this.fighterSay(f, pick(BUDDY_LINES.special), 1.2);
     this.renderHUD();
+  }
+
+  gainDash(f, n) {
+    if ((f.dashLv || 1) >= 3) return;
+    f.dashExp = (f.dashExp || 0) + n;
+    if (f.dashExp >= DASH_EXP[f.dashLv]) {
+      f.dashLv++;
+      sfx.levelUp();
+      this.popMark(new THREE.Vector3(f.x, 2.6 * this.g.u, f.z), `👟 ダッシュ Lv${f.dashLv}「${DASH[f.dashLv - 1].name}」！`, 'gold');
+      if (f.kind === 'player') this.say(f.dashLv >= 3 ? '足が風になった！' : 'ダッシュが速くなった！', 1.6);
+      this.renderHUD();
+    }
   }
 
   gainStar(f, n) {
@@ -1374,7 +1396,11 @@ export class Brawler {
       const A = f.act;
       A.t += dt;
       const mv = A.move;
-      if (mv.advance && A.t < mv.dur * 0.7) f.x += f.facing * mv.advance * u * dt;
+      if (mv.advance && A.t < mv.dur * 0.7) {
+        f.x += f.facing * mv.advance * u * dt;
+        // the stronger dashes leave a streak behind
+        if (mv.trail && Math.floor(A.t * 30) !== Math.floor((A.t - dt) * 30)) this.ctx.fx.spark(new THREE.Vector3(f.x - f.facing * 0.4 * u, 0.5 * u + Math.random() * 0.6 * u, f.z), 1, mv.dash >= 3 ? 'counter' : 'guard');
+      }
       if (mv.rise) f.y = Math.max(0, Math.sin(clamp01(A.t / mv.dur) * Math.PI) * 0.8 * u);
       this.checkHits(f, A);
       if (A.t >= mv.dur) {
@@ -1596,7 +1622,14 @@ export class Brawler {
         if (!inRange || Math.abs(e.y - f.y) > 1.2 * u) continue;
         any = true;
         const last = !mv.multi || hi === times.length - 1;
-        this.damage(e, mv.dmg, mv.around ? Math.sign(e.x - f.x) || f.facing : dirF, { knock: mv.knock && last, special: A.special }, f);
+        this.damage(e, mv.dmg, mv.around ? Math.sign(e.x - f.x) || f.facing : dirF, { knock: mv.knock && last, special: A.special, noPush: !!mv.dash && !last }, f);
+        if (mv.dash) {
+          A.dashHit = A.dashHit || new Set();
+          if (!A.dashHit.has(e)) {
+            A.dashHit.add(e);
+            this.gainDash(f, 1);
+          }
+        }
       }
       if (mv.ring && hi === times.length - 1) this.ringFx(f, mv.range * u, mv.ring);
       if (mv.blast && hi === times.length - 1) {
