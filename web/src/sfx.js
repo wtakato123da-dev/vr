@@ -51,9 +51,9 @@ export async function decodeSound(arrayBuffer) {
 }
 // bundled CC0 recordings (used when the player has not chosen their own sound)
 const builtin = new Map();
-let builtinOn = true;
+let builtinOn = false;
 try {
-  builtinOn = localStorage.getItem('vrmviewer.sfxBuiltin') !== '0';
+  builtinOn = localStorage.getItem('vrmviewer.sfxBuiltin') === '1'; // synthesized sounds by default
 } catch {
   /* ignore */
 }
