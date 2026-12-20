@@ -1,6 +1,7 @@
 // 👊 ベルトスクロール・アクション: walk right through the streets and beat up the gang, with a partner.
 // Side view with a depth band (x = along the street, z = depth). Sizes are in u = hip height / 0.9.
 import * as THREE from 'three';
+import { clone as skelClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { sfx, unlockAudio, isMuted, setMuted } from './sfx.js';
 import { music } from './music.js';
 import { BATTLE_MOTIONS as BM, FG } from './actions.js';
@@ -99,6 +100,53 @@ const SPECIALS = {
     { name: '真・気功波', m: FG.super, dur: 1.9, beam: [0.6, 0.75, 0.9, 1.05, 1.2, 1.35], dmg: 12, range: 11, cutin: true },
   ],
 };
+// 流派 (style): which specials you get. kenpo = the classic set above.
+//   stun: enemies freeze in place (s) · freeze: frozen solid, the next hit shatters for double damage
+//   bolts: lightning strikes ahead · ice: icicles along the ground · wall: an ice wall that stops projectiles
+//   clone: shadow copies on the next lanes copy your attacks · blink: warp behind enemies and strike
+const STYLES = {
+  kenpo: { name: '拳法', icon: '👊', desc: 'バランス型。回転蹴りと、気の弾・ビーム', around: SPECIALS.around, forward: SPECIALS.forward },
+  rai: {
+    name: '雷', icon: '⚡', desc: '敵をしびれさせて止める。前方は突進と落雷',
+    around: [
+      { name: '放電', m: BM.special, dur: 0.8, multi: [0.3, 0.5], dmg: 8, range: 2.1, around: true, stun: 1.6, ring: 1, ringColor: 0xffe040, spark: 'rai' },
+      { name: '大放電', m: BM.special, dur: 0.9, multi: [0.25, 0.45, 0.65], dmg: 9, range: 2.7, around: true, stun: 2.0, ring: 2, ringColor: 0xffe040, spark: 'rai' },
+      { name: '雷神陣', m: BM.special, dur: 1.1, multi: [0.2, 0.4, 0.6, 0.85], dmg: 11, range: 3.3, around: true, stun: 2.4, ring: 2, ringColor: 0xfff080, spark: 'rai', boltsAround: 0.5, blast: true },
+    ],
+    forward: [
+      { name: '稲妻突き', m: BM.dashkick, dur: 0.7, multi: [0.15, 0.35], dmg: 10, range: 1.6, reachBack: 1.6, advance: 6, stun: 1.2, trail: 0xffe040, spark: 'rai' },
+      { name: '迅雷突き', m: BM.dashkick, dur: 0.8, multi: [0.12, 0.3, 0.48], dmg: 10, range: 1.8, reachBack: 2.4, advance: 8.5, stun: 1.5, trail: 0xffe040, spark: 'rai' },
+      { name: '三連落雷', m: FG.fireball, dur: 1.3, dmg: 0, range: 0, bolts: [[0.35, 2.2], [0.6, 4.2], [0.85, 6.2]], boltDmg: 24, cutin: true },
+    ],
+  },
+  kori: {
+    name: '氷', icon: '❄', desc: '凍らせてから殴ると砕けて大ダメージ。氷の壁で飛び道具も防ぐ',
+    around: [
+      { name: '冷気の輪', m: BM.special, dur: 0.8, multi: [0.35], dmg: 6, range: 2.1, around: true, freeze: 2.2, ring: 1, ringColor: 0x80e0ff },
+      { name: '氷結陣', m: BM.special, dur: 0.9, multi: [0.3, 0.55], dmg: 7, range: 2.7, around: true, freeze: 2.8, ring: 2, ringColor: 0x80e0ff },
+      { name: '氷華繚乱', m: BM.special, dur: 1.1, multi: [0.25, 0.5, 0.8], dmg: 8, range: 3.3, around: true, freeze: 3.4, ring: 2, ringColor: 0xc0f4ff, blast: true },
+    ],
+    forward: [
+      { name: '氷柱走り', m: FG.fireball, dur: 0.8, dmg: 0, range: 0, ice: { t: 0.3, lanes: [0], dmg: 12, freeze: 2.4 } },
+      { name: '氷柱三連', m: FG.fireball, dur: 0.85, dmg: 0, range: 0, ice: { t: 0.3, lanes: [-0.9, 0, 0.9], dmg: 12, freeze: 2.8 } },
+      { name: '氷壁・氷柱', m: FG.super, dur: 1.2, dmg: 0, range: 0, ice: { t: 0.55, lanes: [-0.9, 0, 0.9], dmg: 14, freeze: 3.2 }, wall: 6, cutin: true },
+    ],
+  },
+  kage: {
+    name: '影', icon: '🌙', desc: '分身がとなりの列で同じ攻撃。瞬間移動で敵の背後をとる（タテガードに強い）',
+    around: [
+      { name: '分身', m: BM.guard, dur: 0.6, dmg: 0, range: 0, clone: { n: 1, dur: 7 } },
+      { name: '二重分身', m: BM.guard, dur: 0.6, dmg: 0, range: 0, clone: { n: 2, dur: 8 } },
+      { name: '影分身・極', m: BM.guard, dur: 0.7, dmg: 0, range: 0, clone: { n: 2, dur: 11, power: 0.8 } },
+    ],
+    forward: [
+      { name: '瞬身', m: FG.st_HK, dur: 0.6, dmg: 0, range: 0, blink: [0.12], blinkDmg: 18 },
+      { name: '瞬身・二連', m: FG.st_HK, dur: 0.9, dmg: 0, range: 0, blink: [0.12, 0.45], blinkDmg: 16 },
+      { name: '影渡り', m: FG.st_HK, dur: 1.5, dmg: 0, range: 0, blink: [0.15, 0.45, 0.75, 1.05], blinkDmg: 16, cutin: true },
+    ],
+  },
+};
+export const BRAWL_STYLES = Object.entries(STYLES).map(([id, st]) => ({ id, name: st.name, icon: st.icon, desc: st.desc }));
 const STAR_EXP = [0, 10, 26];
 // dash attacks level up on their own: land them to grow them (👟1..3)
 const DASH = [
@@ -689,6 +737,17 @@ export class Brawler {
         b.onclick = () => ((this.opts.stage = i), render());
         sb.append(b);
       });
+      const sty = $('bs-styles');
+      if (sty) {
+        sty.innerHTML = '';
+        for (const [id, S] of Object.entries(STYLES)) {
+          const b = document.createElement('button');
+          b.className = 'sh-ch' + ((this.opts.style || 'kenpo') === id ? ' active' : '');
+          b.textContent = `${S.icon} ${S.name}　${S.desc}`;
+          b.onclick = () => ((this.opts.style = id), render());
+          sty.append(b);
+        }
+      }
       row('bs-buddylist', 'buddy', null, '🙅', 'ひとりで');
       for (const [t] of TYPES) row(`bs-type-${t}`, null, t);
       row('bs-bosslist', 'boss', null);
@@ -776,6 +835,7 @@ export class Brawler {
       pools: L.pools || {}, bossModel: L.boss, poolUsed: new Set(), talk: null, shake: 0,
       hz: [], hzT: 0, tossCd: 0, bonus: null, wall: null, belts: [], spin: [], guardSayT: 0,
     });
+    g.p.style = STYLES[this.opts.style] ? this.opts.style : 'kenpo';
     if (keep) Object.assign(g.p, { star: keep.star, starExp: keep.starExp, dashLv: keep.dashLv || 1, dashExp: keep.dashExp || 0 });
     if (L.buddy && L.buddy.vrm) {
       const b = (g.b = this.newFighter('buddy', 1 * u, -0.8 * u));
@@ -878,6 +938,7 @@ export class Brawler {
     });
     for (const pr of g.projectiles) pr.ball.remove();
     for (const pr of g.shots) pr.ball.remove();
+    for (const f of [g.p, g.b]) if (f) this.dropClones(f);
     this.ctx.fx.clear();
     $('bs-marks').innerHTML = '';
     $('sh-talk').hidden = true;
@@ -1066,7 +1127,7 @@ export class Brawler {
     $('bs-spgauge').style.width = `${p.sp}%`;
     $('bs-spgauge').classList.toggle('full', p.sp >= 100);
     $('bs-sp').classList.toggle('ready', p.sp >= 100);
-    $('bs-stars').textContent = '★'.repeat(p.star) + '☆'.repeat(3 - p.star) + ` 👟${p.dashLv}`;
+    $('bs-stars').textContent = '★'.repeat(p.star) + '☆'.repeat(3 - p.star) + ` 👟${p.dashLv} ${(STYLES[p.style] || STYLES.kenpo).icon}`;
     $('bs-lives').textContent = '♥'.repeat(Math.max(0, g.lives));
     $('bs-score').textContent = g.score.toLocaleString();
     $('bs-weapon').textContent = p.weapon ? `🔧 鉄パイプ ×${p.weapon.uses}` : '';
@@ -1208,7 +1269,7 @@ export class Brawler {
     const g = this.g;
     if (!(this.canAct(f) || (f.state === 'attack' && !f.act.special)) || f.state === 'grab') return;
     const lv = clamp(f.star, 1, 3);
-    const mv = SPECIALS[forward ? 'forward' : 'around'][lv - 1];
+    const mv = (STYLES[f.style] || STYLES.kenpo)[forward ? 'forward' : 'around'][lv - 1];
     if (f.sp >= 100) f.sp = 0;
     else {
       if (f.hp <= 9) return;
@@ -1334,6 +1395,7 @@ export class Brawler {
     }
     this.updateSections(dt);
     this.updateEvents(dt);
+    this.updateStyle(dt);
     this.updateEnemies(dt);
     this.updateProjectiles(dt);
     this.updateItems(dt);
@@ -1579,6 +1641,7 @@ export class Brawler {
     const g = this.g;
     const u = g.u;
     const mv = A.move;
+    this.styleHooks(f, A);
     // projectile / beam specials
     if (mv.ball && A.t >= mv.ball && !A.ballDone) {
       A.ballDone = true;
@@ -1618,11 +1681,12 @@ export class Brawler {
         if (e.hp <= 0 || e.invuln > 0 || ['down', 'thrown', 'dead', 'enter'].includes(e.state)) continue;
         const dx = (e.x - f.x) * dirF;
         const dz = Math.abs(e.z - f.z);
-        const inRange = mv.around ? Math.hypot(e.x - f.x, e.z - f.z) < mv.range * u : dx > -0.2 * u && dx < mv.range * u * (e.isBoss ? 1.1 : 1) && dz < 0.5 * u;
+        const inRange = mv.around ? Math.hypot(e.x - f.x, e.z - f.z) < mv.range * u : dx > -(mv.reachBack || 0.2) * u && dx < mv.range * u * (e.isBoss ? 1.1 : 1) && dz < 0.5 * u;
         if (!inRange || Math.abs(e.y - f.y) > 1.2 * u) continue;
         any = true;
         const last = !mv.multi || hi === times.length - 1;
-        this.damage(e, mv.dmg, mv.around ? Math.sign(e.x - f.x) || f.facing : dirF, { knock: mv.knock && last, special: A.special, noPush: !!mv.dash && !last }, f);
+        this.damage(e, mv.dmg, mv.around ? Math.sign(e.x - f.x) || f.facing : dirF, { knock: mv.knock && last, special: A.special, noPush: (!!mv.dash || !!mv.stun || !!mv.freeze) && !last, stun: mv.stun, freeze: mv.freeze }, f);
+        if (mv.spark === 'rai') this.ctx.fx.spark(new THREE.Vector3(e.x, 1.2 * u, e.z), 2, 'guard');
         if (mv.dash) {
           A.dashHit = A.dashHit || new Set();
           if (!A.dashHit.has(e)) {
@@ -1631,7 +1695,21 @@ export class Brawler {
           }
         }
       }
-      if (mv.ring && hi === times.length - 1) this.ringFx(f, mv.range * u, mv.ring);
+      // shadow copies on the next lanes repeat your normal attacks
+      if (f.clones && f.clones.length && !A.special && mv.dmg) {
+        for (const c of f.clones) {
+          const cz = f.z + c.dz;
+          for (const e of g.enemies) {
+            if (e.hp <= 0 || e.invuln > 0 || ['down', 'thrown', 'dead', 'enter'].includes(e.state)) continue;
+            const dx = (e.x - f.x) * dirF;
+            if (!(dx > -0.2 * u && dx < mv.range * u * 1.1 && Math.abs(e.z - cz) < 0.5 * u && Math.abs(e.z - f.z) >= 0.5 * u)) continue;
+            any = true;
+            this.damage(e, Math.round(mv.dmg * (f.clonePower || 0.6)), dirF, { knock: mv.knock && (!mv.multi || hi === times.length - 1) }, f);
+            this.ctx.fx.spark(new THREE.Vector3(e.x, 1.2 * u, e.z), 1, 'counter');
+          }
+        }
+      }
+      if (mv.ring && hi === times.length - 1) this.ringFx(f, mv.range * u, mv.ring, mv.ringColor);
       if (mv.blast && hi === times.length - 1) {
         this.ctx.fx.spark(new THREE.Vector3(f.x, 1 * u, f.z), 3, 'counter');
         g.shake = 1;
@@ -1659,11 +1737,11 @@ export class Brawler {
     });
   }
 
-  ringFx(f, r, level) {
+  ringFx(f, r, level, color) {
     const g = this.g;
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(0.2 * g.u, 0.45 * g.u, 40),
-      new THREE.MeshBasicMaterial({ color: level >= 2 ? 0xffb030 : 0x80c0ff, transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })
+      new THREE.MeshBasicMaterial({ color: color || (level >= 2 ? 0xffb030 : 0x80c0ff), transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })
     );
     ring.rotation.x = -Math.PI / 2;
     ring.position.set(f.x, 0.08 * g.u, f.z);
@@ -1699,6 +1777,15 @@ export class Brawler {
   damage(e, dmg, dir, o = {}, by = null) {
     const g = this.g;
     const u = g.u;
+    // frozen enemies shatter: double damage
+    if (e.frozen && !o.freeze && !o.stun) {
+      dmg = dmg * 2 + 6;
+      o = { ...o, knock: true };
+      this.unfreeze(e);
+      this.popMark(new THREE.Vector3(e.x, 2.2 * u, e.z), '砕けた！', 'gold');
+      this.ctx.fx.spark(new THREE.Vector3(e.x, 1.1 * u, e.z), 3, 'guard');
+      sfx.guard();
+    }
     // shields stop plain hits from the front: jump in, get behind it, throw it, or use a special
     if (e.def.shield && e.guardBreak <= 0 && !o.knock && !o.special && !o.hazard && !(by && by.weapon) && ['walk', 'idle', 'enter', 'hurt'].includes(e.state) && e.facing === -dir) {
       e.hp -= 1;
@@ -1745,11 +1832,270 @@ export class Brawler {
       e.facing = -dir;
       e.atk = null;
       if (e.partner) this.enemyMotion(e, BM.fight, true);
+      if ((o.stun || o.freeze) && e.hp > 0) {
+        e.state = 'stun';
+        e.stunT = (o.stun || o.freeze) * (e.isBoss ? 0.35 : 1);
+        e.pushV = 0;
+        if (o.freeze) this.freeze(e);
+        else this.popMark(new THREE.Vector3(e.x, 2.1 * u, e.z), 'しびれ！', 'gold');
+      }
     }
+  }
+
+  freeze(e) {
+    const g = this.g;
+    const u = g.u;
+    e.frozen = true;
+    if (!e.iceMesh) {
+      const h = 2 * u * (e.scale || 1);
+      e.iceMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(1 * u, h, 1 * u),
+        new THREE.MeshStandardMaterial({ color: 0xa8e8ff, transparent: true, opacity: 0.45, roughness: 0.1, metalness: 0.2, emissive: 0x3080a0, depthWrite: false })
+      );
+      e.iceMesh.position.set(e.x, h / 2, e.z);
+      g.root.add(e.iceMesh);
+      sfx.guard();
+    }
+  }
+
+  unfreeze(e) {
+    e.frozen = false;
+    if (e.iceMesh) {
+      this.fadeOut(e.iceMesh, 0);
+      e.iceMesh = null;
+    }
+    if (e.state === 'stun') {
+      e.state = 'walk';
+      e.stunT = 0;
+    }
+  }
+
+  // ----- style specials: lightning, ice, shadows -----
+  styleHooks(f, A) {
+    const g = this.g;
+    const u = g.u;
+    const mv = A.move;
+    if (mv.bolts)
+      mv.bolts.forEach(([t, d], i) => {
+        if (A.t < t || A.done.has('b' + i)) return;
+        A.done.add('b' + i);
+        this.bolt(f, f.x + f.facing * d * u, f.z, mv.boltDmg);
+      });
+    if (mv.boltsAround && A.t >= mv.boltsAround && !A.done.has('ba')) {
+      A.done.add('ba');
+      const near = g.enemies.filter((e) => e.hp > 0 && !['dead', 'enter'].includes(e.state) && Math.hypot(e.x - f.x, e.z - f.z) < 6 * u).slice(0, 4);
+      for (const e of near) this.bolt(f, e.x, e.z, 14);
+    }
+    if (mv.ice && A.t >= mv.ice.t && !A.done.has('ice')) {
+      A.done.add('ice');
+      for (const dz of mv.ice.lanes) {
+        const z = clamp(f.z + dz * u, -2.2 * u, 2.2 * u);
+        const pos = new THREE.Vector3(f.x + f.facing * 0.7 * u, 0.35 * u, z);
+        g.shots.push({ ball: this.icicle(pos, f.facing), x: pos.x, z, y: 0.35 * u, vx: f.facing * 7 * u, t: 0, dmg: mv.ice.dmg, freeze: mv.ice.freeze, hit: new Set(), owner: f });
+      }
+      sfx.whoosh(2);
+    }
+    if (mv.wall && A.t >= 0.3 && !A.done.has('wall')) {
+      A.done.add('wall');
+      this.iceWall(f, mv.wall);
+    }
+    if (mv.clone && !A.done.has('clone')) {
+      A.done.add('clone');
+      this.makeClones(f, mv.clone);
+    }
+    if (mv.blink)
+      mv.blink.forEach((t, i) => {
+        if (A.t < t || A.done.has('k' + i)) return;
+        A.done.add('k' + i);
+        A.blinked = A.blinked || new Set();
+        const cand = g.enemies.filter((e) => e.hp > 0 && !A.blinked.has(e) && !['dead', 'enter', 'down', 'air', 'thrown'].includes(e.state) && Math.abs(e.x - g.camX) < this.halfWidth());
+        cand.sort((a, b) => Math.abs(a.x - f.x) + Math.abs(a.z - f.z) - (Math.abs(b.x - f.x) + Math.abs(b.z - f.z)));
+        const e = cand[0];
+        this.ctx.fx.spark(new THREE.Vector3(f.x, 1.1 * u, f.z), 2, 'counter');
+        sfx.whoosh(2);
+        if (!e) {
+          if (i === 0) f.x += f.facing * 3 * u;
+          return;
+        }
+        A.blinked.add(e);
+        // appear right behind it, facing its back
+        const back = e.facing || 1;
+        f.x = e.x - back * 0.85 * u;
+        f.z = e.z;
+        f.facing = back;
+        this.setFMotion(f, fast(i % 2 ? FG.st_HP : FG.st_HK, 0.03), 0.03, true);
+        this.ctx.fx.spark(new THREE.Vector3(f.x, 1.1 * u, f.z), 2, 'counter');
+        this.damage(e, mv.blinkDmg, back, { knock: true, special: true }, f);
+        g.hitStop = Math.max(g.hitStop, 0.06);
+      });
+  }
+
+  bolt(f, x, z, dmg) {
+    const g = this.g;
+    const u = g.u;
+    const grp = new THREE.Group();
+    const mat = new THREE.MeshBasicMaterial({ color: 0xfff080, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
+    // a jagged bolt from the sky
+    let px = 0;
+    for (let k = 0; k < 6; k++) {
+      const nx = (Math.random() - 0.5) * 0.6 * u;
+      const y0 = 9 * u - k * 1.5 * u;
+      const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.07 * u, 0.07 * u, 1.6 * u, 6), mat);
+      seg.position.set((px + nx) / 2, y0 - 0.75 * u, 0);
+      seg.rotation.z = Math.atan2(nx - px, 1.5 * u);
+      grp.add(seg);
+      px = nx;
+    }
+    grp.position.set(x, 0, z);
+    g.root.add(grp);
+    this.fadeOut(grp, 0.35);
+    this.ctx.fx.spark(new THREE.Vector3(x, 0.4 * u, z), 3, 'counter');
+    sfx.explode(0.7);
+    g.shake = Math.max(g.shake, 0.5);
+    for (const e of g.enemies) {
+      if (e.hp <= 0 || ['dead', 'enter'].includes(e.state)) continue;
+      if (Math.abs(e.x - x) < 1.1 * u && Math.abs(e.z - z) < 1.2 * u) this.damage(e, dmg, Math.sign(e.x - f.x) || f.facing, { knock: true, special: true }, f);
+    }
+    for (const d of g.drums) if (!d.broken && Math.abs(d.x - x) < 1.1 * u && Math.abs(d.z - z) < 1.2 * u) this.breakDrum(d);
+  }
+
+  icicle(pos, dir) {
+    const g = this.g;
+    const u = g.u;
+    const obj = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.9, 8), new THREE.MeshStandardMaterial({ color: 0xc0f0ff, emissive: 0x3090c0, transparent: true, opacity: 0.85, roughness: 0.1 }));
+    obj.rotation.z = -dir * Math.PI / 2;
+    obj.scale.setScalar(u);
+    obj.position.copy(pos);
+    g.root.add(obj);
+    return {
+      obj,
+      remove: () => {
+        this.ctx.fx.spark(obj.position.clone(), 1, 'guard');
+        this.fadeOut(obj, 0);
+      },
+    };
+  }
+
+  iceWall(f, dur) {
+    const g = this.g;
+    const u = g.u;
+    if (g.iceWall) this.fadeOut(g.iceWall.mesh, 0);
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.5 * u, 2.4 * u, 4.8 * u), new THREE.MeshStandardMaterial({ color: 0xa8e8ff, transparent: true, opacity: 0.55, roughness: 0.05, emissive: 0x2070a0, depthWrite: false }));
+    const x = f.x + f.facing * 1.6 * u;
+    mesh.position.set(x, 1.2 * u, 0);
+    g.root.add(mesh);
+    g.iceWall = { x, t: dur, mesh };
+    sfx.guard();
+    this.popMark(new THREE.Vector3(x, 2.6 * u, 0), '氷の壁！', 'heal');
+  }
+
+  updateStyle(dt) {
+    const g = this.g;
+    const u = g.u;
+    // ice wall: stops enemy projectiles, freezes whoever walks into it
+    const W = g.iceWall;
+    if (W) {
+      W.t -= dt;
+      g.projectiles = g.projectiles.filter((pr) => {
+        if (Math.abs(pr.x - W.x) < 0.4 * u) {
+          pr.ball.remove();
+          return false;
+        }
+        return true;
+      });
+      for (const e of g.enemies) {
+        if (e.hp <= 0 || e.frozen || !['walk', 'idle', 'attack'].includes(e.state) || (e.wallCd || 0) > g.t) continue;
+        if (Math.abs(e.x - W.x) < 0.7 * u) {
+          e.wallCd = g.t + 3;
+          this.damage(e, 4, Math.sign(e.x - W.x) || 1, { freeze: 2, special: true }, g.p);
+        }
+      }
+      if (W.t <= 0) {
+        this.fadeOut(W.mesh, 0.4);
+        g.iceWall = null;
+      }
+    }
+    // ice blocks follow the frozen; stunned ones crackle
+    for (const e of g.enemies) {
+      if (e.iceMesh) e.iceMesh.position.set(e.x, e.iceMesh.position.y, e.z);
+      if (e.state === 'stun' && !e.frozen && Math.random() < dt * 6) this.ctx.fx.spark(new THREE.Vector3(e.x + rand(-0.3, 0.3) * u, rand(0.6, 1.8) * u, e.z), 1, 'guard');
+    }
+    // shadow copies mirror your pose on the next lanes
+    for (const f of this.fighters()) {
+      if (!f.clones || !f.clones.length) continue;
+      f.cloneT -= dt;
+      const src = f.kind === 'player' ? this.ctx.vrm() : f.partner.vrm;
+      if (f.cloneT <= 0 || !src) {
+        this.dropClones(f);
+        continue;
+      }
+      for (const c of f.clones) {
+        const n = Math.min(c.srcBones.length, c.bones.length);
+        for (let i = 0; i < n; i++) {
+          c.bones[i].position.copy(c.srcBones[i].position);
+          c.bones[i].quaternion.copy(c.srcBones[i].quaternion);
+          c.bones[i].scale.copy(c.srcBones[i].scale);
+        }
+        let z = f.z + c.dz;
+        if (z > 2.2 * u || z < -2.2 * u) z = f.z - c.dz;
+        c.obj.position.set(f.x - f.facing * 0.25 * u, f.y, z);
+        c.obj.rotation.copy(src.scene.rotation);
+        c.mat.opacity = 0.42 * Math.min(1, f.cloneT / 1) + Math.sin(g.t * 10) * 0.04;
+      }
+    }
+  }
+
+  makeClones(f, o) {
+    const g = this.g;
+    const u = g.u;
+    this.dropClones(f);
+    const src = f.kind === 'player' ? this.ctx.vrm() : f.partner && f.partner.vrm;
+    if (!src) return;
+    const lanes = o.n >= 2 ? [0.95, -0.95] : [f.z > 0 ? -0.95 : 0.95];
+    f.clones = [];
+    for (const dz of lanes) {
+      // the VRM look-at helper can't be cloned: lift it out while copying
+      const odd = [];
+      src.scene.traverse((o) => (o.type === 'VRMLookAtQuaternionProxy' || typeof o._applyToLookAt === 'function') && odd.push([o, o.parent]));
+      for (const [o, par] of odd) par.remove(o);
+      let obj;
+      try {
+        obj = skelClone(src.scene);
+      } finally {
+        for (const [o, par] of odd) par.add(o);
+      }
+      const mat = new THREE.MeshBasicMaterial({ color: 0x8a50ff, transparent: true, opacity: 0.42, depthWrite: false });
+      obj.traverse((m) => {
+        if (m.isMesh) {
+          m.material = Array.isArray(m.material) ? m.material.map(() => mat) : mat;
+          m.frustumCulled = false;
+        }
+      });
+      const bones = [];
+      const srcBones = [];
+      src.scene.traverse((b) => b.isBone && srcBones.push(b));
+      obj.traverse((b) => b.isBone && bones.push(b));
+      this.ctx.scene.add(obj);
+      f.clones.push({ obj, mat, bones, srcBones, dz: dz * u });
+      this.ctx.fx.spark(new THREE.Vector3(f.x, 1.1 * u, f.z + dz * u), 2, 'counter');
+    }
+    f.cloneT = o.dur;
+    f.clonePower = o.power || 0.6;
+    sfx.superFlash();
+  }
+
+  dropClones(f) {
+    if (!f.clones) return;
+    for (const c of f.clones) {
+      c.obj.parent && c.obj.parent.remove(c.obj);
+      c.mat.dispose();
+    }
+    f.clones = null;
   }
 
   knockDown(e, dir) {
     const g = this.g;
+    if (e.frozen) this.unfreeze(e);
     e.state = 'air';
     e.t = 0;
     e.vy = 4 * g.u;
@@ -2016,6 +2362,17 @@ export class Brawler {
           e.cd = Math.max(e.cd, 0.3);
           if (!e.partner) e.body.rotation.x = 0;
         }
+      } else if (e.state === 'stun') {
+        e.stunT -= dt;
+        if (!e.partner) {
+          e.body.rotation.z = e.frozen ? 0 : Math.sin(e.t * 40) * 0.05;
+        }
+        if (e.stunT <= 0) {
+          if (e.frozen) this.unfreeze(e);
+          e.state = 'walk';
+          e.cd = Math.max(e.cd, 0.4);
+          if (!e.partner) e.body.rotation.z = 0;
+        }
       } else if (e.state === 'grabbed') {
         if (!e.partner) e.body.rotation.x = -0.25;
         else this.enemyMotion(e, BM.fight);
@@ -2081,6 +2438,7 @@ export class Brawler {
       if (!['attack', 'walk', 'idle', 'enter'].includes(e.state)) e.token = false;
     }
     for (const e of g.enemies.filter((x) => x.remove)) {
+      if (e.iceMesh) this.unfreeze(e);
       if (e.partner) {
         e.partner.vrm.scene.visible = false; // (obj is the same scene)
         g.poolUsed.delete(e.partner);
@@ -2281,12 +2639,12 @@ export class Brawler {
     g.shots = g.shots.filter((pr) => {
       pr.t += dt;
       pr.x += pr.vx * dt;
-      pr.ball.obj.position.set(pr.x, 1.2 * u, pr.z);
+      pr.ball.obj.position.set(pr.x, pr.y ?? 1.2 * u, pr.z);
       for (const e of g.enemies) {
         if (pr.hit.has(e) || e.hp <= 0 || ['dead', 'enter', 'down'].includes(e.state)) continue;
         if (Math.abs(pr.x - e.x) < 0.6 * u && Math.abs(pr.z - e.z) < 0.6 * u) {
           pr.hit.add(e);
-          this.damage(e, pr.dmg, Math.sign(pr.vx), { knock: true, special: true }, pr.owner);
+          this.damage(e, pr.dmg, Math.sign(pr.vx), { knock: !pr.freeze, special: true, freeze: pr.freeze }, pr.owner);
         }
       }
       if (pr.t > 1.6) {
