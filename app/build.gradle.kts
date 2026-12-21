@@ -11,8 +11,8 @@ android {
         applicationId = "io.github.wtakato123dadev.vrmviewer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 75
-        versionName = "8.5"
+        versionCode = 76
+        versionName = "8.6"
     }
 
     // Fixed key committed to the repo so every CI build has the same signature

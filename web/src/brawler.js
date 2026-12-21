@@ -2432,6 +2432,19 @@ export class Brawler {
         if (e.t > 1.0) e.remove = true;
       }
       e.z = clamp(e.z, -2.2 * u, 2.2 * u);
+      // the closing wall shoves enemies along too
+      if (g.wall && e.hp > 0) e.x = Math.max(e.x, g.camX - this.halfWidth() + 0.6 * u);
+      // safety net: anyone stuck off screen for a while comes back in from the edge
+      if (e.hp > 0 && ['walk', 'idle'].includes(e.state) && Math.abs(e.x - g.camX) > this.halfWidth() + 0.3 * u) {
+        e.offT = (e.offT || 0) + dt;
+        if (e.offT > 2.5) {
+          const side = Math.sign(e.x - g.camX) || 1;
+          e.x = g.camX + side * (this.halfWidth() + 0.8 * u);
+          e.enterX = g.camX + side * (this.halfWidth() - 1.2 * u);
+          e.state = 'enter';
+          e.offT = 0;
+        }
+      } else e.offT = 0;
       e.obj.position.set(e.x, e.y, e.z);
       if (!(e.atk && e.atk.spinning)) e.obj.rotation.y = (e.rotBase || 0) + (e.facing > 0 ? Math.PI / 2 : -Math.PI / 2);
       if (e.partner) e.partner.update(dt, { lookTarget: null });
@@ -2914,7 +2927,9 @@ export class Brawler {
     // conveyor belts carry everyone standing on them
     for (const b of g.belts) {
       b.tex.offset.x -= (b.speed / (2 * u)) * dt;
-      const ents = [...this.fighters(), ...g.enemies.filter((e) => e.hp > 0 && e.state !== 'enter')];
+      const hwB = this.halfWidth();
+      // only what's on screen rides the belt (so nobody gets carried off for good)
+      const ents = [...this.fighters(), ...g.enemies.filter((e) => e.hp > 0 && e.state !== 'enter' && Math.abs(e.x - g.camX) < hwB - 0.5 * u)];
       for (const f of ents) if (f.x > b.x0 && f.x < b.x1 && f.y < 0.1 * u && f.z > -2.4 * u && f.z < 2.4 * u) f.x += b.speed * dt;
     }
     const sec = g.st.sections[g.section];
