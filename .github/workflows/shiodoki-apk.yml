@@ -46,7 +46,9 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: 潮時シティ APK
           prerelease: true
-          files: shiodoki-city.apk
+          files: |
+            shiodoki-city.apk
+            check/*.png
           body: |
             Android 用アプリです。スマホでこのページを開き、shiodoki-city.apk をダウンロードしてインストールしてください。
             新しい版はそのまま上書きでき、セーブデータは残ります。

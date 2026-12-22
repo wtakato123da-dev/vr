@@ -42,6 +42,7 @@ public class MainActivity extends ComponentActivity {
         web.setHapticFeedbackEnabled(false);
         web.setOnLongClickListener(v -> true);
         setContentView(web);
+        web.requestFocus(); // ゲームパッドとキーボードの入力を受け取る
         hideBars();
 
         WebSettings s = web.getSettings();
