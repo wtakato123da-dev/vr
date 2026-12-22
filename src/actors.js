@@ -119,7 +119,7 @@ export function stepCar(c, dt, g) {
   const ox = c.x, oz = c.z; c.x += c.vx * dt; c.z += c.vz * dt; const sp = Math.hypot(c.vx, c.vz) || 1, tip = t.L * .45;
   const ng = heightAt(c.x, c.z, c.y), tg = heightAt(c.x + c.vx / sp * tip, c.z + c.vz / sp * tip, c.y);
   if (ng - c.y > .75 || tg - c.y > 1.2) { c.x = ox; c.z = oz; g.crash?.(c, sp); c.vx *= -.3; c.vz *= -.3; }
-  const sd = shoreDist(c.x, c.z); if (c.z < -EDGE - 60) { const k = 1.5 * dt; c.vx += (Math.max(0, -390 - c.x) - Math.max(0, c.x - 360)) * k; c.vz += (Math.max(0, -1120 - c.z)) * k; } else if (sd > 150) { const k = (sd - 150) * 1.5 * dt; c.vx -= Math.sign(c.x) * k * (Math.abs(c.x) > EDGE ? 1 : 0); c.vz -= Math.sign(c.z) * k * (Math.abs(c.z) > EDGE ? 1 : 0); }
+  const sd = shoreDist(c.x, c.z); if (c.z < -EDGE - 60 && c.x < 430) { const k = 1.5 * dt; c.vx += (Math.max(0, -390 - c.x) - Math.max(0, c.x - 360)) * k; c.vz += (Math.max(0, -1120 - c.z)) * k; } else if (sd > 150) { const k = (sd - 150) * 1.5 * dt; c.vx -= Math.sign(c.x) * k * (Math.abs(c.x) > EDGE ? 1 : 0); c.vz -= Math.sign(c.z) * k * (Math.abs(c.z) > EDGE ? 1 : 0); }
   // 上下
   const gr = heightAt(c.x, c.z, c.y), base = floating ? Math.max(gr, g.tide - .12 + Math.sin(g.time * 2 + c.x) * .06) : gr;
   if (c.air <= 0) { const dy = base - c.y; if (dy < -.32 || (c.vy > 2.2 && dy < .02)) c.air = .001; else { c.vy = floating || t.boat ? 0 : clamp(dy / dt, -9, 12); c.y = base; } }

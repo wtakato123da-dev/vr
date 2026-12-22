@@ -29,11 +29,14 @@ export const ramps = [
   { x: 150, z: -301, dir: -Math.PI / 2, len: 13, w: 6, h: 2.8 },
 ];
 export const INDOOR = 2000; // これより東は店の中
-export const shoreDist = (x, z) => x > INDOOR ? 0 : Math.hypot(Math.max(Math.abs(x) - EDGE, 0), Math.max(Math.abs(z) - EDGE, 0));
-export const hook = { h: null, car: null, tune: null, rims: null }; // 隣町 (inaka.js) が地形と路面をつなぐ
+export const ISL = { x0: 560, x1: 1200, z0: -290, z1: 290 }; // 東の沖の島 (island.js)
+export const shoreDist = (x, z) => { if (x > INDOOR) return 0; const c = Math.hypot(Math.max(Math.abs(x) - EDGE, 0), Math.max(Math.abs(z) - EDGE, 0)); return x > 430 ? Math.min(c, Math.hypot(Math.max(ISL.x0 - x, x - ISL.x1, 0), Math.max(ISL.z0 - z, z - ISL.z1, 0))) : c; };
+export const hook = { h: null, car: null, tune: null, rims: null, air: null }; // 隣町 (inaka.js) が地形と路面をつなぐ
 export function heightAt(x, z, y = 0) {
   if (x > INDOOR) return 0;
   if (z < -EDGE && hook.h) { const v = hook.h(x, z, y); if (v !== null) return v; }
+  if (x > 300 && hook.air) { const v = hook.air(x, z, y); if (v !== null) return v; }
+  if (y > 5) { let r = -99; for (const s of near(x, z)) if (s.roof && s.y1 > r && x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1 && y > s.y1 - 1.6) r = s.y1; if (r > -99) return r; } // 屋上
   for (const d of decks) if (x > d.x0 && x < d.x1 && z > d.z0 && z < d.z1 && y > d.y - 1.6) return d.y;
   const s = shoreDist(x, z);
   let h = 0;
@@ -59,6 +62,7 @@ export function addSolid(x0, z0, x1, z1, y0 = -1, y1 = 99) {
     for (let b = Math.floor(z0 / CELL); b <= Math.floor(z1 / CELL); b++) {
       const k = key(a, b); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(s);
     }
+  return s;
 }
 const EMPTY = [];
 export const near = (x, z) => grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) || EMPTY;
@@ -278,8 +282,7 @@ export function buildWorld(scene, low) {
   const tints = { glass: ['#8fc3c9', '#c9d3d8', '#7da5b8', '#e2d8c8', '#a5b9a9'], flat: ['#f3e6cf', '#e9b79a', '#cfdcd6', '#f0d28f', '#d9cfc4', '#e8a48b', '#bcd0d6'], home: ['#f6ead4', '#dfc4a4', '#c5d6cf', '#f1c9b2', '#e7dfd2'] };
   function building(x0, z0, x1, z1, h, kind, face) {
     const col = pick(tints[kind]), shop = kind !== 'home' && face && R() < .8, g = .12, base = shop ? 3.6 : 0, us = 1 / 3.2;
-    addSolid(x0, z0, x1, z1);
-    h = Math.max(1, Math.round(h / 3.2)) * 3.2;
+    h = Math.max(1, Math.round(h / 3.2)) * 3.2; { const t = g + base + h, s = addSolid(x0, z0, x1, z1, -1, kind === 'home' ? t + (z1 - z0) * .3 : t + .7); if (kind !== 'home') s.roof = 1; }
     if (shop) {
       S.box(x0, g, z0, x1, g + base, z1, '#8b8279', 0, 'fbrl');
       const put = (len, fn) => { const n = Math.max(1, Math.round(len / 5)); for (let q = 0; q < n; q++) { const r = R() * 8 | 0; fn(q / n, (q + 1) / n, r); } };
@@ -324,13 +327,13 @@ export function buildWorld(scene, low) {
     if (k === '3,3') { // 潮時計塔の広場
       M.flat(x0 + 5, z0 + 5, x1 - 5, z1 - 5, .15, '#e2c7a3'); const cx = X + 36, cz = Z + 36;
       for (const [w, a, b, col] of [[7, 0, 5, '#8f4a37'], [5, 5, 44, '#f0e3cd'], [6, 44, 54, '#8f4a37'], [4, 54, 60, '#f0e3cd']]) S.box(cx - w, a, cz - w, cx + w, b, cz + w, col);
-      S.geo(new T.ConeGeometry(6, 14, 4, 1).rotateY(Math.PI / 4), '#1f7a80', cx, 67, cz); addSolid(cx - 7, cz - 7, cx + 7, cz + 7);
+      S.geo(new T.ConeGeometry(6, 14, 4, 1).rotateY(Math.PI / 4), '#1f7a80', cx, 67, cz); addSolid(cx - 7, cz - 7, cx + 7, cz + 7, -1, 74);
       for (let q = 0; q < 12; q++) { const t = q / 12 * 6.283; tree(cx + Math.cos(t) * 20, cz + Math.sin(t) * 20); } continue;
     }
     if (open) {
       if (k === '5,7') { // 観覧車
         M.flat(x0 + 4, z0 + 4, x1 - 4, z1 - 4, .15, '#e8b99a'); const cx = X + 36, cz = Z + 30;
-        for (const s of [-1, 1]) { S.geo(new T.CylinderGeometry(.5, .8, 27, 8).rotateZ(s * .32), '#f3ead8', cx + s * 4.3, 13, cz - 2.6); S.geo(new T.CylinderGeometry(.5, .8, 27, 8).rotateZ(s * .32), '#f3ead8', cx + s * 4.3, 13, cz + 2.6); addSolid(cx + s * 8.6 - 1, cz - 4, cx + s * 8.6 + 1, cz + 4); }
+        for (const s of [-1, 1]) { S.geo(new T.CylinderGeometry(.5, .8, 27, 8).rotateZ(s * .32), '#f3ead8', cx + s * 4.3, 13, cz - 2.6); S.geo(new T.CylinderGeometry(.5, .8, 27, 8).rotateZ(s * .32), '#f3ead8', cx + s * 4.3, 13, cz + 2.6); addSolid(cx + s * 8.6 - 1, cz - 4, cx + s * 8.6 + 1, cz + 4, -1, 27); }
         for (const q of [0, 1, 2]) { const x = x0 + 8 + q * 14; building(x, z0 + 6, x + 9, z0 + 11, 3, 'home', ''); }
       } else for (let q = 0; q < 9; q++) for (const z of [z0 + 8]) M.flat(x0 + 5 + q * 5.2, z, x0 + 5.2 + q * 5.2, z + 5, .15, W);
       continue;
@@ -338,7 +341,7 @@ export function buildWorld(scene, low) {
     const D = district(c, r), a0 = x0 + 6, b0 = z0 + 6, a1 = x1 - 6, b1 = z1 - 6;
     if (k === '6,3') { // 警備本部
       S.box(a0 + 4, .12, b0 + 2, a1 - 4, 7, b1 - 2, '#eef0ee', 0, 'fbrlt'); F.glass.box(a0 + 10, 7, b0 + 8, a1 - 8, 26, b1 - 8, '#e8edf0', 1 / 3.2, 'fbrl'); S.box(a0 + 9.6, 26, b0 + 7.6, a1 - 7.6, 27, b1 - 7.6, '#ef6c2f');
-      S.box(a0 + 3.8, 5, b0 + 1.8, a1 - 3.8, 6, b1 - 1.8, '#ef6c2f'); addSolid(a0 + 4, b0 + 2, a1 - 4, b1 - 2); continue;
+      S.box(a0 + 3.8, 5, b0 + 1.8, a1 - 3.8, 6, b1 - 1.8, '#ef6c2f'); addSolid(a0 + 4, b0 + 2, a1 - 4, b1 - 2, -1, 7).roof = 1; addSolid(a0 + 9.6, b0 + 7.6, a1 - 7.6, b1 - 7.6, -1, 27).roof = 1; continue;
     }
     if (D === '港') {
       if ((c + r) % 2) { // コンテナ置き場
@@ -347,7 +350,7 @@ export function buildWorld(scene, low) {
       } else for (const [z, e] of [[b0, b0 + 20], [b0 + 24, b1]]) {
         const col = pick(['#b9c4c2', '#c98562', '#8aa3a8']); S.box(a0, .12, z, a1, 8, e, col, 0, 'fbrl'); const m = (z + e) / 2; S.quad([a0 - .5, 7.9, e + .5], [a1 + .5, 7.9, e + .5], [a1 + .5, 11, m], [a0 - .5, 11, m], '#6b7f83'); S.quad([a1 + .5, 7.9, z - .5], [a0 - .5, 7.9, z - .5], [a0 - .5, 11, m], [a1 + .5, 11, m], '#6b7f83');
         for (const [x, s] of [[a0, 0], [a1, 1]]) s ? S.quad([x, 8, e], [x, 8, z], [x, 10.9, m], [x, 10.9, m], col) : S.quad([x, 8, z], [x, 8, e], [x, 10.9, m], [x, 10.9, m], col);
-        for (let x = a0 + 5; x < a1 - 6; x += 12) for (const Zz of [z - .05, e + .05]) S.box(x, .12, Zz - .05, x + 6, 5, Zz + .05, '#48565a'); addSolid(a0, z, a1, e);
+        for (let x = a0 + 5; x < a1 - 6; x += 12) for (const Zz of [z - .05, e + .05]) S.box(x, .12, Zz - .05, x + 6, 5, Zz + .05, '#48565a'); addSolid(a0, z, a1, e, -1, 10.5);
       }
       continue;
     }
@@ -369,12 +372,12 @@ export function buildWorld(scene, low) {
   // 灯台・港のクレーン・整備工場の目印
   const L = PIER, stripe = ['#f4efe4', '#d8432f'];
   for (let q = 0; q < 6; q++) S.geo(new T.CylinderGeometry(3.4 - q * .28, 3.68 - q * .28, 4, 20), stripe[q & 1], L.x, 2 + q * 4, L.z + 5);
-  S.geo(new T.CylinderGeometry(3, 3, .5, 20), '#3a4a50', L.x, 24.2, L.z + 5); S.geo(new T.ConeGeometry(2.4, 2.4, 16), '#d8432f', L.x, 28.4, L.z + 5); addSolid(L.x - 3.2, L.z + 1.8, L.x + 3.2, L.z + 8.2);
-  for (const z of [110, 200]) { const x = 312; for (const [a, b] of [[-5, -7], [-5, 7], [5, -7], [5, 7]]) S.box(x + a - .5, -4, z + b - .5, x + a + .5, 26, z + b + .5, '#e8743a'); S.box(x - 6, 26, z - 8, x + 6, 28, z + 8, '#e8743a'); S.box(x - 14, 28, z - 1.4, x + 44, 30, z + 1.4, '#e8743a'); S.box(x - 1, 30, z - 1, x + 1, 42, z + 1, '#e8743a'); S.box(x + 20, 27, z - 2, x + 25, 28, z + 2, '#3a4a50'); addSolid(x - 5.5, z - 7.5, x - 4.5, z - 6.5); addSolid(x - 5.5, z + 6.5, x - 4.5, z + 7.5); }
+  S.geo(new T.CylinderGeometry(3, 3, .5, 20), '#3a4a50', L.x, 24.2, L.z + 5); S.geo(new T.ConeGeometry(2.4, 2.4, 16), '#d8432f', L.x, 28.4, L.z + 5); addSolid(L.x - 3.2, L.z + 1.8, L.x + 3.2, L.z + 8.2, -1, 30);
+  for (const z of [110, 200]) { const x = 312; for (const [a, b] of [[-5, -7], [-5, 7], [5, -7], [5, 7]]) S.box(x + a - .5, -4, z + b - .5, x + a + .5, 26, z + b + .5, '#e8743a'); S.box(x - 6, 26, z - 8, x + 6, 28, z + 8, '#e8743a'); S.box(x - 14, 28, z - 1.4, x + 44, 30, z + 1.4, '#e8743a'); S.box(x - 1, 30, z - 1, x + 1, 42, z + 1, '#e8743a'); S.box(x + 20, 27, z - 2, x + 25, 28, z + 2, '#3a4a50'); addSolid(x - 5.5, z - 7.5, x - 4.5, z - 6.5, -1, 26); addSolid(x - 5.5, z + 6.5, x - 4.5, z + 7.5, -1, 26); }
   MP.flat(PLACES.garage.x - 2.6, PLACES.garage.z - 5, PLACES.garage.x + 2.6, PLACES.garage.z + 5, .03, '#1f7f8b');
 
   // 遊技場「パーラー満潮」: 5,6 街区の南側。北側は運河ジャンプの着地用に空けておく
-  { const a = PLACES.parlor.x - 18, b = PLACES.parlor.x + 18, z0 = PLACES.parlor.z - 18, z1 = PLACES.parlor.z - 3, X = PLACES.parlor.x, NE = new Builder(); S.box(a, .12, z0, b, 9, z1, '#a83226'); S.box(a - .4, 9, z0 - .4, b + .4, 9.8, z1 + .4, '#ffd23f'); S.box(a, 3.7, z1, b, 4.1, z1 + 1.6, '#ffd23f'); addSolid(a, z0, b, z1);
+  { const a = PLACES.parlor.x - 18, b = PLACES.parlor.x + 18, z0 = PLACES.parlor.z - 18, z1 = PLACES.parlor.z - 3, X = PLACES.parlor.x, NE = new Builder(); S.box(a, .12, z0, b, 9, z1, '#a83226'); S.box(a - .4, 9, z0 - .4, b + .4, 9.8, z1 + .4, '#ffd23f'); S.box(a, 3.7, z1, b, 4.1, z1 + 1.6, '#ffd23f'); addSolid(a, z0, b, z1, -1, 9.8).roof = 1;
     for (const [x0, x1] of [[a + 1.5, X - 2.2], [X + 2.2, b - 1.5]]) NE.box(x0, .5, z1, x1, 3.4, z1 + .06, '#ffd9a0'); NE.box(X - 1.5, .14, z1, X + 1.5, 3.4, z1 + .08, '#fff3d0'); S.box(X - .05, .14, z1 + .05, X + .05, 3.4, z1 + .14, '#a83226'); M.flat(X - 1.6, z1 + .3, X + 1.6, z1 + 1.8, .16, '#ffd23f');
     for (let q = 0; q < 10; q++) for (const s of [-1, 1]) { NE.box(X + s * (9.6 + q % 2 * .1) - .12, 4.4 + q * .45, z1 + .02, X + s * 9.7 + .12, 4.65 + q * .45, z1 + .14, ['#4fd6c8', '#ff8a5a', '#fff3c4'][q % 3]); NE.box(X + s * (10.6 + q * .7), 4.6 + Math.sin(q) * .3, z1 + .02, X + s * (10.6 + q * .7) + .4, 8.4 + Math.sin(q) * .3, z1 + .1, q % 2 ? '#4fd6c8' : '#ff8a5a'); }
     const nm = new T.MeshBasicMaterial({ vertexColors: true }), ne = new T.Mesh(NE.build(), nm); scene.add(ne); const st = tex(canvas(1024, 256, g => { g.fillStyle = '#17323a'; g.fillRect(0, 0, 1024, 256); g.fillStyle = '#1f9aa3'; g.beginPath(); g.moveTo(0, 190); for (let x = 0; x <= 1024; x += 8) g.lineTo(x, 190 + Math.sin(x * .03) * 14); g.lineTo(1024, 256); g.lineTo(0, 256); g.fill(); g.fillStyle = '#ffd23f'; g.font = `140px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('パーラー満潮', 512, 122, 960); }), false);
@@ -467,7 +470,7 @@ export function buildSky(scene, low) {
     vertexShader: 'varying vec3 w;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
     fragmentShader: `uniform vec3 top,hor,sun,sunC;uniform float night,time,tide;varying vec3 w;${noise}
     float wv(vec2 p){return fb(p*.16+time*vec2(.09,.05))*1.3+fb(p*.5-time*vec2(.12,.17))*.5;}
-    void main(){vec2 e=max(abs(w.xz)-${EDGE}.,0.);float s=length(e);float g=-min(s/60.,1.)*7.;bool can=w.x>${CANAL.x0}.&&w.x<${CANAL.x1}.;if(can)g=min(g,-4.);
+    void main(){vec2 e=max(abs(w.xz)-${EDGE}.,0.);float s=length(e);float g=-min(s/60.,1.)*7.;if(w.x>430.){vec2 i=max(max(vec2(560.,-290.)-w.xz,w.xz-vec2(1200.,290.)),0.);float q=length(i);if(q<=0.)discard;g=max(g,-min(q/60.,1.)*7.);}bool can=w.x>${CANAL.x0}.&&w.x<${CANAL.x1}.;if(can)g=min(g,-4.);
     if(s<=0.&&!can)discard;float dep=tide-g;if(dep<=0.)discard;
     vec3 V=cameraPosition-w;float D=length(V);V/=D;float k=1./(1.+D*.012);float a=wv(w.xz),b=wv(w.xz+vec2(.6,0.)),c=wv(w.xz+vec2(0.,.6));
     vec3 n=normalize(vec3((a-b)*k*1.1,1.,(a-c)*k*1.1));float f=.04+.96*pow(1.-max(dot(n,V),0.),4.);vec3 r=reflect(-V,n);

@@ -24,6 +24,13 @@ export const WEAR = {
   lens: { name: '鷹の目レンズ', does: '狙撃銃の倍率が二段階になる', from: '射撃場「遠当て」で金' },
   shades: { name: '水平線のサングラス', does: '弾のばらつきと反動が四割へる', from: '「峠の黒塗り」' },
   vest: { name: '黒潮の防弾ベスト', does: '受ける傷が四割へる', from: '「クレーンの見張り番」' },
+  pilot: { name: 'パイロットの飛行帽', does: '乗る機体の傷が三割へる', from: '「屋上ヘリポート」' },
+  suit: { name: '耐Gスーツ', does: '飛行機とヘリの旋回が鋭くなる', from: '「沖の密輸船団」' },
+  smoke: { name: '虹の煙', does: '飛行機が虹色の飛行機雲をひく', from: '「空の一等賞」' },
+  badge: { name: '消防の銀バッジ', does: '治療費と反則金と修理代が半額', from: '「峠の山火事」' },
+  pass: { name: '基地の通行証', does: '航空基地に入れて、軍の機体に乗れる', from: '「標的機を撃て」' },
+  ace: { name: '金のハヤブサ章', does: '戦闘機が金色になり、ミサイルが8発', from: '「夕空の防衛線」' },
+  watch: { name: '機長の腕時計', does: '仕事の報酬が一割ふえる', from: '「片肺の旅客機」' },
   bear: { name: '熊耳の帽子', does: '体力がひとりでに全快まで戻る', from: '「山の主」' },
 };
 const HOT = '#ffb43a';
@@ -57,7 +64,7 @@ export class Guns {
   list() { return [...new Set([...this.bag.own, ...this.lend])]; }
   get gun() { return this.eq ? GUNS[this.eq] : null; }
   cap(k = this.eq) { return Math.round(GUNS[k].mag * (this.has('mag') ? 1.5 : 1)); }
-  get armed() { const g = this.g, p = g.player; return !!this.eq && g.state === 'play' && !g.inside && !g.sport && !p.swim && !p.climb && !(p.downT > 0) && (!p.car || GUNS[this.eq].car) && g.ride?.kind !== 'train'; }
+  get armed() { const g = this.g, p = g.player; return !!this.eq && !g.air && g.state === 'play' && !g.inside && !g.sport && !p.swim && !p.climb && !(p.downT > 0) && (!p.car || GUNS[this.eq].car) && g.ride?.kind !== 'train'; }
   give(k) { const b = this.bag; if (GUNS[k]) { if (b.own.includes(k)) return false; b.own.push(k); } else { if (b.wear.includes(k)) return false; b.wear.push(k); b.on.push(k); this.dress(); } this.g.store(); return true; }
   reward(k, wait = 4200) { if (!this.give(k)) return; const w = GUNS[k] || WEAR[k]; setTimeout(() => { this.g.ui.banner(w.name, `特別報酬 ・ ${w.does || w.kind}`); sfx('rush'); }, wait); }
   dress() { const L = LOOKS.player, h = k => this.has(k); L.shades = h('shades') ? '#15181d' : null; L.vest = h('vest') ? '#2f3a48' : null; L.scarf = h('scarf') ? '#e2452c' : null; L.ears = h('bear') ? '#4a3226' : null; }
