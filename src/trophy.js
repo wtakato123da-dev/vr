@@ -1,0 +1,75 @@
+// トロフィー: 五十の記録と、集めた数でもらえる宝
+import { sfx } from './audio.js';
+import { MISSIONS, SIDES } from './missions.js';
+import { FISH } from './outdoor.js';
+import { STOCK } from './dress.js';
+import { GUNS, WEAR } from './guns.js';
+import { body, TRACK, MAX } from './gym.js';
+import { COURSES } from './alps.js';
+import { MODES } from './range.js';
+import { CUPS } from './furn.js';
+const $ = id => document.getElementById(id), keys = o => Object.keys(o || {}), len = (o, f = v => v) => Object.values(o || {}).filter(f).length;
+export const GRADE = ['', '銅', '銀', '金'], METAL = ['', '#d08a55', '#cfd8dd', '#ffcf3a'];
+const best = (s, k) => s.tv?.best?.[k] || 0, medal = (s, g) => COURSES.filter(c => (s.snow?.[c.id]?.m ?? 9) <= g).length;
+// [id, 位, 名前, 条件, 目標, いまの値(save, 数えた記録), 秘密]
+export const TROPHIES = [
+  ['仕事と物語', [
+    ['m1', 1, '最初の出前', '第1話を終える', 1, s => s.mission], ['m5', 2, '水門を開けた夜', '第5話「大潮の夜」を終える', 5, s => s.mission], ['m7', 2, 'ふたつの町', '第7話「夜の峠、黒い車」を終える', 7, s => s.mission], ['mall', 3, '潮は満ちた', '物語をすべて終える', MISSIONS.length, s => s.mission],
+    ['job10', 1, '街の配達人', '電話の配達を10回終える', 10, (s, c) => c.job], ['job50', 3, '伝説の運び屋', '電話の配達を50回終える', 50, (s, c) => c.job], ['run6', 2, '休まない足', '配達を6回続けて成功させる', 6, (s, c) => c.run],
+    ['side5', 1, '頼れる人', '大仕事を5種類こなす', 5, s => len(s.side)], ['side15', 2, '何でも屋ナギ', '大仕事を15種類こなす', 15, s => len(s.side)], ['sideall', 3, '断れない性分', '大仕事をすべてこなす', SIDES.length, s => SIDES.filter(q => s.side?.[q.id]).length]]],
+  ['乗り物', [
+    ['km20', 1, '潮風ドライブ', '車やバイクで20km走る', 20, (s, c) => c.km], ['km100', 2, '走りつづける人', '車やバイクで100km走る', 100, (s, c) => c.km], ['fast', 2, '風より速く', '車で時速180kmを出す', 180, (s, c) => c.kmh], ['jump', 1, '空飛ぶ車', '車で1.4秒より長く跳ぶ', 1.4, (s, c) => c.jump], ['sea', 1, '運河の主', '水上バイクで5km走る', 5, (s, c) => c.sea],
+    ['eye', 1, '運転席の景色', '一人称で5km運転する', 5, (s, c) => c.eye], ['touge', 2, '凪野峠の主', '峠を一周78秒以内で走る', 1, s => s.touge && s.touge <= 78 ? 1 : 0], ['tune', 3, '究極の一台', 'マイカーのエンジン、タイヤ、ブレーキ、補強、ニトロを最高にする', 12, s => { const m = s.car?.mods || {}; return ['eng', 'tire', 'brk', 'body', 'nos'].reduce((a, k) => a + (m[k] || 0), 0); }], ['evade', 2, '潮にまぎれて', '警戒4以上から警備隊をまく', 4, (s, c) => c.evade]]],
+  ['腕っぷしと銃', [
+    ['ko30', 1, 'こぶしで語る', '30人を倒す', 30, (s, c) => c.ko], ['ko150', 2, '埠頭の嵐', '150人を倒す', 150, (s, c) => c.ko], ['gym1', 1, '鍛えた体', '鍛錬をどれか一つ極める', MAX, s => Math.max(...keys(TRACK).map(k => body(s)[k]))], ['gym3', 3, '心技体', '三つの鍛錬をすべて極める', MAX * 3, s => keys(TRACK).reduce((a, k) => a + body(s)[k], 0)],
+    ['aim1', 1, '的のまん中', '射撃場で金メダルを取る', 1, s => keys(MODES).filter(k => (s.guns?.best?.[k] || 0) >= MODES[k].medal[2]).length], ['aim3', 3, '百発百中', '射撃場の三種目すべてで金メダル', 3, s => keys(MODES).filter(k => (s.guns?.best?.[k] || 0) >= MODES[k].medal[2]).length], ['guns', 2, '海の生きもの図鑑', '銃を6丁集める', 6, s => len(s.guns?.own)]]],
+  ['空と雪と海', [
+    ['craft', 2, '空の万能選手', '飛行機とヘリを5機種飛ばす', 5, (s, c) => len(c.craft)], ['alt', 1, '雲のとなり', '高さ250mまで上がる', 250, (s, c) => c.alt], ['para', 1, '風の便り', 'パラグライダーで500m飛ぶ', 500, s => s.fly],
+    ['snow1', 1, 'はじめてのメダル', '雪山のどれかのコースで銅以上', 1, s => medal(s, 2)], ['snow4', 3, '白嶺岳の王者', '雪山の全コースで金メダル', COURSES.length, s => medal(s, 0)], ['trick', 2, '月までとどけ', '雪山の一回の技で800点', 800, s => s.snow?.trick],
+    ['fish6', 1, '釣り日和', '魚を6種類釣る', 6, s => FISH.filter(f => s.fish?.[f.id]).length], ['fish12', 3, '魚の図鑑 完成', '魚を12種類すべて釣る', 12, s => FISH.filter(f => s.fish?.[f.id]).length], ['dive', 2, '海の底の宝', '一度の潜水で¥800分を拾う', 800, s => s.dive]]],
+  ['街の暮らし', [
+    ['ball5', 1, '浮き玉ひろい', '浮き玉を5個見つける', 5, s => len(s.floats, v => v !== undefined)], ['ball20', 3, '浮き玉名人', '浮き玉を20個すべて見つける', 20, s => len(s.floats, v => v !== undefined)], ['home', 1, 'わが家', '家を買う', 1, s => len(s.homes)], ['home6', 3, '港町の大家さん', '六つの家をすべて買う', 6, s => len(s.homes)], ['wear', 1, 'おしゃれ番長', '服と髪型を10点買う', 10, s => len(s.closet)],
+    ['met', 1, '顔なじみ', '街の8人と知り合う', 8, s => len(s.folk, q => q.met)], ['pal', 2, '心の友', '誰かと親友か恋人になる', 75, s => Math.max(0, ...Object.values(s.folk || {}).map(q => q.pt || 0))],
+    ['quiz', 2, '十の扉の先', 'クイズで¥10,000を持ち帰る', 10000, s => best(s, 'quiz')], ['chase', 2, '逃げきった!', '大追跡で3分間逃げきる', 3600, s => best(s, 'chase')], ['rush', 1, '止まらない大当たり', '遊技場で5連チャンする', 5, (s, c) => c.rush]]],
+  ['秘密', [
+    ['ride', 1, '乗りもの好き', '観覧車、コースター、電車、ゴンドラに乗る', 4, (s, c) => len(c.ride), 1], ['deep', 1, '海が道になる時', '干潮の運河の底を500m歩く', .5, (s, c) => c.deep, 1], ['rise', 1, '七転び八起き', '8回倒れて、8回起き上がる', 8, (s, c) => c.out, 1], ['cat', 2, '猫も家族', '家に猫と犬を迎える', 2, s => Math.max(0, ...Object.values(s.homes || {}).map(h => new Set(h?.pets || []).size)), 1], ['rich', 3, '港いちの金持ち', '所持金が¥100,000を超える', 100000, s => s.money, 1]]],
+].flatMap(([cat, L]) => L.map(([id, g, name, how, goal, f, secret]) => ({ id, g, name, how, goal, f, secret, cat })));
+// 数 → 宝。k は guns.js の品か、dress.js の服
+export const PRIZES = [[3, 'compass'], [8, 'neko'], [14, 'kaze'], [20, 'niji'], [27, 'awa'], [34, 'hagoromo', 'top'], [42, 'wadatsumi'], [TROPHIES.length, 'crown']].map(([n, k, w]) => ({ n, k, wear: w, name: w ? STOCK[w].list.find(a => a[0] === k)[1] : (GUNS[k] || WEAR[k]).name, does: w ? '着ているあいだ、空中でふわりと落ちる' : WEAR[k]?.does || '海神の水砲。当たった所で大きな水の玉がはじける' }));
+const cup = (g, on = 1) => `<svg viewBox="0 0 40 40" aria-hidden="true"><g fill="${METAL[g]}" opacity="${on ? 1 : .32}"><path d="M11 5h18v9c0 7-4 11-9 11s-9-4-9-11z"/><path d="M11 8H5c0 7 3 11 8 11v-3c-3 0-4-2-5-5h3zM29 8h6c0 7-3 11-8 11v-3c3 0 4-2 5-5h-3zM18 24h4v6h-4zM12 30h16v5H12z"/></g>${on ? '<path d="M15 8h3v11c-2-1-3-3-3-6z" fill="#fff" opacity=".55"/>' : ''}</svg>`;
+export class Trophy {
+  constructor(g) { this.g = g; this.wait = 1; this.q = []; this.show = 0; this.lost = 0; this.say = []; const over = g.onKo; g.onKo = q => { over?.(q); this.c.ko = (this.c.ko || 0) + 1; }; const out = this; this.label = () => $('trophyb').textContent = `トロフィー ${this.n}/${TROPHIES.length}`; $('trophyb').onclick = () => out.open(); $('trX').onclick = () => this.close(); }
+  get c() { return this.g.save.cnt ||= {}; }
+  get got() { return this.g.save.trophy ||= {}; }
+  get n() { return TROPHIES.filter(t => this.got[t.id]).length; }
+  add(k, v = 1) { this.c[k] = (this.c[k] || 0) + v; }
+  max(k, v) { if (v > (this.c[k] || 0)) this.c[k] = Math.round(v * 100) / 100; }
+  set(k, v) { (this.c[k] ||= {})[v] = 1; }
+  job(run) { this.add('job'); this.max('run', run); }
+  value(t) { return Math.max(0, t.f(this.g.save, this.c) || 0); }
+  // 毎こま: 走った距離、速さ、高さ、警戒の強さを数える
+  step(dt) {
+    const g = this.g, p = g.player, c = p.car; if (g.state === 'title') return;
+    if (g.state === 'play') { const v = c ? Math.hypot(c.vx || 0, c.vz || 0) : 0; if (c && c.hp > 0) { const km = v * dt / 1000; this.add(c.type.boat ? 'sea' : 'km', km); if (g.fp) this.add('eye', km); if (!c.type.boat) this.max('kmh', Math.abs(c.vf || 0) * 3.6); }
+      else if (!g.air && !g.ride && !g.sport && !g.inside && p.y < -1.5 && !p.swim && p.v > .5) this.add('deep', p.v * dt / 1000);
+      if (g.air) { if (!g.air.onG) { this.max('alt', p.y); this.set('craft', g.air.t.name); } } if (g.ride) this.set('ride', g.ride.kind);
+      if (g.level) this.top = Math.max(this.top || 0, g.level); else if (this.top) { this.top = 0; } }
+    if (g.state === 'game' && g.arcade.m) this.max('rush', Math.max(g.arcade.m.chain || 0, g.arcade.m.best || 0));
+    if ((this.wait -= dt) < 0) { this.wait = 1; this.check(); }
+    if (this.show > 0 && (this.show -= dt) <= 0) $('trop').hidden = true; if (this.show <= 0 && this.q.length && g.state === 'play' && !document.body.classList.contains('show')) this.pop();
+    if (this.say.length && this.show <= 0 && !this.q.length && g.state === 'play' && !g.story.lines.length) { const z = this.say.shift(); g.ui.banner(z.name, `トロフィー${z.n}個の宝 ・ ${z.does}`); sfx('rush'); this.show = 4.2; } }
+  evaded() { this.max('evade', this.top || 0); this.top = 0; }
+  check() {
+    const s = this.g.save, fresh = TROPHIES.filter(t => !this.got[t.id] && this.value(t) >= t.goal - 1e-6); if (fresh.length) { for (const t of fresh) this.got[t.id] = 1; this.q.push(fresh); }
+    const n = this.n; let gave = 0; for (const z of PRIZES) if (n >= z.n && !this.has(z)) { if (z.wear) (s.wear2 ||= {})[z.k] = 1; else this.g.guns.give(z.k); this.say.push(z); gave = 1; } if (fresh.length || gave) this.g.store(); CUPS.splice(0, 99, ...TROPHIES.filter(t => this.got[t.id]).map(t => t.g).sort((a, b) => b - a)); return fresh; }
+  has(z) { const s = this.g.save; return z.wear ? !!s.wear2?.[z.k] : GUNS[z.k] ? this.g.guns.bag.own.includes(z.k) : this.g.guns.bag.wear.includes(z.k); }
+  pop() { const L = this.q.shift(), many = L.length > 2, t = L[0]; if (L.length === 2) this.q.unshift([L[1]]); const g = many ? Math.max(...L.map(t => t.g)) : t.g, e = $('trop'); e.innerHTML = cup(g); const b = document.createElement('b'), i = document.createElement('span'); b.textContent = many ? `トロフィー ${L.length}個` : t.name; i.textContent = many ? 'これまでの記録で獲得' : `${GRADE[g]}のトロフィー ・ ${this.n}/${TROPHIES.length}`; const d = document.createElement('div'); d.append(b, i); e.append(d); e.hidden = false; e.style.animation = 'none'; e.offsetWidth; e.style.animation = ''; this.show = 3.4; sfx(g > 2 ? 'rush' : 'win'); }
+  open() { this.check(); this.g.state = 'trop'; $('pause').hidden = $('trop').hidden = true; this.show = 0; $('trophies').hidden = false; this.draw(); $('trophies').scrollTop = 0; $('trX').focus(); }
+  close() { if (this.g.state !== 'trop') return; $('trophies').hidden = true; this.g.state = 'pause'; $('pause').hidden = false; }
+  draw() {
+    const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; }, n = this.n, N = TROPHIES.length, L = [], next = PRIZES.find(z => n < z.n), fmt = v => v >= 1000 ? Math.floor(v).toLocaleString('ja-JP') : v % 1 ? (Math.floor(v * 10) / 10).toString() : v;
+    $('trN').textContent = `${n} / ${N}`; L.push(el('p', 'trS', next ? `あと${next.n - n}個で「${next.name}」がもらえる` : 'すべての宝を手に入れた')); const count = el('p', 'trG'); for (const g of [3, 2, 1]) { const s = el('span'); s.innerHTML = cup(g); s.append(`${TROPHIES.filter(t => t.g === g && this.got[t.id]).length}/${TROPHIES.filter(t => t.g === g).length}`); count.append(s); } L.push(count);
+    L.push(el('h3', '', '宝')); const Z = el('div', 'trZ'); for (const z of PRIZES) { const have = this.has(z), d = el('div', 'tr' + (have ? ' on' : '')); d.append(el('i', '', z.n), el('b', '', z.name), el('small', '', z.does)); Z.append(d); } L.push(Z, el('p', 'trS', '身につける品と銃は「武器と装備」、羽衣は家の鏡か服屋で替えられる'));
+    for (const cat of new Set(TROPHIES.map(t => t.cat))) { L.push(el('h3', '', cat)); const B = el('div', 'trZ'); for (const t of TROPHIES.filter(t => t.cat === cat)) { const on = this.got[t.id], v = Math.min(this.value(t), t.goal), hid = t.secret && !on, d = el('div', 'tr' + (on ? ' on' : '')), i = el('i'); i.innerHTML = cup(t.g, !!on); d.append(i, el('b', '', hid ? '？？？' : t.name), el('small', '', hid ? '秘密のトロフィー' : t.how)); if (!on && !hid && t.goal > 1) { const p = el('span', 'trP'), q = el('u'); q.style.width = v / t.goal * 100 + '%'; p.append(q); d.append(p, el('em', '', `${fmt(v)}/${fmt(t.goal)}`)); } B.append(d); } L.push(B); }
+    $('trL').replaceChildren(...L); }
+}

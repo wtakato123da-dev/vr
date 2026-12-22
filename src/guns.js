@@ -17,6 +17,7 @@ export const GUNS = {
   squall: { name: 'スコール', kind: '短機関銃', m: 'smg', tint: '#ff7a5a', d: 15, rate: .055, mag: 60, rel: 1.5, sp: .024, range: 85, kick: .005, car: 1, s: 1, from: '「埠頭の銃撃戦」' },
   roar: { name: '山鳴り', kind: '猟銃', m: 'shot', tint: '#e0a060', d: 18, n: 10, rate: .35, mag: 2, rel: 1.1, sp: .032, range: 60, kick: .045, s: 2, from: '「畑荒らしのイノシシ」' },
   fire: { name: 'オオタマヤ', kind: '花火砲', m: 'fire', d: 120, boom: 7, rate: 1.1, mag: 3, rel: 2.2, sp: .004, range: 120, kick: .05, s: 4, from: '「絶叫の三秒」' },
+  wadatsumi: { name: 'ワダツミ', kind: '海神の水砲', m: 'fire', tint: '#6fd6ff', d: 95, boom: 5.5, sea: 1, rate: .45, mag: 6, rel: 1.6, sp: .004, range: 120, kick: .03, s: 4, from: 'トロフィー42個' },
 };
 export const WEAR = {
   mag: { name: '長い弾倉', does: 'すべての銃の弾数が1.5倍', from: '射撃場「浮き的」で金' },
@@ -38,6 +39,12 @@ export const WEAR = {
   patrol: { name: '雪山救助隊の腕章', does: '転んでも早く起き上がれる', from: '「吹雪の三人」' },
   gale: { name: '追い風のウェア', does: '前傾で滑ると、さらに速い', from: '「白い波」' },
   bear: { name: '熊耳の帽子', does: '体力がひとりでに全快まで戻る', from: '「山の主」' },
+  compass: { name: '潮見の羅針盤', does: '見つけていない浮き玉が地図にのる', from: 'トロフィー3個' },
+  neko: { name: '金のまねき猫', does: '配達の報酬が三割ふえる', from: 'トロフィー8個' },
+  kaze: { name: '風切りの靴', does: '金色の靴。高く跳べて、落ちてもけがをしない', from: 'トロフィー14個' },
+  niji: { name: '虹うろこの塗料', does: 'マイカーが虹色に輝く', from: 'トロフィー20個' },
+  awa: { name: '泡の小手', does: '衝撃波が二倍以上の速さでたまる', from: 'トロフィー27個' },
+  crown: { name: '潮時の王冠', does: '仕事の報酬が二割ふえ、体力がひとりでに全快まで戻る', from: 'トロフィーをすべて' },
 };
 const HOT = '#ffb43a';
 const M = new T.Matrix4(), Q = new T.Quaternion(), P0 = V(), S1 = V(1, 1, 1), C = new T.Color(), UP = V(0, 1, 0), Z = V(0, 0, 1);
@@ -73,7 +80,7 @@ export class Guns {
   get armed() { const g = this.g, p = g.player; return !!this.eq && !g.air && g.state === 'play' && !g.inside && !g.sport && !p.swim && !p.climb && !(p.downT > 0) && (!p.car || GUNS[this.eq].car) && g.ride?.kind !== 'train'; }
   give(k) { const b = this.bag; if (GUNS[k]) { if (b.own.includes(k)) return false; b.own.push(k); } else { if (b.wear.includes(k)) return false; b.wear.push(k); b.on.push(k); this.dress(); } this.g.store(); return true; }
   reward(k, wait = 4200) { if (!this.give(k)) return; const w = GUNS[k] || WEAR[k]; setTimeout(() => { this.g.ui.banner(w.name, `特別報酬 ・ ${w.does || w.kind}`); sfx('rush'); }, wait); }
-  dress() { this.g.mirror?.base(); const L = LOOKS.player, h = k => this.has(k); L.vest = h('vest') ? '#2f3a48' : null; if (h('shades')) L.shades = '#15181d'; if (h('scarf')) L.scarf = '#e2452c'; if (h('bear')) L.ears = '#4a3226'; if (this.g.disguise) Object.assign(L, this.g.disguise); }
+  dress() { this.g.mirror?.base(); const L = LOOKS.player, h = k => this.has(k); L.vest = h('vest') ? '#2f3a48' : null; if (h('shades')) L.shades = '#15181d'; if (h('scarf')) L.scarf = '#e2452c'; if (h('bear')) L.ears = '#4a3226'; if (h('kaze')) L.shoe = '#ffcf3a'; if (h('crown')) { L.crown = '#ffcf3a'; L.hat = L.ears = null; } if (this.g.disguise) Object.assign(L, this.g.disguise); }
   equip(k, quiet) { this.eq = k; this.aiming = false; this.rel = 0; this.zoom = 0; this.cd = .15; if (k) this.ammo[k] ??= this.cap(k); if (!quiet) { sfx('ui'); this.g.ui.toast(k ? `${GUNS[k].kind}「${GUNS[k].name}」` : '素手'); } }
   cycle(d = 1) { const g = this.g; if (g.state !== 'play') return; const L = [...(g.perch || this.stage?.keep ? [] : [null]), ...this.list().filter(k => !this.only || this.only.includes(k))]; if (!this.list().length) return g.ui.toast('銃はまだない。東の海辺の射撃場へ行こう'); if (!L.length) return; this.equip(L[(L.indexOf(this.eq) + d + L.length) % L.length]); }
   aim(v) { if (!this.armed || this.g.player.car) { this.aiming = false; return; } this.aiming = v ?? !this.aiming; if (!this.aiming) this.zoom = 0; }
@@ -131,8 +138,8 @@ export class Guns {
     if (q.hp <= 0) { q.ko = 1; q.shot = 1; knock(q, x * 4.5, z * 4.5); sfx('hit', .6); g.onKo?.(q); this.stage?.down?.(q); } else if (q.foe) { if (q.kind !== 'boss' || head) { q.mode = 'hurt'; q.t = .12; } q.vx = x * 2; q.vz = z * 2; } else if (!q.guard) scare(q, g.player.x, g.player.z); this.ping(head, q.hp <= 0); }
   panic(x, z, r) { for (const o of this.g.peds) if (!o.foe && !o.guard && Math.hypot(o.x - x, o.z - z) < r) scare(o, x, z); }
   pop(q) { if (q.off) return; q.off = 1; this.blast(q.x, q.y + .5, q.z, 6.5, 95, true); }
-  blast(x, y, z, R, dmg, self) { // 爆発。花火砲は色とりどり
-    const g = this.g, P = this.io.puff, col = self ? [HOT, '#ff6b3a', '#6b625c'] : ['#ff5fa2', '#ffd23f', '#4fd6c8', '#8fb4ff', '#ff7a4a']; for (let i = 0; i < 46; i++) { const a = Math.random() * 6.283, u = Math.random() * 1.6 - .5; P(x, y, z, { s: self ? 14 : 22, up: u * 9, g: 5, r: self ? .3 : .13, grow: self ? 1.5 : -.05, life: .5 + Math.random() * .6, c: col[i % col.length] }); } sfx('blast'); this.io.jolt(clamp(1.1 - Math.hypot(x - g.player.x, z - g.player.z) / 40, 0, .7)); this.panic(x, z, 40); g.beasts.noise(x, z);
+  blast(x, y, z, R, dmg, self, sea) { // 爆発。花火砲は色とりどり
+    const g = this.g, P = this.io.puff, col = self ? [HOT, '#ff6b3a', '#6b625c'] : sea ? ['#eaffff', '#8fe8ff', '#38bcd8', '#c9f6ff', '#ffffff'] : ['#ff5fa2', '#ffd23f', '#4fd6c8', '#8fb4ff', '#ff7a4a']; for (let i = 0; i < 46; i++) { const a = Math.random() * 6.283, u = Math.random() * 1.6 - .5; P(x, y, z, { s: self ? 14 : 22, up: u * 9, g: 5, r: self ? .3 : .13, grow: self ? 1.5 : -.05, life: .5 + Math.random() * .6, c: col[i % col.length] }); } sfx('blast'); this.io.jolt(clamp(1.1 - Math.hypot(x - g.player.x, z - g.player.z) / 40, 0, .7)); this.panic(x, z, 40); g.beasts.noise(x, z);
     const f = q => Math.hypot(q.x - x, q.y + .8 - y, q.z - z); for (const q of [...g.peds, ...this.extras]) if (!q.ko && !q.out) { const d = f(q); if (d < R) { const v = V(q.x - x, 0, q.z - z); this.wound(q, dmg * (1 - d / R * .6), v, false); if (!q.on && !q.ko) knock(q, v.x / (d || 1) * 7, v.z / (d || 1) * 7); } } for (const b of g.beasts.list) if (b.hp > 0 && f(b) < R + 1) g.beasts.hit(b, dmg * .9, V(b.x - x, 0, b.z - z), b); for (const o of this.orbs) if (!o.off && f(o) < R) o.on({ u: o.r * .9 }, { boom: 1 }); for (const c of g.cars) { const d = f(c); if (d < R + 1.5 && c !== this.stage?.limo) { c.hp -= 45 * (1 - d / (R + 2)) + 8; c.vx += (c.x - x) / d * 7; c.vz += (c.z - z) / d * 7; c.vy = 3; if (c.mode === 'traffic' || c.mode === 'rural' || c.mode === 'parked') { c.wasDriven = c.mode !== 'parked'; c.mode = 'loose'; c.t = 0; } } }
     for (const b of this.barrels) if (!b.off && Math.hypot(b.x - x, b.z - z) < R * .8) { b.hp = 0; b.fuse = .18; } if (self) { const d = f(g.player); if (d < R * .8 && !g.perch && !g.ride) g.hurt(34 * (1 - d / R)); } }
   /* ---------- 撃ってくる相手 ---------- */
@@ -153,7 +160,7 @@ export class Guns {
     if (A && !g.ride && !g.perch && !p.car && !p.act && p.pose !== 'air') { if (this.face) { p.h += angDiff(g.camYaw, p.h) * (1 - Math.exp(-18 * dt)); p.pose = 'gun'; p.aimP = -g.camPitch; } else if (p.pose !== 'swim') p.pose = this.rel > 0 ? 'load' : 'carry'; } p.gk = A && !p.act ? this.eq : null; if (A && (on || this.want > 0)) this.fire();
     let busy = 0; for (const q of g.peds) if (q.gun && !q.ko) busy = this.foe(q, dt, busy);
     for (const b of this.barrels) if (b.fuse > 0 && (b.fuse -= dt) <= 0) this.pop(b);
-    for (let i = this.shells.length - 1; i >= 0; i--) { const s = this.shells[i], v = Math.hypot(s.vx, s.vy, s.vz), d = V(s.vx / v, s.vy / v, s.vz / v), h = this.trace(V(s.x, s.y, s.z), d, v * dt + .05); s.t += dt; s.vy -= 7 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; this.io.puff(s.x, s.y, s.z, { s: .5, up: .3, r: .12, grow: .2, life: .4, c: s.t * 20 & 1 ? '#ffd23f' : '#ff7a4a' }); if (h.k !== 'none' || s.t > 2.6) { this.shells.splice(i, 1); this.blast(h.x, h.y, h.z, s.G.boom, s.G.d, false); } } }
+    for (let i = this.shells.length - 1; i >= 0; i--) { const s = this.shells[i], v = Math.hypot(s.vx, s.vy, s.vz), d = V(s.vx / v, s.vy / v, s.vz / v), h = this.trace(V(s.x, s.y, s.z), d, v * dt + .05); s.t += dt; s.vy -= 7 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; this.io.puff(s.x, s.y, s.z, { s: .5, up: .3, r: .12, grow: .2, life: .4, c: s.G.sea ? '#c9f6ff' : s.t * 20 & 1 ? '#ffd23f' : '#ff7a4a' }); if (h.k !== 'none' || s.t > 2.6) { this.shells.splice(i, 1); this.blast(h.x, h.y, h.z, s.G.boom, s.G.d, false, s.G.sea); } } }
   /* ---------- 依頼の舞台 ---------- */
   begin(S) { const st = STAGES[S.kind]; this.finish(); this.stage = { S, st, t: 0, w: 0 }; const L = S.lend; if (L && !this.bag.own.some(k => GUNS[k].m === GUNS[L].m)) this.lend = [L]; this.only = S.fit ? this.list().filter(k => S.fit.includes(GUNS[k].m)) : null; if (S.fit) { const b = this.only.at(-1); if (!this.only.includes(this.eq)) this.equip(b, true); } else if (this.list().length) { const f = L && this.list().filter(k => GUNS[k].m === GUNS[L].m).at(-1); if (!this.eq || f && GUNS[L].m === 'shot') this.equip(f || this.list().at(-1), true); } this.io.through(() => { if (this.stage?.S === S) st.start(this.g, this, this.stage); }); }
   tick(S, dt) { const s = this.stage; if (!s || s.S !== S) return '持ち場を離れた'; s.t += dt; const r = s.st.tick(this.g, this, s, dt); if (r === true) { this.finish(); return true; } return r; }
