@@ -27,7 +27,7 @@ export function sfx(k, v = 1) {
   if (k === 'pulse') { tone(900, t, .4, .35, 'sine', out, 70); hiss(t, .3, .2, 900, 'bandpass'); }
   if (k === 'pick') [76, 83, 88].forEach((n, i) => tone(mid(n), t + i * .07, .3, .2)); if (k === 'win') [67, 71, 74, 79, 83, 86].forEach((n, i) => tone(mid(n), t + i * .11, .6, .2));
   if (k === 'fail') [62, 59, 55].forEach((n, i) => tone(mid(n), t + i * .2, .5, .2, 'square')); if (k === 'alert') [81, 76, 81].forEach((n, i) => tone(mid(n), t + i * .1, .14, .16, 'square'));
-  if (k === 'door') hiss(t, .12, .4, 500, 'lowpass'); if (k === 'horn') { tone(392, t, .4, .13, 'square'); tone(494, t, .4, .13, 'square'); } if (k === 'splash') hiss(t, .7, .35, 1000, 'bandpass'); if (k === 'hit') tone(170, t, .15, .5, 'sine', out, 60); if (k === 'ui') tone(660, t, .07, .12);
+  if (k === 'pin') tone(2300 + Math.random() * 900, t, .035, .05, 'sine'); if (k === 'door') hiss(t, .12, .4, 500, 'lowpass'); if (k === 'horn') { tone(392, t, .4, .13, 'square'); tone(494, t, .4, .13, 'square'); } if (k === 'splash') hiss(t, .7, .35, 1000, 'bandpass'); if (k === 'hit') tone(170, t, .15, .5, 'sine', out, 60); if (k === 'ui') tone(660, t, .07, .12);
 }
 const mid = n => 440 * 2 ** ((n - 69) / 12);
 export function audioFrame(car, siren, tideNear, shop = 0) {

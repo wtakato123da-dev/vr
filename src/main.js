@@ -3,6 +3,7 @@ import * as T from '../vendor/three.module.min.js';
 import { buildWorld, buildSky, heightAt, pushOut, blocked, shoreDist, districtAt, rng, line, N, P, EDGE, PLACES, PIER, decks, doors, clamp, lerp } from './world.js';
 import { Fleet, Crowd, TYPES, LOOKS, stepCar, carPairs, stepTraffic, placeTraffic, randomLane, driveTo, spawnPed, stepPed, knock, scare, angDiff, pick } from './actors.js';
 import { buildRooms } from './interiors.js';
+import { Arcade } from './arcade.js';
 import { Story } from './missions.js';
 import { UI, gridPath } from './ui.js';
 import { audio, startAudio, sfx, audioFrame, STATIONS, mute, suspend } from './audio.js';
@@ -28,7 +29,7 @@ g.inside = null; // 店の中にいる間は { room, door }
 g.at = () => g.inside ? { ...player, x: g.inside.door.x, z: g.inside.door.z, h: Math.atan2(-g.inside.door.nx, -g.inside.door.nz), car: null } : player;
 Object.defineProperty(g, 'level', { get: () => Math.floor(g.heat) });
 const tideOf = h => -3.1 + 1.9 * Math.cos((h - 1) / 12 * Math.PI * 2);
-const ui = g.ui = new UI(g), story = g.story = new Story(g);
+const ui = g.ui = new UI(g), story = g.story = new Story(g), arcade = g.arcade = new Arcade(g);
 g.store = () => { save.hour = g.hour; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} };
 g.money = v => { save.money = Math.max(0, save.money + v); const e = $('gain'); e.textContent = (v < 0 ? '−¥' : '+¥') + Math.abs(Math.round(v)); e.className = v < 0 ? 'minus' : ''; e.style.animation = 'none'; e.offsetWidth; e.style.animation = ''; };
 g.setHour = h => { g.hour = h; g.tide = tideOf(h); };
@@ -98,9 +99,9 @@ function openMap() { if (g.state === 'map') { g.state = 'play'; $('mapbox').hidd
 function pause() { if (g.state === 'pause') { g.state = 'play'; $('pause').hidden = true; suspend(false); } else if (g.state === 'play') { g.state = 'pause'; $('pause').hidden = false; document.exitPointerLock?.(); suspend(true); g.store(); } }
 $('resume').onclick = pause; $('mapx').onclick = openMap; $('snd').onclick = () => { mute(!audio.muted); $('snd').textContent = audio.muted ? '音を出す' : '音を消す'; };
 $('home').onclick = () => { g.clearHeat(); story.fail('仕事を放り出した'); leave(true); g.inside = null; Object.assign(player, { x: PLACES.shokudo.x + 1, z: PLACES.shokudo.z + 5, y: .12, vy: 0 }); pause(); };
-document.addEventListener('visibilitychange', () => { if (document.hidden) { if (g.state === 'play') pause(); else if (g.state !== 'title') g.store(); suspend(true); } else if (g.state !== 'pause') suspend(false); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { arcade.quit(); if (g.state === 'play') pause(); else if (g.state !== 'title') g.store(); suspend(true); } else if (g.state !== 'pause') suspend(false); });
 // Android アプリの「戻る」: 地図を閉じる → 休憩 → アプリを閉じる
-window.appBack = () => { if (g.state === 'map') openMap(); else if (g.state === 'play') pause(); else if (g.state !== 'out') { if (g.state === 'pause') g.store(); return 'exit'; } return ''; };
+window.appBack = () => { if (g.state === 'game') arcade.quit(); else if (g.state === 'map') openMap(); else if (g.state === 'play') pause(); else if (g.state !== 'out' && g.state !== 'door') { if (g.state === 'pause') g.store(); return 'exit'; } return ''; };
 const buzz = ms => { if (touch) try { navigator.vibrate?.(ms); } catch {} };
 
 /* ---------- 乗り降りと行動 ---------- */
@@ -122,6 +123,7 @@ function goOut() { const d = g.inside.door; g.inside = null; Object.assign(playe
 const buy = (yen, f) => () => { if (save.money < yen) return ui.toast('お金が足りない'); const m = f(); if (m) { g.money(-yen); sfx('pick'); ui.toast(m); g.store(); } };
 const TOPS = ['#1f9aa3', '#d8432f', '#e8b23a', '#7a4a8a', '#f0ead8', '#39474f', '#54864f'];
 const nextTide = () => { const h = g.hour, t = [1, 7, 13, 19, 25].find(v => v > h + .3); return [t % 24, t % 12 === 1 ? '満潮' : '干潮']; };
+const highTide = () => g.tide > -2.4;
 const SERVICE = [
   () => ['定食を食べる ¥50', buy(50, () => player.hp > 99 ? ui.toast('おなかはいっぱいだ') : (player.hp = 100, '体力が全快した'))],
   () => { const [t, n] = nextTide(); return [`珈琲で${n}まで待つ ¥60`, buy(60, () => story.cur ? ui.toast('仕事の途中だ。くつろげない') : (g.setHour(t), `${n}になった`))]; },
@@ -131,8 +133,9 @@ const SERVICE = [
   () => ['鮮魚の配達を引き受ける', () => { if (story.cur) return ui.toast('今は別の仕事の途中だ'); if (g.level) return ui.toast('警戒が解けてからにしよう'); through(() => { goOut(); story.job(); }); }],
   () => ['走れる一杯を食べる ¥80', buy(80, () => { player.boost = 90; player.hp = Math.min(100, player.hp + 40); return '90秒のあいだ、足が速くなる'; })],
   () => g.inside.sing > 0 ? null : ['一曲歌う ¥30', buy(30, () => { g.inside.sing = 12; return '♪ 熱唱中…'; })],
+  () => ['店員に今日の潮目を聞く', () => { sfx('ui'); if (highTide()) return ui.toast('「満潮です! 今がいちばん当たりやすい」'); const h = g.hour, w = h < 13 && h >= 1 ? 13 - h : (25 - h) % 24; ui.toast(`「次の満潮は、あと${Math.max(1, Math.round(w))}時間ほどです」`); }],
 ];
-function shopPrompt() { const { room } = g.inside, d = (a, b) => Math.hypot(a - player.x, b - player.z); if (d(room.x, indoor.D - .5) < 1.25) return ['外へ出る', () => through(goOut)]; if (d(...room.counter) < 2.1) return SERVICE[room.id](); return null; }
+function shopPrompt() { const { room } = g.inside, d = (a, b) => Math.hypot(a - player.x, b - player.z), m = room.machines.filter(m => d(m.x, m.z) < 1.1).sort((a, b) => d(a.x, a.z) - d(b.x, b.z))[0]; if (m) return [m.type === 'slot' ? 'スロット「潮まわり」で遊ぶ' : 'パチンコ「大漁びより」で遊ぶ', () => { if (story.cur) return ui.toast('仕事の途中だ。終わってからにしよう'); arcade.open(m.type, highTide()); }]; if (d(room.x, indoor.D - .5) < 1.25) return ['外へ出る', () => through(goOut)]; if (d(...room.counter) < 2.1) return SERVICE[room.id](); return null; }
 function insideTick(dt) { // 店にいる間、街は止まり、時間と潮と警戒だけが進む
   const i = g.inside; i.t += dt; if (g.level && (g.hidden += dt) > 5 + g.level * 2.5) { g.clearHeat(); ui.toast('警備隊をまいた'); sfx('pick'); }
   if (i.sing > 0) { i.sing -= dt; player.h = 0; player.v = 0; if (Math.random() < dt * 5) puff(player.x + (Math.random() - .5) * 2, 1.4, player.z, { up: 1.2, r: .06, grow: 0, life: 1.1, c: pick(['#ffd23f', '#4fd6c8', '#ff6b9a']) }); if (i.sing <= 0) { const tip = 20 + (Math.random() * 9 | 0) * 10; g.money(tip); sfx('win'); ui.toast(`拍手! おひねり ¥${tip}`); } }
@@ -212,9 +215,10 @@ function draw(dt) {
 }
 let last = 0, uiT = 0; function step(dt) {
   if (g.state !== 'pause' && g.state !== 'map') { const n = Math.ceil(dt / .017 - .1); for (let i = 0; i < n; i++) sim(dt / n); if (g.state === 'play') story.update(dt); g.prompt = g.state === 'play' ? prompt() : null; if (g.prompt?.[2] && touch === false) g.prompt = null; if ((uiT -= dt) < 0 && g.state !== 'title') { uiT = .5; g.route(); const a = g.inside ? g.inside.room.name : districtAt(player.x, player.z); if (a !== area) { area = a; const e = $('area'); e.textContent = a; e.style.animation = 'none'; e.offsetWidth; e.style.animation = ''; } } if ((saveT += dt) > 15 && g.state === 'play') { saveT = 0; g.store(); } }
-  let s = 0; if (g.level) for (const c of g.cars) if (c.mode === 'cop') s = Math.max(s, loud(c)); if (g.state !== 'title') audioFrame(g.state === 'play' ? player.car : null, s, g.inside ? 0 : clamp(1 - Math.abs(shoreDist(player.x, player.z) - 20) / 60, 0, 1), g.state === 'play' && g.inside ? g.inside.sing > 0 ? .38 : g.inside.room.id === 7 ? .24 : .12 : 0);
+  if (g.state === 'game') { arcade.m.high = highTide(); $('aTide').hidden = !arcade.m.high; arcade.step(dt); }
+  let s = 0; if (g.level) for (const c of g.cars) if (c.mode === 'cop') s = Math.max(s, loud(c)); if (g.state !== 'title') audioFrame(g.state === 'play' ? player.car : null, s, g.inside ? 0 : clamp(1 - Math.abs(shoreDist(player.x, player.z) - 20) / 60, 0, 1), g.state === 'play' && g.inside ? g.inside.sing > 0 ? .38 : g.inside.room.id === 7 ? .24 : .12 : g.state === 'game' ? .1 : 0);
 }
-function loop(t) { requestAnimationFrame(loop); const raw = (t - last) / 1000; last = t; const dt = clamp(raw, .001, .066); if (g.manual) return; step(dt); if (g.state === 'pause') return; draw(dt); if (g.state !== 'title') ui.frame(g); if (raw < 4) tune(raw); }
+function loop(t) { requestAnimationFrame(loop); const raw = (t - last) / 1000; last = t; const dt = clamp(raw, .001, .066); if (g.manual) return; step(dt); if (g.state === 'pause' || g.state === 'game') return; draw(dt); if (g.state !== 'title') ui.frame(g); if (raw < 4) tune(raw); }
 function shortView() { cam.far = 400; cam.updateProjectionMatrix(); sky.dome.scale.setScalar(.42); scene.fog.far = 390; } // 空の球も視界に収める
 // 重い端末では解像度を下げ、それでも足りなければ影を消し、遠くを省く
 function tune(raw) { slow = raw > .026 ? slow + Math.min(35, raw / .026) : Math.max(0, slow - 1); if (slow < 90) return; slow = 0;

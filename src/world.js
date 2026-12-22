@@ -184,6 +184,7 @@ export const PLACES = {
   tower: { x: line(3) + 36, z: line(4) - 12, name: '潮時計塔' },
   light: { x: PIER.x, z: 388, name: '灯台' },
   port: { x: line(7) + 11, z: line(6) + 36, name: '第三埠頭' },
+  parlor: { x: line(5) + 39, z: line(7) - 11, name: 'パーラー満潮' },
   wheel: { x: line(5) + 36, z: line(8) - 12, name: '観覧車' },
 };
 export const doors = []; // 店の入口 {x, z, nx, nz, id}
@@ -325,7 +326,7 @@ export function buildWorld(scene, low) {
         M.flat(x0 + 4, z0 + 4, x1 - 4, z1 - 4, .15, '#e8b99a'); const cx = X + 36, cz = Z + 30;
         for (const s of [-1, 1]) { S.geo(new T.CylinderGeometry(.5, .8, 27, 8).rotateZ(s * .32), '#f3ead8', cx + s * 4.3, 13, cz - 2.6); S.geo(new T.CylinderGeometry(.5, .8, 27, 8).rotateZ(s * .32), '#f3ead8', cx + s * 4.3, 13, cz + 2.6); addSolid(cx + s * 8.6 - 1, cz - 4, cx + s * 8.6 + 1, cz + 4); }
         for (const q of [0, 1, 2]) { const x = x0 + 8 + q * 14; building(x, z0 + 6, x + 9, z0 + 11, 3, 'home', ''); }
-      } else for (let q = 0; q < 9; q++) for (const z of [z0 + 12, z1 - 17]) M.flat(x0 + 5 + q * 5.2, z, x0 + 5.2 + q * 5.2, z + 5, .15, W);
+      } else for (let q = 0; q < 9; q++) for (const z of [z0 + 8]) M.flat(x0 + 5 + q * 5.2, z, x0 + 5.2 + q * 5.2, z + 5, .15, W);
       continue;
     }
     const D = district(c, r), a0 = x0 + 6, b0 = z0 + 6, a1 = x1 - 6, b1 = z1 - 6;
@@ -365,6 +366,13 @@ export function buildWorld(scene, low) {
   S.geo(new T.CylinderGeometry(3, 3, .5, 20), '#3a4a50', L.x, 24.2, L.z + 5); S.geo(new T.ConeGeometry(2.4, 2.4, 16), '#d8432f', L.x, 28.4, L.z + 5); addSolid(L.x - 3.2, L.z + 1.8, L.x + 3.2, L.z + 8.2);
   for (const z of [110, 200]) { const x = 312; for (const [a, b] of [[-5, -7], [-5, 7], [5, -7], [5, 7]]) S.box(x + a - .5, -4, z + b - .5, x + a + .5, 26, z + b + .5, '#e8743a'); S.box(x - 6, 26, z - 8, x + 6, 28, z + 8, '#e8743a'); S.box(x - 14, 28, z - 1.4, x + 44, 30, z + 1.4, '#e8743a'); S.box(x - 1, 30, z - 1, x + 1, 42, z + 1, '#e8743a'); S.box(x + 20, 27, z - 2, x + 25, 28, z + 2, '#3a4a50'); addSolid(x - 5.5, z - 7.5, x - 4.5, z - 6.5); addSolid(x - 5.5, z + 6.5, x - 4.5, z + 7.5); }
   MP.flat(PLACES.garage.x - 2.6, PLACES.garage.z - 5, PLACES.garage.x + 2.6, PLACES.garage.z + 5, .03, '#1f7f8b');
+
+  // 遊技場「パーラー満潮」: 5,6 街区の南側。北側は運河ジャンプの着地用に空けておく
+  { const a = PLACES.parlor.x - 18, b = PLACES.parlor.x + 18, z0 = PLACES.parlor.z - 18, z1 = PLACES.parlor.z - 3, X = PLACES.parlor.x, NE = new Builder(); S.box(a, .12, z0, b, 9, z1, '#a83226'); S.box(a - .4, 9, z0 - .4, b + .4, 9.8, z1 + .4, '#ffd23f'); S.box(a, 3.7, z1, b, 4.1, z1 + 1.6, '#ffd23f'); addSolid(a, z0, b, z1);
+    for (const [x0, x1] of [[a + 1.5, X - 2.2], [X + 2.2, b - 1.5]]) NE.box(x0, .5, z1, x1, 3.4, z1 + .06, '#ffd9a0'); NE.box(X - 1.5, .14, z1, X + 1.5, 3.4, z1 + .08, '#fff3d0'); S.box(X - .05, .14, z1 + .05, X + .05, 3.4, z1 + .14, '#a83226'); M.flat(X - 1.6, z1 + .3, X + 1.6, z1 + 1.8, .16, '#ffd23f');
+    for (let q = 0; q < 10; q++) for (const s of [-1, 1]) { NE.box(X + s * (9.6 + q % 2 * .1) - .12, 4.4 + q * .45, z1 + .02, X + s * 9.7 + .12, 4.65 + q * .45, z1 + .14, ['#4fd6c8', '#ff8a5a', '#fff3c4'][q % 3]); NE.box(X + s * (10.6 + q * .7), 4.6 + Math.sin(q) * .3, z1 + .02, X + s * (10.6 + q * .7) + .4, 8.4 + Math.sin(q) * .3, z1 + .1, q % 2 ? '#4fd6c8' : '#ff8a5a'); }
+    const nm = new T.MeshBasicMaterial({ vertexColors: true }), ne = new T.Mesh(NE.build(), nm); scene.add(ne); const st = tex(canvas(1024, 256, g => { g.fillStyle = '#17323a'; g.fillRect(0, 0, 1024, 256); g.fillStyle = '#1f9aa3'; g.beginPath(); g.moveTo(0, 190); for (let x = 0; x <= 1024; x += 8) g.lineTo(x, 190 + Math.sin(x * .03) * 14); g.lineTo(1024, 256); g.lineTo(0, 256); g.fill(); g.fillStyle = '#ffd23f'; g.font = `140px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('パーラー満潮', 512, 122, 960); }), false);
+    for (const s of [1, -1]) { const m = new T.Mesh(new T.PlaneGeometry(18, 4.5), new T.MeshBasicMaterial({ map: st })); m.position.set(X, 6.6, s > 0 ? z1 + .1 : z0 - .1); m.rotation.y = s > 0 ? 0 : Math.PI; scene.add(m); } doors.push({ x: X, z: z1, nx: 0, nz: 1, id: 8 }); }
 
   const std = o => new T.MeshStandardMaterial({ vertexColors: true, roughness: .9, ...o });
   const mats = { glass: facade('glass', R), flat: facade('flat', R), home: facade('home', R), shop: shopMats(), sign: signMat() };

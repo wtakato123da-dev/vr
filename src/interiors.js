@@ -7,16 +7,16 @@ const W = 6, D = 5, H = 3.6; // 部屋の半幅、半奥行き、天井
 export const roomX = i => 3000 + i * 60;
 const STYLE = [ // 床, 壁, 腰壁, カウンター
   ['#b98a5a', '#f6e8cc', '#a5522f', '#8a5a34'], ['#6d4a34', '#d9c8a4', '#284b44', '#4a3024'], ['#d8e8ea', '#eef6f4', '#5fa8c4', '#c99a62'], ['#a77d50', '#efe6d2', '#7a5534', '#6b4a2e'],
-  ['#c9ced0', '#f4f1e8', '#d9372a', '#e9e6df'], ['#8fb3ba', '#e6f1f0', '#0d7f8c', '#dfe9ea'], ['#5d3a2c', '#f0d9ae', '#b3202a', '#7a3a24'], ['#3a2348', '#5a2f6a', '#e0529a', '#2a1a38']];
+  ['#c9ced0', '#f4f1e8', '#d9372a', '#e9e6df'], ['#8fb3ba', '#e6f1f0', '#0d7f8c', '#dfe9ea'], ['#5d3a2c', '#f0d9ae', '#b3202a', '#7a3a24'], ['#3a2348', '#5a2f6a', '#e0529a', '#2a1a38'], ['#7a2a34', '#f3dfc0', '#a83226', '#2b3a40']];
 const WARES = [['定食', '焼き魚定食 五十円', '本日の汁 あさり', '大盛り 無料'], ['珈琲', '潮待ち珈琲 六十円', '猫は起こさないで'], ['ゆ', '大人 百円', '着替えも どうぞ'], ['本', '浮き玉の地図 二百円', '立ち読み歓迎'],
-  ['電化', '衝撃波 増設', '一段 千五百円'], ['鮮魚', '配達人 募集中', '氷は たっぷり'], ['拉麺', '走れる一杯 八十円', '替え玉あり'], ['歌', '一曲 三十円', 'おひねり歓迎']];
+  ['電化', '衝撃波 増設', '一段 千五百円'], ['鮮魚', '配達人 募集中', '氷は たっぷり'], ['拉麺', '走れる一杯 八十円', '替え玉あり'], ['歌', '一曲 三十円', 'おひねり歓迎'], ['遊', '一枚一玉 四円', '満潮は当たりやすい', '遊びは ほどほどに']];
 
 export function buildRooms(scene) {
   const R = rng(5150), pick = a => a[Math.floor(R() * a.length)], group = new T.Group(); group.visible = false; scene.add(group);
   const std = new T.MeshStandardMaterial({ vertexColors: true, roughness: .8, side: T.DoubleSide }), glow = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }), sky = new T.MeshBasicMaterial({ color: '#cfe6e6' });
   const lamp = new T.PointLight('#ffdcae', 0, 22, 1.4); scene.add(lamp);
-  const rooms = SHOPS.map(([name, bg, fg], id) => {
-    const X = roomX(id), B = new Builder(), L = new Builder(), Q = new Builder(), G = new Builder(), people = [], [floor, wall, waist, top] = STYLE[id];
+  const rooms = [...SHOPS, ['パーラー満潮', '#17323a', '#ffd23f']].map(([name, bg, fg], id) => {
+    const X = roomX(id), B = new Builder(), L = new Builder(), Q = new Builder(), G = new Builder(), people = [], machines = [], [floor, wall, waist, top] = STYLE[id];
     const b = (x0, y0, z0, x1, y1, z1, c, t = B) => t.box(X + x0, y0, z0, X + x1, y1, z1, c), geo = (g, c, x, y, z, t = B) => t.geo(g, c, X + x, y, z), solid = (x0, z0, x1, z1, h = 9) => addSolid(X + x0, z0, X + x1, z1, -1, h);
     const cyl = (r, h, c, x, y, z, t = B, r2 = r) => geo(new T.CylinderGeometry(r2, r, h, 16), c, x, y + h / 2, z, t);
     const person = (x, z, h, pose = '', y = 0, look = LOOKS.ped()) => { const p = { x: X + x, z, y, h, pose, look, v: 0, ph: 0, ph2: R() * 6, scale: .95 + R() * .1 }; people.push(p); return p; };
@@ -48,8 +48,13 @@ export function buildRooms(scene) {
     if (id === 5) { for (const x of [-3.6, 3.6]) { b(x - 1.5, 0, .4, x + 1.5, .75, 2.6, waist); b(x - 1.45, .75, .45, x + 1.45, .85, 2.55, '#f4fbff'); solid(x - 1.5, .4, x + 1.5, 2.6, 1); for (let q = 0; q < 12; q++) { const c = pick(['#e2653f', '#8fb0c0', '#5a7f96', '#d9c06a']), fx = x - 1.1 + q % 4 * .72, fz = .8 + (q >> 2) * .7; geo(new T.SphereGeometry(.13, 10, 8).scale(1.9, .55, .8), c, fx, .92, fz); geo(new T.ConeGeometry(.1, .16, 4).rotateZ(-1.57), c, fx - .29, .92, fz); } } b(-5.9, .3, -4.6, -4.2, 1.7, -3.4, '#3fb8c4', L); solid(-5.9, -4.6, -4.2, -3.4, 1.8); for (let q = 0; q < 5; q++) geo(new T.SphereGeometry(.09, 8, 6).scale(1.8, .8, .5), '#ff8a4a', -5.6 + R() * 1.1, .5 + R(), -3.37); person(-1.6, 1.7, -Math.PI / 2); person(3.6, 3.4, Math.PI); }
     if (id === 6) { for (let x = -3; x < 3.2; x += 1) { if (Math.abs(x) < .6) continue; stool(x, -1.1); bowl(x, 1.08, -1.95, bg); } person(-3, -1.1, Math.PI, 'sit', .02); person(2, -1.1, Math.PI, 'sit', .02); for (const x of [-4.4, 4.4]) { table(x, 2.4, .65); stool(x - 1, 2.4); stool(x + 1, 2.4); bowl(x, .78, 2.4, bg); } for (let x = -4.5; x < 5; x += 1.8) { geo(new T.SphereGeometry(.24, 12, 10).scale(1, 1.25, 1), '#ff5a3c', x, 2.75, 3.8, L); cyl(.13, .06, '#222', x, 3.02, 3.8); } for (const x of [-1.6, 1.6]) { cyl(.36, .6, '#8d9698', x, .9, -4.3); } b(-3, 0, -4.8, 3, .9, -3.9, '#aab2b2'); solid(-3, -4.8, 3, -3.9, 1); }
     if (id === 7) { cyl(1.7, .22, '#e0529a', 3.6, 0, 1.6); cyl(1.6, .02, '#ffb0dc', 3.6, .22, 1.6, L); b(5.85, .9, .2, 5.9, 2.5, 3.1, '#6fe0e4', L); geo(new T.IcosahedronGeometry(.34, 1), '#dfe9ff', 0, 2.9, 1.4, L); for (let q = 0; q < 12; q++) b(-W + .06, 3.2, -4.5 + q * .8, -W + .1, 3.3, -4 + q * .8, ['#ffd23f', '#4fd6c8', '#ff6b9a'][q % 3], L); b(-5.8, 0, 1, -5, .5, 4.2, '#c23a7c'); b(-5.95, 0, 1, -5.7, 1.1, 4.2, '#a02c64'); solid(-5.95, 1, -5, 4.2, 1.1); table(-3.8, 2.6); cyl(.05, .18, '#f2b632', -3.7, .78, 2.5); person(-5.2, 1.8, Math.PI / 2, 'sit', .02); person(-5.2, 3.3, Math.PI / 2, 'sit', .02); const s = person(3.6, 1.6, -Math.PI / 2, 'wave', .22); s.singer = 1; }
+    if (id === 8) { // 左の島がパチンコ、右の島がスロット
+      for (const s of [-1, 1]) { const f = (x0, x1) => s < 0 ? [x0, x1] : [-x1, -x0], bx = (a, y0, z0, b1, y1, z1, c, t) => { const [p, q] = f(a, b1); b(p, y0, z0, q, y1, z1, c, t); }; bx(-5.95, 0, -.1, -5.1, .75, 4.5, '#2b3a40'); solid(...[f(-5.95, -5.1)].flatMap(([p, q]) => [p, -.1, q, 4.5]), 2); bx(-5.95, 2.05, -.1, -5.3, 2.5, 4.5, s < 0 ? '#1f7a80' : '#a83226');
+        for (let q = 0; q < 4; q++) { const z = .5 + q * 1.1; bx(-5.95, .75, z - .42, -5.45, 2, z + .42, s < 0 ? '#c99a62' : '#e2452c'); bx(-5.45, .95, z - .36, -5.42, 1.9, z + .36, s < 0 ? '#2f7fa8' : '#17323a', L); if (s < 0) { bx(-5.42, 1.35, z - .16, -5.4, 1.65, z + .16, '#fff3c4', L); for (let i = 0; i < 9; i++) bx(-5.42, 1 + i * .1, z - .3 + (i * 7 % 6) * .11, -5.39, 1.03 + i * .1, z - .27 + (i * 7 % 6) * .11, '#ffd23f', L); } else { for (const i of [-1, 0, 1]) bx(-5.42, 1.3, z + i * .22 - .09, -5.4, 1.65, z + i * .22 + .09, '#fbf6ea', L); bx(-5.42, 1.72, z - .3, -5.4, 1.84, z + .3, '#ffd23f', L); }
+          for (let i = 0; i < 4; i++) bx(-5.32, 2.2, z - .4 + i * .25, -5.28, 2.32, z - .3 + i * .25, ['#ffd23f', '#6ff0e2', '#ff8a5a', '#fff'][i], L); const x = s * 4.55; stool(x, z); if (q === (s < 0 ? 1 : 3)) person(x, z, s * Math.PI / 2, 'sit', .02); else machines.push({ x: X + x, z, type: s < 0 ? 'pachi' : 'slot' }); } }
+      for (let q = 0; q < 3; q++) b(-2.8 + q * .5, 1.08, -2.3, -2.45 + q * .5, 1.3 + q * .08, -2, ['#d8432f', '#1f9aa3', '#f2b632'][q]); }
     for (const [bd, m, sh] of [[B, std, 1], [L, glow, 0], [G, sky, 0]]) { const o = new T.Mesh(bd.build(), m); o.castShadow = !!sh; o.receiveShadow = !!sh; group.add(o); }
-    return { id, name, x: X, z: 0, people, in: [X, D - 1.3], counter: [X, -1.1] };
+    return { id, name, machines, x: X, z: 0, people, in: [X, D - 1.3], counter: [X, -1.1] };
   });
   return { rooms, group, lamp, sky, D, H };
 }

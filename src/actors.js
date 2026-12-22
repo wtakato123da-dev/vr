@@ -156,9 +156,10 @@ export function randomLane(px, pz, r0, r1) {
 export function stepTraffic(c, dt, g) {
   c.stall = Math.max(0, c.stall - dt); const fx = Math.sin(c.h), fz = Math.cos(c.h); let want = c.turn ? 6 : c.cruise, blockedBy = null;
   const see = (x, z, r, y) => { if (Math.abs(y - c.y) > 2) return; const dx = x - c.x, dz = z - c.z, a = dx * fx + dz * fz, b = Math.abs(dx * fz - dz * fx); if (a > 0 && a < 7 + c.v * .9 && b < r) { const w = Math.max(0, (a - 5.2) * 1.2); if (w < want) { want = w; blockedBy = 1; } } };
-  for (const o of g.cars) if (o !== c && Math.abs(o.x - c.x) < 22 && Math.abs(o.z - c.z) < 22) see(o.x, o.z, 1.7, o.y); if (!g.player.car) see(g.player.x, g.player.z, 1.5, g.player.y); for (const h of g.peds) if (Math.abs(h.x - c.x) < 14 && Math.abs(h.z - c.z) < 14) see(h.x, h.z, 1.3, h.y);
+  c.nudge = Math.max(0, (c.nudge || 0) - dt); // 見合って動けないときは、少しの間ゆずり合わずに徐行で抜ける
+  for (const o of g.cars) if (o !== c && !(c.nudge && o.mode !== 'player') && Math.abs(o.x - c.x) < 22 && Math.abs(o.z - c.z) < 22) see(o.x, o.z, 1.7, o.y); if (!g.player.car) see(g.player.x, g.player.z, 1.5, g.player.y); for (const h of g.peds) if (Math.abs(h.x - c.x) < 14 && Math.abs(h.z - c.z) < 14) see(h.x, h.z, 1.3, h.y);
   const [dx, dz] = DIRS[c.d], ni = c.i + dx, nj = c.j + dz; if (!c.turn && c.s > P - 34) { const rem = P - 13.5 - c.s; if (rem > -1 && !g.world.green(ni, nj, dx ? 1 : 0, g.time)) want = Math.min(want, Math.max(0, rem * .9)); }
-  if (c.stall) want = 0; c.v += clamp(want - c.v, -16 * dt, 5 * dt); if (blockedBy && c.v < .5) { c.wait = (c.wait || 0) + dt; if (c.wait > 4) { c.wait = -3; g.honk?.(c); } } else c.wait = 0;
+  if (c.nudge) want = Math.min(want, 3.5); if (c.stall) want = 0; c.v += clamp(want - c.v, -16 * dt, 5 * dt); if (blockedBy && c.v < .5) { c.wait = (c.wait || 0) + dt; if (c.wait > 4) { c.wait = 0; c.nudge = 2 + Math.random() * 1.5; g.honk?.(c); } } else c.wait = 0;
   const x0 = c.x, z0 = c.z;
   if (c.turn) { const t = c.turn; t.t = Math.min(1, t.t + c.v * dt / t.len); const a = 1 - t.t, b = t.t; c.x = a * a * t.p[0] + 2 * a * b * t.p[2] + b * b * t.p[4]; c.z = a * a * t.p[1] + 2 * a * b * t.p[3] + b * b * t.p[5]; const tx = a * (t.p[2] - t.p[0]) + b * (t.p[4] - t.p[2]), tz = a * (t.p[3] - t.p[1]) + b * (t.p[5] - t.p[3]); c.steer = clamp(-angDiff(Math.atan2(tx, tz), c.h) * 8, -1, 1); c.h = Math.atan2(tx, tz); if (t.t >= 1) { c.i = t.i; c.j = t.j; c.d = t.d; c.s = IN; c.turn = null; } }
   else { c.steer = 0; c.s += c.v * dt; lanePos(c); if (c.s >= P - IN) {
