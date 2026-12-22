@@ -33,6 +33,7 @@ val copyWeb by tasks.registering(Sync::class) {
 tasks.named("preBuild") { dependsOn(copyWeb) }
 
 dependencies {
+    implementation(platform("org.jetbrains.kotlin:kotlin-bom:1.8.22")) // 間接依存の Kotlin 標準ライブラリの版をそろえる
     implementation("androidx.activity:activity:1.9.3")
     implementation("androidx.core:core:1.15.0")
     implementation("androidx.webkit:webkit:1.12.1")
