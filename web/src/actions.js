@@ -850,10 +850,41 @@ const FB_PUSH = {
 const DP_RISE = { ...UPPER_HIT, rightUpperArm: [-1.45, 1.5, 0], rightLowerArm: [0, 0.2, 0], leftUpperLeg: [-1.2, 0, 0.1], leftLowerLeg: [1.9, 0, 0], rightUpperLeg: [-0.2, 0, -0.1], rightLowerLeg: [0.3, 0, 0] };
 
 const mv = (o) => o;
+// attack easing: wind-ups start fast, strikes snap out with a little overshoot, recoveries ease back
+const easeOut = (x) => 1 - (1 - x) * (1 - x);
+const easeBack = (x) => {
+  const c = 1.15;
+  return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2);
+};
+const easeInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+function keyPoseStrike(P, phase, keys) {
+  let i = 0;
+  while (i < keys.length - 2 && phase >= keys[i + 1][0]) i++;
+  const [p0, A] = keys[i];
+  const [p1, B] = keys[i + 1];
+  const x = p1 > p0 ? Math.min(1, Math.max(0, (phase - p0) / (p1 - p0))) : 0;
+  const last = i === keys.length - 2;
+  const strike = !last && keys[i + 2] && keys[i + 2][1] === B; // the next key holds this pose: it's the hit
+  const k = last ? easeInOut(x) : strike ? easeBack(x) : easeOut(x);
+  const bones = new Set([...Object.keys(A), ...Object.keys(B)]);
+  for (const b of bones) {
+    const a = A[b] || B[b];
+    const c = B[b] || A[b];
+    const v = [0, 1, 2].map((j) => a[j] + (c[j] - a[j]) * k);
+    if (b === '_hips') P.move(v[0], v[1], v[2]);
+    else P.set(b, v[0], v[1], v[2]);
+  }
+}
 function seq(dur, keys, face = 0.9, hand = 'fist') {
+  const ks = keys.map(([p, pose]) => [p, pose]);
   return (P, t) => {
     stand(P, t);
-    keyPose(P, once(t, dur), keys.map(([p, pose]) => [p, poseH(P, pose)]));
+    // keep pose identity for hold detection, scale the hips per model
+    const cache = new Map();
+    keyPoseStrike(P, once(t, dur), ks.map(([p, pose]) => {
+      if (!cache.has(pose)) cache.set(pose, poseH(P, pose));
+      return [p, cache.get(pose)];
+    }));
     P.hand('both', hand);
     P.face('angry', face);
   };
@@ -932,6 +963,11 @@ export const FG = {
     },
   }),
 };
+
+// quick, smooth transitions in battle: attacks cut in fast, stances settle softly
+for (const m of Object.values(FG)) m.blendIn = m.kind === 'super' ? 0.1 : 0.06;
+for (const k of ['fight', 'step', 'guard', 'crouch', 'crouchGuard', 'jump', 'air']) if (BATTLE_MOTIONS[k]) BATTLE_MOTIONS[k].blendIn = 0.14;
+for (const k of ['upper', 'sweep', 'airKick', 'airPunch', 'crouchPunch', 'dashkick', 'throw']) if (BATTLE_MOTIONS[k]) BATTLE_MOTIONS[k].blendIn = 0.06;
 
 // ---------- 🕶️ bullet-time acrobatics (slow, dodging while shooting) ----------
 // hips can take a quaternion so the whole body can tumble on two axes at once

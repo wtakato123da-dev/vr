@@ -104,7 +104,7 @@ export class Partner {
     const h = v.humanoid;
     this.time += dt * (o.speed || 1);
     this.prevTime += dt * (o.speed || 1);
-    if (this.blend < 1) this.blend = Math.min(1, this.blend + dt / 0.35);
+    if (this.blend < 1) this.blend = Math.min(1, this.blend + dt / ((this.motion && this.motion.blendIn) || 0.35));
 
     const follow = !!o.motion;
     const cur = follow ? this.build(o.motion, o.time, o.mirror) : this.motion ? this.build(this.motion, this.time, false) : new PoseBuilder();

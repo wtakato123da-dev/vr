@@ -99,26 +99,76 @@ export class BattleFX {
   }
 
   /** a beam from `from` towards +dir along X for `len` metres */
-  beam(from, dir, len, dur) {
+  beam(from, dir, len, dur, thick = 1) {
     const g = new THREE.Group();
     const mat = new THREE.MeshBasicMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
-    const core = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, len, 20, 1, true), mat);
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(0.22 * thick, 0.22 * thick, len, 20, 1, true), mat);
     core.rotation.z = Math.PI / 2;
     core.position.x = (dir * len) / 2;
     g.add(core);
     const inner = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.1, 0.1, len, 12, 1, true),
+      new THREE.CylinderGeometry(0.1 * thick, 0.1 * thick, len, 12, 1, true),
       new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
     );
     inner.rotation.z = Math.PI / 2;
     inner.position.x = (dir * len) / 2;
     g.add(inner);
     const head = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowBlue, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-    head.scale.setScalar(1.1);
+    head.scale.setScalar(1.1 * thick);
     g.add(head);
     g.position.copy(from);
     this.scene.add(g);
     this.items.push({ obj: g, t: 0, life: dur, kind: 'beam', core, inner });
+  }
+
+  /** an expanding shockwave ring (flat on the ground, or facing the camera) */
+  ring(pos, color = 0xffd34d, size = 1, life = 0.35, flat = false) {
+    const m = new THREE.Mesh(
+      new THREE.RingGeometry(0.42, 0.5, 48),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })
+    );
+    m.position.copy(pos);
+    if (flat) m.rotation.x = -Math.PI / 2;
+    m.renderOrder = 11;
+    this.scene.add(m);
+    this.items.push({ obj: m, t: 0, life, kind: 'ring', size, faceCam: !flat });
+  }
+
+  /** a short-lived glow left behind by a moving fist / foot / ball */
+  trail(pos, color = 0xffffff, size = 0.18, life = 0.16) {
+    const s = this.sprite(this.glowGold, color, size, pos);
+    this.items.push({ obj: s, t: 0, life, kind: 'trail', size });
+  }
+
+  /** a rising column of light */
+  pillar(pos, color = 0xffc040, h = 2.2, life = 0.5, r = 0.32) {
+    const m = new THREE.Mesh(
+      new THREE.CylinderGeometry(r, r * 1.5, h, 20, 1, true),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })
+    );
+    m.position.set(pos.x, pos.y + h / 2, pos.z);
+    this.scene.add(m);
+    this.items.push({ obj: m, t: 0, life, kind: 'pillar' });
+  }
+
+  /** a spinning wind ring you move yourself (returns .obj and .remove()) */
+  aura(pos, color = 0x9fd8ff, r = 0.7) {
+    const g = new THREE.Group();
+    for (let k = 0; k < 3; k++) {
+      const m = new THREE.Mesh(
+        new THREE.TorusGeometry(r * (0.8 + k * 0.18), 0.025 + k * 0.01, 6, 48, Math.PI * 1.4),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.7 - k * 0.15, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
+      );
+      m.rotation.x = Math.PI / 2;
+      m.position.y = 0.25 + k * 0.35;
+      m.userData.spin = (k % 2 ? -1 : 1) * (14 + k * 4);
+      g.add(m);
+    }
+    g.position.copy(pos);
+    this.scene.add(g);
+    const item = { obj: g, t: 0, life: 1.3, kind: 'aura' }; // times out on its own if the move gets interrupted
+    this.items.push(item);
+    return { obj: g, remove: () => (item.life = 0) };
   }
 
   update(dt) {
@@ -136,6 +186,20 @@ export class BattleFX {
         const s = 1 + Math.sin(it.t * 30) * 0.12;
         it.halo.scale.setScalar(0.6 * s * (it.obj.userData.big ? 1.5 : 1));
         it.obj.rotation.x += dt * 10;
+      } else if (it.kind === 'ring') {
+        const e = 1 - Math.pow(1 - k, 3);
+        it.obj.scale.setScalar(it.size * (0.3 + e * 2.2));
+        it.obj.material.opacity = 0.9 * (1 - k);
+        if (it.faceCam && this.camera) it.obj.quaternion.copy(this.camera.quaternion);
+      } else if (it.kind === 'trail') {
+        it.obj.scale.setScalar(it.size * (1 - k * 0.6));
+        it.obj.material.opacity = 0.85 * (1 - k);
+      } else if (it.kind === 'pillar') {
+        it.obj.scale.set(1 + k * 0.6, 0.4 + Math.min(1, k * 4) * 0.6, 1 + k * 0.6);
+        it.obj.material.opacity = 0.75 * (1 - k);
+        it.obj.rotation.y += dt * 6;
+      } else if (it.kind === 'aura') {
+        for (const c of it.obj.children) c.rotation.z += c.userData.spin * dt;
       } else if (it.kind === 'beam') {
         const w = (k < 0.1 ? k / 0.1 : k > 0.85 ? (1 - k) / 0.15 : 1) * (1 + Math.sin(it.t * 40) * 0.08);
         it.core.scale.set(Math.max(0.01, w), 1, Math.max(0.01, w));

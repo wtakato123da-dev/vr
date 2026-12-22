@@ -1913,6 +1913,8 @@ function battleName(rec, fallback) {
 }
 
 // game speed for this frame: 0 during hit-stop / super flash, slow for the K.O.
+// The whole fight (clock and animation together) runs a bit faster than real time for a snappier pace.
+const BATTLE_TEMPO = 1.3;
 function gameScale(realDt) {
   if (!battle) return 1;
   if (battle.freeze > 0) {
@@ -1928,7 +1930,7 @@ function gameScale(realDt) {
     battle.slowmo -= realDt;
     return 0.3;
   }
-  return 1;
+  return BATTLE_TEMPO;
 }
 
 function startBattle() {
@@ -1936,7 +1938,8 @@ function startBattle() {
   if (vrmaAction) stopVRMA();
   unlockAudio();
   const u = unitLen();
-  battle = { u, wins: [0, 0], round: 0, autoStage: false, sp: [0, 0], clock: 0, hitStop: 0, freeze: 0, slowmo: 0, shake: 0, shakeOff: new THREE.Vector3() };
+  battle = { u, wins: [0, 0], round: 0, autoStage: false, sp: [0, 0], clock: 0, hitStop: 0, freeze: 0, slowmo: 0, shake: 0, shakeOff: new THREE.Vector3(), fovBase: camera.fov, kick: 0, zoomT: 0, zoomI: 0, zoomOff: new THREE.Vector3() };
+  fx3.camera = camera;
   if (currentStage === 'none') {
     const pool = STAGES.filter((st) => st.id !== 'none' && !st.room);
     setStage(pool[Math.floor(Math.random() * pool.length)].id, false);
@@ -1970,7 +1973,7 @@ function beginRound() {
   battle.firstHit = false;
   battle.projectiles && battle.projectiles.forEach((pr) => pr.obj.remove());
   battle.projectiles = [];
-  battle.cpu = { next: 2600, blockUntil: 0, queue: [], seen: new Set() };
+  battle.cpu = { next: 1700, blockUntil: 0, queue: [], seen: new Set() };
   battle.clock = 0;
   reaction = null;
   partner.reaction = null;
@@ -1999,7 +2002,7 @@ function beginRound() {
     if (battle !== myRound) return;
     battle.frozen = false;
     showBanner('FIGHT!');
-  }, 1500);
+  }, 1100);
 }
 
 function endBattle() {
@@ -2012,6 +2015,9 @@ function endBattle() {
   hideBubblesB();
   if (battle) {
     camera.position.sub(battle.shakeOff);
+    camera.position.sub(battle.zoomOff);
+    camera.fov = battle.fovBase;
+    camera.updateProjectionMatrix();
     battle.projectiles.forEach((pr) => pr.obj.remove());
   }
   fx3.clear();
@@ -2044,9 +2050,9 @@ function knockdown(i) {
   f.act = null;
   f.blocking = false;
   f.jump = false;
-  f.downUntil = now + 1500;
-  f.stunUntil = now + 1500;
-  f.invulnUntil = now + 1700;
+  f.downUntil = now + 1150;
+  f.stunUntil = now + 1150;
+  f.invulnUntil = now + 1350;
   setFighterMotion(i, BM.down, true);
 }
 
@@ -2096,9 +2102,13 @@ function attack(i, btn) {
     const ok =
       f.act.landed &&
       t < cur.dur * 0.95 &&
-      cur.kind === 'normal' &&
       cur !== THROW &&
-      (move.kind !== 'normal' || (move.tier > cur.tier && !move.air && !cur.air));
+      ((cur.kind === 'normal' && (move.kind !== 'normal' || ((move.tier > cur.tier || (cur.tier === 1 && move.tier === 1 && t > cur.dur * 0.45)) && !move.air && !cur.air))) ||
+        (cur.kind === 'special' && move.kind === 'super')); // light chains, and super cancels
+    if (ok && move.kind !== 'normal' && i === 0) {
+      const ap = actorScreenPos(fighterVrm(i), 'head');
+      if (ap) floatText(ap.x, ap.y - 90, move.kind === 'super' ? 'SUPER CANCEL!' : 'CANCEL!', 'counter');
+    }
     if (!ok) return;
   }
   if (move.air && !f.jump) return;
@@ -2113,6 +2123,9 @@ function attack(i, btn) {
     sayB(i, `${move.label}！`, 1.1);
     sfx.shout();
     nameCallout(i, move.label);
+    const hp = new THREE.Vector3(f.x, 0.05, 0);
+    fx3.ring(hp, move === FG.shoryu ? 0xffc040 : 0x8ad4ff, 0.9 * battle.u, 0.4, true);
+    battle.kick = Math.max(battle.kick, 0.5);
   }
   f.blocking = false;
   f.dashUntil = 0;
@@ -2277,6 +2290,15 @@ function applyHit(i, hit, opts = {}) {
   battle.sp[di] = Math.min(100, battle.sp[di] + 4);
   // presentation
   fx3.spark(cpos, tier, counter ? 'counter' : 'hit');
+  battle.lastKind = move.kind;
+  if (tier >= 3 || move.kind !== 'normal') {
+    // shockwave + camera punch on the big hits
+    const col = move.kind === 'super' ? 0x9fe0ff : move === FG.shoryu ? 0xffc040 : counter ? 0xff5050 : 0xffd34d;
+    fx3.ring(cpos, col, 0.55 * battle.u, 0.3);
+    if (move.kind !== 'normal') fx3.spark(cpos, 3, counter ? 'counter' : 'hit');
+    battle.kick = Math.max(battle.kick, move.kind === 'super' ? 0.6 : 1);
+  }
+  if (move === FG.shoryu && f.act && f.act.hitIdx === 1) fx3.pillar(new THREE.Vector3(f.x + towards(i) * 0.25 * battle.u, 0, 0), 0xffb030, 2.4 * battle.u, 0.55, 0.28 * battle.u);
   if (sp) floatText(sp.x, sp.y - 30, `-${dmg}`, 'dmg');
   sfx.hit(tier);
   battle.hitStop = move.kind === 'super' ? 0.05 : 0.04 + tier * 0.03;
@@ -2318,7 +2340,11 @@ function knockout(loser, timeOver = false) {
     flashKO();
     sfx.ko();
   }
-  showBanner(timeOver ? 'TIME OVER' : 'K.O.!');
+  showBanner(timeOver ? 'TIME OVER' : battle.lastKind === 'super' ? 'SUPER K.O.!' : battle.lastKind === 'special' ? 'SPECIAL K.O.!' : 'K.O.!');
+  if (!timeOver && battle.lastKind !== 'normal') {
+    const lp = new THREE.Vector3(battle.f[loser].x, 1 * battle.u, 0);
+    for (let k = 0; k < 3; k++) setTimeout(() => battle && fx3.ring(lp, k % 2 ? 0xffffff : 0xffd34d, (0.8 + k * 0.5) * battle.u, 0.6), k * 120);
+  }
   renderHUD();
   const my = battle;
   setTimeout(() => {
@@ -2336,12 +2362,17 @@ function knockout(loser, timeOver = false) {
       $('battle-result').hidden = false;
     }, 3200);
   } else {
-    setTimeout(() => battle === my && beginRound(), 3800);
+    setTimeout(() => battle === my && beginRound(), 3200);
   }
 }
 
 function superFlash(i, move) {
   battle.freeze = 0.9;
+  battle.zoomT = 0.9;
+  battle.zoomI = i;
+  const f = battle.f[i];
+  fx3.pillar(new THREE.Vector3(f.x, 0, 0), 0x9fe0ff, 3 * battle.u, 0.9, 0.45 * battle.u);
+  fx3.ring(new THREE.Vector3(f.x, 0.05, 0), 0x9fe0ff, 1.4 * battle.u, 0.8, true);
   const el = $('super-flash');
   el.classList.remove('on');
   void el.offsetWidth;
@@ -2426,17 +2457,40 @@ function updateBattle(dt, realDt) {
         const n = fighterVrm(i).humanoid.getNormalizedBoneNode('chest');
         const from = n ? n.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(f.x, u * 1.2, 0);
         from.x += towards(i) * 0.3;
-        fx3.beam(from, towards(i), 6 * u, m.beam.t1 - m.beam.t0);
+        fx3.beam(from, towards(i), 6 * u, m.beam.t1 - m.beam.t0, 1.7);
         sfx.beam();
-        battle.shake = 0.03;
+        battle.shake = 0.06;
+        for (let k = 0; k < 5; k++) fx3.ring(new THREE.Vector3(from.x + towards(i) * (k + 0.5) * u, from.y, from.z), 0xbfeaff, 0.5 * u, 0.5 + k * 0.08);
       }
+      // glowing trail on the striking limb around the hit, a wind ring for the spinning kick
+      if (m.hits.length && f.act) {
+        const h0 = m.hits[0].t;
+        const h1 = m.hits[m.hits.length - 1].t;
+        if (t > h0 - 0.1 && t < h1 + 0.08) {
+          const limb = /K$|kick|sweep|tatsu/i.test(m.id) || m === FG.tatsu ? 'rightFoot' : 'rightHand';
+          const n = fighterVrm(i).humanoid.getNormalizedBoneNode(limb);
+          if (n) {
+            const wp = n.getWorldPosition(new THREE.Vector3());
+            const col = m.kind === 'special' ? (m === FG.shoryu ? 0xffb030 : 0x8ad4ff) : m.tier >= 3 ? 0xffd34d : m.tier === 2 ? 0xffa060 : 0xffffff;
+            const sz = (m.kind === 'normal' ? 0.1 + m.tier * 0.04 : 0.24) * sc;
+            if (f.act.lastLimb) fx3.trail(f.act.lastLimb.clone().lerp(wp, 0.5), col, sz, 0.14);
+            fx3.trail(wp, col, sz, 0.18);
+            f.act.lastLimb = wp;
+          }
+        }
+      }
+      if (m === FG.tatsu && f.act && !f.act.aura) f.act.aura = fx3.aura(new THREE.Vector3(f.x, f.y, 0), 0x9fd8ff, 0.75 * u);
+      if (f.act && f.act.aura) f.act.aura.obj.position.set(f.x, f.y + Math.sin(Math.min(1, t / m.dur) * Math.PI) * 0.3 * u, 0);
       while (f.act && f.act.hitIdx < m.hits.length && t >= m.hits[f.act.hitIdx].t) {
         const h = m.hits[f.act.hitIdx];
         f.act.hitIdx++;
         applyHit(i, h, { quiet: f.act.hitIdx > 1 });
         if (!battle) return;
       }
-      if (f.act && t >= m.dur) f.act = null;
+      if (f.act && t >= m.dur) {
+        if (f.act.aura) f.act.aura.remove();
+        f.act = null;
+      }
     } else if (f.jump) {
       // drifting through the air
     } else if (f.stunUntil < now) {
@@ -2453,11 +2507,11 @@ function updateBattle(dt, realDt) {
         sfx.jump();
         if (i === 1) f.inY = 0;
       } else if (f.dashUntil > now) {
-        f.x += towards(i) * f.dashDir * 3.0 * u * dt;
+        f.x += towards(i) * f.dashDir * 3.4 * u * dt;
       } else if (f.inX < 0 && threat) {
         f.blocking = true;
       } else if (!f.crouch && f.inX) {
-        f.x += towards(i) * f.inX * (f.inX > 0 ? 1.1 : 0.8) * u * dt;
+        f.x += towards(i) * f.inX * (f.inX > 0 ? 1.35 : 0.95) * u * dt;
       }
     }
     if (battle.frozen) f.inX = f.inY = 0;
@@ -2504,6 +2558,23 @@ function updateBattle(dt, realDt) {
     battle.shake *= Math.exp(-realDt * 12);
   } else battle.shakeOff.set(0, 0, 0);
   camera.position.add(battle.shakeOff);
+  // super: lean the camera in on whoever is doing it; big hits punch the lens a little
+  camera.position.sub(battle.zoomOff);
+  let z = 0;
+  if (battle.zoomT > 0) {
+    battle.zoomT -= realDt;
+    const k = Math.max(0, battle.zoomT) / 0.9;
+    z = Math.sin(Math.min(1, (1 - k) * 1.4) * Math.PI * 0.5) * Math.min(1, k * 4);
+  }
+  const zf = battle.f[battle.zoomI];
+  battle.zoomOff.set(zf ? (zf.x - battle.camX) * 0.6 * z : 0, -0.1 * u * z, 0);
+  camera.position.add(battle.zoomOff);
+  battle.kick = Math.max(0, battle.kick - realDt * 5);
+  const fov = battle.fovBase * (1 - 0.05 * battle.kick - 0.3 * z);
+  if (Math.abs(camera.fov - fov) > 0.01) {
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+  }
   updateBubblesB();
   renderHUD();
 }
@@ -2516,7 +2587,10 @@ function spawnProjectile(i, str) {
   p.y -= 0.05;
   p.z = 0.05;
   const speed = { L: 2.2, M: 3.0, H: 3.8 }[str] * battle.u;
-  battle.projectiles.push({ owner: i, x: p.x, y: p.y, dir: towards(i), speed, obj: fx3.ball(p), str });
+  const ball = fx3.ball(p, true);
+  ball.obj.scale.setScalar(1.3);
+  battle.projectiles.push({ owner: i, x: p.x, y: p.y, dir: towards(i), speed, obj: ball, str });
+  fx3.ring(p, 0x8ad4ff, 0.5 * battle.u, 0.3);
   sfx.fireball();
 }
 
@@ -2527,6 +2601,7 @@ function updateProjectiles(dt) {
     if (pr.dead) continue;
     pr.x += pr.dir * pr.speed * dt;
     pr.obj.obj.position.x = pr.x;
+    if (dt > 0) fx3.trail(new THREE.Vector3(pr.x - pr.dir * 0.08 * u, pr.y + (Math.random() - 0.5) * 0.06 * u, 0.05), 0x8ad4ff, 0.32 * u, 0.22);
     // clash with the other fireball
     for (const q of list) {
       if (q !== pr && !q.dead && q.owner !== pr.owner && Math.abs(q.x - pr.x) < 0.2 * u) {
@@ -2542,7 +2617,10 @@ function updateProjectiles(dt) {
     if (Math.abs(pr.x - d.x) < 0.3 * u && !jumpedOver && !battle.over) {
       pr.dead = true;
       const r = applyHit(pr.owner, { dmg: 10, stun: 0.45, push: 0.25, level: 'mid' }, { move: FG.fireball, str: pr.str, projectile: true });
-      if (r !== 'miss') sfx.fireballHit();
+      if (r !== 'miss') {
+        sfx.fireballHit();
+        fx3.ring(new THREE.Vector3(pr.x, pr.y, 0.05), 0x8ad4ff, 0.7 * u, 0.35);
+      }
       else pr.dead = false;
     }
     if (Math.abs(pr.x) > 4 * u) pr.dead = true;
@@ -4542,6 +4620,7 @@ window.viewer = {
   _motions: MOTIONS,
   _battle: () => battle,
   _cpuAttack: (k) => attack(1, k),
+  _attack: (k) => attack(0, k),
   _jk: () => jk,
   _tk: tkPose,
   _forceJ: (id) => forceMotion(JANKEN_MOTIONS[id]),
