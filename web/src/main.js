@@ -4241,6 +4241,18 @@ const shooter = new Shooter({
     }
     setStage(pickId, false);
   },
+  // with a map from the host game, the stage's own floor and props near the arena are hidden (its far skyline and sky stay)
+  clearStageNear: (r) => {
+    if (!stageObj) return;
+    const bx = new THREE.Box3();
+    for (const ch of stageObj.group.children) {
+      bx.setFromObject(ch);
+      if (bx.isEmpty()) continue;
+      const nx = Math.max(bx.min.x, Math.min(0, bx.max.x)),
+        nz = Math.max(bx.min.z, Math.min(0, bx.max.z));
+      if (Math.hypot(nx, nz) < r + 3 && bx.max.y < 40) ch.visible = false;
+    }
+  },
   restoreStage: () => {
     if (shooterAutoStage !== false) setStage(shooterAutoStage, false);
     shooterAutoStage = false;
@@ -4877,7 +4889,7 @@ if (bridge && bridge.onViewerReady) bridge.onViewerReady();
       }
       if (kind === 'shooter') {
         const i = slot(CHAPTERS, { title: o.title || '', stage: o.stage || 'space', waves: o.waves || [{ n: 5, types: ['drone'] }], hiSlot: true, intro: o.intro || [], preBoss: o.preBoss || [], outro: o.outro || [] });
-        shooter.opts = { ...shooter.opts, mode: 'story', chapter: i, hero: o.hero || shooter.opts.hero };
+        shooter.opts = { ...shooter.opts, mode: 'story', chapter: i, hero: o.hero || shooter.opts.hero, map: o.map || null, arena: o.arena || 24 };
         shooter.start();
         E.poll = setInterval(() => shooter.g && shooter.g.cleared && (E.win = true), 200);
         return true;

@@ -409,7 +409,7 @@ function makeCrate(u) {
   const edge = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color: 0x3a2a15 }));
   edge.position.copy(m.position);
   g.add(edge);
-  g.userData = { half: w / 2, h: hgt };
+  g.userData = { half: w / 2, hx: w / 2, hz: w / 2, h: hgt };
   return g;
 }
 
@@ -631,17 +631,23 @@ export class Shooter {
     for (const id of WEAPON_ORDER) this.g.ammo[id] = this.magOf(WEAPONS[id]);
     this.setWeapon('pistol', true);
     // arena: a ring on the floor and some crates for cover
+    const map = this.opts.map;
+    const ar = map ? Math.min(this.opts.arena || 30, (map.size / 2) * 0.92) : this.opts.arena || 13;
+    this.g.R = ar * u;
+    if (map) this.buildMap(map, u, root);
     const ring = new THREE.Mesh(
-      new THREE.RingGeometry(12.6 * u, 13 * u, 96),
+      new THREE.RingGeometry(this.g.R - 0.4 * u, this.g.R, 160),
       new THREE.MeshBasicMaterial({ color: 0xff5050, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
     );
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.01;
     root.add(ring);
-    for (let i = 0; i < 7; i++) {
+    const nCr = map ? 4 : Math.round(7 * (ar / 13) ** 2 * 0.6) || 7;
+    for (let i = 0; i < nCr; i++) {
       const cr = makeCrate(u);
-      const a = (i / 7) * TAU + rand(-0.3, 0.3);
-      const d = rand(3.5, 9) * u;
+      const a = (i / nCr) * TAU + rand(-0.3, 0.3);
+      const d = rand(3.5, Math.max(9, ar * 0.7)) * u;
+      if (this.g.crates.some((o) => Math.abs(o.position.x - Math.cos(a) * d) < o.userData.hx + u && Math.abs(o.position.z - Math.sin(a) * d) < o.userData.hz + u)) continue;
       cr.position.set(Math.cos(a) * d, 0, Math.sin(a) * d);
       cr.rotation.y = rand(0, 0) ; // axis-aligned so collisions stay simple
       root.add(cr);
@@ -649,6 +655,7 @@ export class Shooter {
     }
     const story = this.opts.mode === 'story' ? CHAPTERS[this.opts.chapter] : null;
     c.prepareStage(story ? story.stage : this.opts.stage);
+    if (map && c.clearStageNear) c.clearStageNear(this.g.R);
     vrm.scene.position.set(0, 0, 0);
     if (c.partnerVrm && c.partnerVrm()) c.partnerVrm().scene.visible = false;
     this.savedFov = c.camera.fov;
@@ -691,6 +698,45 @@ export class Shooter {
     }
     $('sh-mute').textContent = isMuted() ? '🔇' : '🔊';
     this.g.waveT = 1.6;
+  }
+
+  // A map handed over by the host game: a top-down picture of where the hero stands, and its buildings / rocks as cover.
+  // map = { img: dataURL, size: metres across the picture, boxes: [{ x, z, w, d, h, c }] } in metres, centred on the hero (1 m ≈ 1 u)
+  buildMap(map, u, root) {
+    const k = u * (map.scale || 1);
+    const tex = new THREE.TextureLoader().load(map.img);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(map.size * k, map.size * k), new THREE.MeshBasicMaterial({ map: tex }));
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = 0.005 * u;
+    root.add(ground);
+    // beyond the picture: a wide floor in the picture's edge colour
+    const far = new THREE.Mesh(new THREE.CircleGeometry(400 * u, 48), new THREE.MeshBasicMaterial({ color: map.edge == null ? 0x6a6a6a : map.edge }));
+    far.rotation.x = -Math.PI / 2;
+    far.position.y = -0.01 * u;
+    root.add(far);
+    const R = this.g.R;
+    for (const b of map.boxes || []) {
+      const x = b.x * k,
+        z = b.z * k,
+        hx = (b.w / 2) * k,
+        hz = (b.d / 2) * k;
+      if (Math.abs(x) - hx > R || Math.abs(z) - hz > R) continue;
+      if (Math.abs(x) < hx + 1.2 * u && Math.abs(z) < hz + 1.2 * u) continue; // never box the hero in
+      const h = Math.min(Math.max(b.h, 0.6), 6) * k;
+      const grp = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({ color: b.c == null ? 0x9a8a7a : b.c, roughness: 0.9, transparent: true, opacity: 0.82 });
+      const m = new THREE.Mesh(new THREE.BoxGeometry(hx * 2, h, hz * 2), mat);
+      m.position.y = h / 2;
+      grp.add(m);
+      const edge = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color: 0x2a2420 }));
+      edge.position.copy(m.position);
+      grp.add(edge);
+      grp.position.set(x, 0, z);
+      grp.userData = { half: Math.max(hx, hz), hx, hz, h };
+      root.add(grp);
+      this.g.crates.push(grp);
+    }
   }
 
   stop() {
@@ -1545,7 +1591,7 @@ export class Shooter {
       }
       let boom = m.t > 4 || p.y <= 0.05 * u;
       for (const cr of g.crates) {
-        if (Math.abs(p.x - cr.position.x) < cr.userData.half && Math.abs(p.z - cr.position.z) < cr.userData.half && p.y < cr.userData.h) boom = true;
+        if (Math.abs(p.x - cr.position.x) < cr.userData.hx && Math.abs(p.z - cr.position.z) < cr.userData.hz && p.y < cr.userData.h) boom = true;
       }
       let direct = null;
       for (const e of g.enemies) {
@@ -1668,17 +1714,18 @@ export class Shooter {
       }
     }
     // keep inside the arena and out of crates
-    const R = 12.4 * u;
+    const R = g.R - 0.6 * u;
     const d = Math.hypot(g.pos.x, g.pos.z);
     if (d > R) g.pos.multiplyScalar(R / d).setY(g.pos.y);
     const pr = 0.3 * u;
     for (const cr of g.crates) {
-      const hw = cr.userData.half + pr;
+      const hw = cr.userData.hx + pr;
+      const hd = cr.userData.hz + pr;
       const dx = g.pos.x - cr.position.x;
       const dz = g.pos.z - cr.position.z;
-      if (Math.abs(dx) < hw && Math.abs(dz) < hw && g.pos.y < cr.userData.h) {
+      if (Math.abs(dx) < hw && Math.abs(dz) < hd && g.pos.y < cr.userData.h) {
         const ox = hw - Math.abs(dx);
-        const oz = hw - Math.abs(dz);
+        const oz = hd - Math.abs(dz);
         if (g.pos.y > cr.userData.h - 0.25 * u && g.vy <= 0) {
           // landed on top of the crate
           g.pos.y = cr.userData.h;
@@ -1690,7 +1737,7 @@ export class Shooter {
     }
     // standing on a crate? fall off when leaving it
     if (!g.air && g.pos.y > 0) {
-      const on = g.crates.some((cr) => Math.abs(g.pos.x - cr.position.x) < cr.userData.half + pr * 0.5 && Math.abs(g.pos.z - cr.position.z) < cr.userData.half + pr * 0.5);
+      const on = g.crates.some((cr) => Math.abs(g.pos.x - cr.position.x) < cr.userData.hx + pr * 0.5 && Math.abs(g.pos.z - cr.position.z) < cr.userData.hz + pr * 0.5);
       if (!on) {
         g.air = true;
         g.vy = 0;
@@ -1846,9 +1893,8 @@ export class Shooter {
     const box = new THREE.Box3();
     const hitP = new THREE.Vector3();
     for (const cr of g.crates) {
-      const hw = cr.userData.half;
-      box.min.set(cr.position.x - hw, 0, cr.position.z - hw);
-      box.max.set(cr.position.x + hw, cr.userData.h, cr.position.z + hw);
+      box.min.set(cr.position.x - cr.userData.hx, 0, cr.position.z - cr.userData.hz);
+      box.max.set(cr.position.x + cr.userData.hx, cr.userData.h, cr.position.z + cr.userData.hz);
       if (ray.intersectBox(box, hitP)) {
         const t = hitP.distanceTo(origin);
         if (t < tMax && t > 0.5 * u) {
@@ -1978,10 +2024,15 @@ export class Shooter {
     const g = this.g;
     const u = g.u;
     const p = new THREE.Vector3();
-    for (let i = 0; i < 8; i++) {
+    const R = g.R || 13 * u;
+    for (let i = 0; i < 16; i++) {
       const a = rand(0, TAU);
-      p.set(Math.cos(a) * rand(9, 12) * u, 0, Math.sin(a) * rand(9, 12) * u);
-      if (p.distanceTo(g.pos) > 7 * u) break;
+      const r = rand(0.55, 0.92) * R;
+      p.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+      // not inside cover, not on top of the player, and not too far away in a big arena
+      if (g.crates.some((cr) => Math.abs(p.x - cr.position.x) < cr.userData.hx + 0.6 * u && Math.abs(p.z - cr.position.z) < cr.userData.hz + 0.6 * u)) continue;
+      const dp = p.distanceTo(g.pos);
+      if (dp > 7 * u && dp < Math.max(14, R / u * 0.9) * u) break;
     }
     return p;
   }
@@ -2117,7 +2168,7 @@ export class Shooter {
     }
     // stay in the arena
     const d = Math.hypot(o.position.x, o.position.z);
-    if (d > 12 * u) o.position.multiplyScalar((12 * u) / d);
+    if (d > this.g.R - u) o.position.multiplyScalar((this.g.R - u) / d);
     o.position.y = 0;
   }
 
@@ -2214,12 +2265,13 @@ export class Shooter {
       // stay out of crates (ground enemies)
       if (e.type !== 'drone' && e.type !== 'boss' && !e.jump) {
         for (const cr of g.crates) {
-          const hw = cr.userData.half + e.r * u;
+          const hw = cr.userData.hx + e.r * u;
+          const hd = cr.userData.hz + e.r * u;
           const dx = o.position.x - cr.position.x;
           const dz = o.position.z - cr.position.z;
-          if (Math.abs(dx) < hw && Math.abs(dz) < hw) {
+          if (Math.abs(dx) < hw && Math.abs(dz) < hd) {
             const ox = hw - Math.abs(dx);
-            const oz = hw - Math.abs(dz);
+            const oz = hd - Math.abs(dz);
             if (ox < oz) o.position.x += Math.sign(dx || 1) * ox;
             else o.position.z += Math.sign(dz || 1) * oz;
           }
@@ -2372,7 +2424,7 @@ export class Shooter {
       const p = b.obj.position;
       let gone = b.t > 6 || p.y < 0;
       for (const cr of g.crates) {
-        if (Math.abs(p.x - cr.position.x) < cr.userData.half && Math.abs(p.z - cr.position.z) < cr.userData.half && p.y < cr.userData.h) gone = true;
+        if (Math.abs(p.x - cr.position.x) < cr.userData.hx && Math.abs(p.z - cr.position.z) < cr.userData.hz && p.y < cr.userData.h) gone = true;
       }
       // the body is a capsule from the feet to the head
       const dxz = Math.hypot(p.x - chest.x, p.z - chest.z);
