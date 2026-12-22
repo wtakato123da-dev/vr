@@ -1,5 +1,5 @@
 // 効果音とラジオ。音源ファイルは使わず、すべてその場で合成する
-let A, out, eng, engG, engF, skid, skidG, sir, sirG, waveG, radG;
+let A, out, eng, engG, engF, skid, skidG, sir, sirG, waveG, radG, windG;
 export const STATIONS = [
   { name: 'ラジオ切', bpm: 0 },
   { name: 'FM潮風 86.4', bpm: 92, root: 57, wave: 'triangle', prog: [[0, 7, 10, 15], [-4, 3, 8, 15], [-2, 5, 9, 14], [-5, 2, 7, 12]], mel: [12, 15, 17, 19, 22, 24], dens: .38 },
@@ -16,8 +16,9 @@ export function startAudio() {
   const G = v => { const g = A.createGain(); g.gain.value = v; return g; }, F = (t, f, q = 1) => { const x = A.createBiquadFilter(); x.type = t; x.frequency.value = f; x.Q.value = q; return x; }, L = () => { const s = A.createBufferSource(); s.buffer = noise; s.loop = true; s.start(); return s; };
   engF = F('lowpass', 500, 2); engG = G(0); eng = [1, .5, 1.505].map((m, i) => { const o = A.createOscillator(); o.type = i ? 'square' : 'sawtooth'; o.frequency.value = 40 * m; const g = G(i ? .3 : .5); o.connect(g).connect(engF); o.start(); return [o, m]; }); engF.connect(engG).connect(out);
   skidG = G(0); skid = F('bandpass', 1500, 5); L().connect(skid).connect(skidG).connect(out);
-  sir = A.createOscillator(); sir.type = 'triangle'; sirG = G(0); sir.connect(sirG).connect(out); sir.start(); waveG = G(.03); L().connect(F('lowpass', 420, .6)).connect(waveG).connect(out); radG = G(.32); radG.connect(out); audio.on = true;
+  sir = A.createOscillator(); sir.type = 'triangle'; sirG = G(0); sir.connect(sirG).connect(out); sir.start(); waveG = G(.03); L().connect(F('lowpass', 420, .6)).connect(waveG).connect(out); windG = G(0); L().connect(F('bandpass', 900, .5)).connect(windG).connect(out); radG = G(.32); radG.connect(out); audio.on = true;
 }
+export function wind(v) { if (A && windG) windG.gain.setTargetAtTime(v * v * .5, A.currentTime, .12); }
 export function mute(v) { audio.muted = v; if (A) out.gain.setTargetAtTime(v ? 0 : .6, A.currentTime, .05); }
 export const suspend = v => { if (A) v ? A.suspend() : A.resume(); };
 function tone(f, t, d, v, type = 'triangle', to = out, f2) { const o = A.createOscillator(), g = A.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .012); g.gain.exponentialRampToValueAtTime(.0008, t + d); o.connect(g).connect(to); o.start(t); o.stop(t + d + .02); }
@@ -28,6 +29,7 @@ export function sfx(k, v = 1) {
   if (k === 'pulse') { tone(900, t, .4, .35, 'sine', out, 70); hiss(t, .3, .2, 900, 'bandpass'); }
   if (k === 'pick') [76, 83, 88].forEach((n, i) => tone(mid(n), t + i * .07, .3, .2)); if (k === 'win') [67, 71, 74, 79, 83, 86].forEach((n, i) => tone(mid(n), t + i * .11, .6, .2));
   if (k === 'fail') [62, 59, 55].forEach((n, i) => tone(mid(n), t + i * .2, .5, .2, 'square')); if (k === 'alert') [81, 76, 81].forEach((n, i) => tone(mid(n), t + i * .1, .14, .16, 'square'));
+  if (k === 'scream') for (let i = 0; i < 5; i++) tone(620 + i * 90 + Math.random() * 60, t + i * .05, 1.1, .035, 'triangle', out, 900 + i * 70); if (k === 'boom') { tone(70, t, .5, .22, 'sine', out, 32); hiss(t + .05, .9, .05, 2600); }
   if (k === 'tease') for (let i = 0; i < 2 + v; i++) tone(mid(72 + i * 4), t + i * .07, .2, .1 + v * .02); if (k === 'reach') [69, 69, 76].forEach((n, i) => tone(mid(n), t + i * .13, .22, .16, 'square'));
   if (k === 'freeze') { tone(55, t, 1.6, .5, 'sawtooth', out, 30); tone(mid(93), t + 1.7, 1.2, .25, 'sine'); } if (k === 'rush') [60, 64, 67, 72, 76, 79, 84, 88, 91].forEach((n, i) => { tone(mid(n), t + i * .08, .7, .16); tone(mid(n - 12), t + i * .08, .5, .1, 'square'); });
   if (k === 'add') [79, 84, 91].forEach((n, i) => tone(mid(n), t + i * .05, .35, .2, 'square')); if (k === 'end') [72, 67, 64, 60].forEach((n, i) => tone(mid(n), t + i * .22, .6, .16));

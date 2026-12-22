@@ -185,12 +185,13 @@ export const PLACES = {
   light: { x: PIER.x, z: 388, name: '灯台' },
   port: { x: line(7) + 11, z: line(6) + 36, name: '第三埠頭' },
   parlor: { x: line(5) + 39, z: line(7) - 11, name: 'パーラー満潮' },
-  wheel: { x: line(5) + 36, z: line(8) - 12, name: '観覧車' },
+  wheel: { x: line(5) + 36, z: line(8) - 31, name: '潮風遊園地' },
 };
 export const doors = []; // 店の入口 {x, z, nx, nz, id}
 const PARKS = new Set(['1,3', '6,1', '3,6', '2,0', '0,6']), OPEN = new Set(['5,6', '5,7', '3,3']);
 export const district = (c, r) => c >= 6 && r >= 5 ? '港' : c >= 1 && c <= 5 && r >= 1 && r <= 4 && c !== 4 ? '中央' : c <= 1 && r >= 4 ? '下町' : r <= 1 ? '北浜' : '運河町';
 export function districtAt(x, z) {
+  if (x > 80 && x < 136 && z > 224 && z < 280) return '潮風遊園地';
   if (shoreDist(x, z) > 0) return '潮時の浜'; if (x > 8 && x < 64) return '大運河';
   return { 港: '第三埠頭', 中央: '中央街', 下町: '下町', 北浜: '北浜', 運河町: '運河町' }[district(clamp(Math.floor((x + HALF) / P), 0, N - 1), clamp(Math.floor((z + HALF) / P), 0, N - 1))];
 }
@@ -209,7 +210,7 @@ export function buildWorld(scene, low) {
     for (let z = z0; z < z1; z += 12) {
       q([x, b, z + 12], [x, b, z], [x, -2.9, z], [x, -2.9, z + 12], '#5c6b52'); q([x, -2.9, z + 12], [x, -2.9, z], [x, 0, z], [x, 0, z + 12], (z / 12 & 1) ? '#a39a8c' : '#aaa193');
     }
-    q([x, b, zEnd], [x, b, z1], [x, 0, z1], [x, b, zEnd], '#b9a67c'); q([x, b, z0], [x, b, -zEnd], [x, b, -zEnd], [x, 0, z0], '#b9a67c');
+    q([x, b, zEnd], [x, b, z1], [x, 0, z1], [x, 0, z1], '#b9a67c'); q([x, b, z0], [x, b, -zEnd], [x, 0, z0], [x, 0, z0], '#b9a67c');
     S.box(x - .35, 0, -EDGE, x + .35, .22, EDGE, '#d8d0c0');
   }
   // 浜辺
@@ -263,7 +264,7 @@ export function buildWorld(scene, low) {
   for (const s of [-1, 1]) for (let q = -EDGE; q < EDGE; q += 6) { const c = (q / 6 & 1) ? '#d9a883' : '#e2b892', a = s * (HALF + 8.2), b = s * (EDGE - .3); M.flat(Math.min(a, b), q, Math.max(a, b), q + 6, .02, c); if (q + 6 <= CANAL.x0 - .3 || q >= CANAL.x1) M.flat(q, Math.min(a, b), q + 6, Math.max(a, b), .021, c); }
   /* 街区 */
   const lamp = (x, z, dx, dz) => lamps.push({ x, z, dx, dz, fall: 0, vx: 0, vz: 0 });
-  const tree = (x, z, s = 1) => { trees.push([x, z, s * (.8 + R() * .5), R()]); addSolid(x - .25, z - .25, x + .25, z + .25, 0, 5); };
+  const tree = (x, z, s = 1) => { if (Math.abs(x - 87) < 4 && Math.abs(z - 303) < 4) { R(); R(); return; } trees.push([x, z, s * (.8 + R() * .5), R()]); addSolid(x - .25, z - .25, x + .25, z + .25, 0, 5); };
   const roofJunk = (x0, z0, x1, z1, y) => {
     const n = 1 + R() * 3 | 0;
     for (let q = 0; q < n; q++) { const w = 1.2 + R() * 1.6, x = lerp(x0 + w, x1 - w, R()), z = lerp(z0 + w, z1 - w, R()); S.box(x - w / 2, y, z - w / 2, x + w / 2, y + 1 + R(), z + w / 2, pick(['#b9b5ac', '#8f9a9c', '#cfcabd']), 0, 'fbrlt'); }
@@ -406,7 +407,7 @@ export function buildWorld(scene, low) {
   sigPole.material.side = T.DoubleSide;
   // 観覧車の輪
   const wb = new Builder(); wb.geo(new T.TorusGeometry(19, .3, 6, 48), '#f3ead8', 0, 0, -1.4); wb.geo(new T.TorusGeometry(19, .3, 6, 48), '#f3ead8', 0, 0, 1.4);
-  for (let q = 0; q < 12; q++) { const t = q / 12 * 6.283; wb.geo(new T.BoxGeometry(.18, 19, .18).translate(0, 9.5, 0).rotateZ(t), '#e8743a'); wb.geo(new T.SphereGeometry(1.3, 10, 8), pick(['#d8432f', '#1f9aa3', '#f2b632']), Math.cos(t) * 19, Math.sin(t) * 19, 0); }
+  for (let q = 0; q < 12; q++) { const t = q / 12 * 6.283; wb.geo(new T.BoxGeometry(.18, 19, .18).translate(0, 9.5, 0).rotateZ(t), '#e8743a'); pick([1, 2, 3]); }
   const wheel = new T.Mesh(wb.build(), std({ emissive: '#ff9a60', emissiveIntensity: 0 })); wheel.position.set(line(5) + 36, 25, line(7) + 30); wheel.castShadow = true; scene.add(wheel);
   // 灯台の光と、塔の潮時計
   const beam = new T.Mesh(new T.CylinderGeometry(.5, 9, 130, 16, 1, true).rotateX(-Math.PI / 2).translate(0, 0, 65), new T.MeshBasicMaterial({ color: '#ffe9b8', transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide })); beam.position.set(L.x, 26, L.z + 5); scene.add(beam);
@@ -418,14 +419,14 @@ export function buildWorld(scene, low) {
   const phase = (i, j, time) => { const t = (time + (i * 3 + j * 5)) % 22; return t < 9 ? 0 : t < 11 ? 1 : t < 20 ? 2 : 3; };
   let sigT = 0;
   return {
-    lamps, mats, phase,
+    lamps, mats, phase, wheel,
     knockLamp(l, vx, vz) { if (l.fall) return false; const s = Math.hypot(vx, vz) || 1; l.vx = vx / s; l.vz = vz / s; l.fall = .05; return true; },
     green(i, j, ax, time) { const p = phase(i, j, time); return ax ? p === 2 : p === 0; },
     update(dt, time, night, hour, tide) {
       lamps.forEach((l, i) => { if (l.fall && l.fall < 1.5) { l.fall = Math.min(1.5, l.fall + dt * (1 + l.fall * 4)); setLamp(i); } });
       if ((sigT -= dt) < 0) { sigT = .25; signals.forEach((s, i) => { const p = phase(s.i, s.j, time), a = s.ax ? [2, 3] : [0, 1]; sigLight.setColorAt(i, col.set(p === a[0] ? '#25e0a0' : p === a[1] ? '#ffc53a' : '#ff3b30')); }); sigLight.instanceColor.needsUpdate = true; }
       for (const k of ['glass', 'flat', 'home']) mats[k].emissiveIntensity = night * .95; mats.shop.emissiveIntensity = night * 1.1; mats.sign.emissiveIntensity = .12 + night * 1.1;
-      poolMat.opacity = night * .55; bulbMat.color.set(night > .3 ? '#ffe2ad' : '#8b9494'); wheel.rotation.z += dt * .06; wheel.material.emissiveIntensity = night * .45;
+      poolMat.opacity = night * .55; bulbMat.color.set(night > .3 ? '#ffe2ad' : '#8b9494'); wheel.material.emissiveIntensity = night * .2;
       beam.material.opacity = night * .1; beam.rotation.y = time * .5;
       if (Math.abs(hour - dialAt) > .1) { dialAt = hour; const g = dialC.getContext('2d'); g.fillStyle = '#f8efda'; g.fillRect(0, 0, 256, 256); g.save(); g.translate(128, 128);
         g.fillStyle = '#1f7a80'; g.beginPath(); g.arc(0, 0, 100, .5 * Math.PI - ((tide + 5) / 3.8) * 2.4 - .3, .5 * Math.PI + ((tide + 5) / 3.8) * 2.4 + .3); g.fill();

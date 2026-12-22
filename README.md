@@ -33,6 +33,7 @@ npm start        # http://localhost:8080 (Node.js だけで動く。インスト
 - `src/actors.js` 車種、人物、車の物理、交通 AI
 - `src/interiors.js` 店の中 8 種類。用事は `main.js` の `SERVICE`
 - `src/parlor.js` / `src/arcade.js` 遊技場の台の中身 / 画面 (液晶の場面は `src/lcd.js`) (出玉率は `node tests/parlor.mjs`)
+- `src/park.js` 遊園地 (観覧車・大潮コースター・花火)。線路の検査は `node tests/coaster.mjs`
 - `src/missions.js` 物語 5 話と配達の副業。`MISSIONS` に手順を足すと話を増やせる
 - `src/main.js` 操作、カメラ、警備隊、毎フレームの処理
 - `src/ui.js` / `src/audio.js` 画面表示 / 合成音とラジオ
