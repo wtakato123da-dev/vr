@@ -462,7 +462,7 @@ export function buildSky(scene, low) {
   sun.shadow.mapSize.setScalar(low ? 1024 : 2048); const c = sun.shadow.camera, R = low ? 55 : 80; c.left = c.bottom = -R; c.right = c.top = R; c.near = 1; c.far = 420; sun.shadow.normalBias = .06; sun.shadow.bias = -.0004;
   scene.add(sun, sun.target, hemi); scene.fog = new T.Fog(0xffffff, 130, low ? 520 : 720);
   const dir = new T.Vector3(), f = new T.Vector3();
-  return { sea, sun, hemi,
+  return { sea, sun, hemi, dome,
     update(hour, tide, time, cam, focus) {
       const e = Math.sin((hour - 6) / 12 * Math.PI), az = (hour - 6) / 12 * Math.PI; dir.set(Math.cos(az), 0, .45).normalize().multiplyScalar(Math.sqrt(1 - e * e * .92)); dir.y = e; dir.normalize();
       let i = 0; while (i < KEY.length - 2 && e > KEY[i + 1][0]) i++; const a = KEY[i], b = KEY[i + 1], t = clamp((e - a[0]) / (b[0] - a[0]), 0, 1), mix = (q, o) => o.copy(a[q]).lerp(b[q], t);
