@@ -7,16 +7,16 @@ const W = 6, D = 5, H = 3.6; // 部屋の半幅、半奥行き、天井
 export const roomX = i => 3000 + i * 60;
 const STYLE = [ // 床, 壁, 腰壁, カウンター
   ['#b98a5a', '#f6e8cc', '#a5522f', '#8a5a34'], ['#6d4a34', '#d9c8a4', '#284b44', '#4a3024'], ['#d8e8ea', '#eef6f4', '#5fa8c4', '#c99a62'], ['#a77d50', '#efe6d2', '#7a5534', '#6b4a2e'],
-  ['#c9ced0', '#f4f1e8', '#d9372a', '#e9e6df'], ['#8fb3ba', '#e6f1f0', '#0d7f8c', '#dfe9ea'], ['#5d3a2c', '#f0d9ae', '#b3202a', '#7a3a24'], ['#3a2348', '#5a2f6a', '#e0529a', '#2a1a38'], ['#7a2a34', '#f3dfc0', '#a83226', '#2b3a40']];
+  ['#c9ced0', '#f4f1e8', '#d9372a', '#e9e6df'], ['#8fb3ba', '#e6f1f0', '#0d7f8c', '#dfe9ea'], ['#5d3a2c', '#f0d9ae', '#b3202a', '#7a3a24'], ['#3a2348', '#5a2f6a', '#e0529a', '#2a1a38'], ['#7a2a34', '#f3dfc0', '#a83226', '#2b3a40'], ['#4a5054', '#dfe3df', '#e2452c', '#23262e']];
 const WARES = [['定食', '焼き魚定食 五十円', '本日の汁 あさり', '大盛り 無料'], ['珈琲', '潮待ち珈琲 六十円', '猫は起こさないで'], ['ゆ', '大人 百円', '着替えも どうぞ'], ['本', '浮き玉の地図 二百円', '立ち読み歓迎'],
-  ['電化', '衝撃波 増設', '一段 千五百円'], ['鮮魚', '配達人 募集中', '氷は たっぷり'], ['拉麺', '走れる一杯 八十円', '替え玉あり'], ['歌', '一曲 三十円', 'おひねり歓迎'], ['遊', '一枚一玉 四円', '満潮は当たりやすい', '遊びは ほどほどに']];
+  ['電化', '衝撃波 増設', '一段 千五百円'], ['鮮魚', '配達人 募集中', '氷は たっぷり'], ['拉麺', '走れる一杯 八十円', '替え玉あり'], ['歌', '一曲 三十円', 'おひねり歓迎'], ['遊', '一枚一玉 四円', '満潮は当たりやすい', '遊びは ほどほどに'], ['鍛', '筋トレ', 'ボクシング', 'プロレス', 'プロテイン 百二十円']];
 
 export function buildRooms(scene) {
   const R = rng(5150), pick = a => a[Math.floor(R() * a.length)], group = new T.Group(); group.visible = false; scene.add(group);
   const std = new T.MeshStandardMaterial({ vertexColors: true, roughness: .8, side: T.DoubleSide }), glow = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }), sky = new T.MeshBasicMaterial({ color: '#cfe6e6' });
   const lamp = new T.PointLight('#ffdcae', 0, 22, 1.4); scene.add(lamp);
-  const rooms = [...SHOPS, ['パーラー満潮', '#17323a', '#ffd23f']].map(([name, bg, fg], id) => {
-    const X = roomX(id), B = new Builder(), L = new Builder(), Q = new Builder(), G = new Builder(), people = [], machines = [], [floor, wall, waist, top] = STYLE[id];
+  const rooms = [...SHOPS, ['パーラー満潮', '#17323a', '#ffd23f'], ['潮騒ジム', '#23262e', '#ffd23f']].map(([name, bg, fg], id) => {
+    const X = roomX(id), B = new Builder(), L = new Builder(), Q = new Builder(), G = new Builder(), people = [], machines = [], spots = [], [floor, wall, waist, top] = STYLE[id];
     const b = (x0, y0, z0, x1, y1, z1, c, t = B) => t.box(X + x0, y0, z0, X + x1, y1, z1, c), geo = (g, c, x, y, z, t = B) => t.geo(g, c, X + x, y, z), solid = (x0, z0, x1, z1, h = 9) => addSolid(X + x0, z0, X + x1, z1, -1, h);
     const cyl = (r, h, c, x, y, z, t = B, r2 = r) => geo(new T.CylinderGeometry(r2, r, h, 16), c, x, y + h / 2, z, t);
     const person = (x, z, h, pose = '', y = 0, look = LOOKS.ped()) => { const p = { x: X + x, z, y, h, pose, look, v: 0, ph: 0, ph2: R() * 6, scale: .95 + R() * .1 }; people.push(p); return p; };
@@ -53,8 +53,12 @@ export function buildRooms(scene) {
         for (let q = 0; q < 4; q++) { const z = .5 + q * 1.1; bx(-5.95, .75, z - .42, -5.45, 2, z + .42, s < 0 ? '#c99a62' : '#e2452c'); bx(-5.45, .95, z - .36, -5.42, 1.9, z + .36, s < 0 ? '#2f7fa8' : '#17323a', L); if (s < 0) { bx(-5.42, 1.35, z - .16, -5.4, 1.65, z + .16, '#fff3c4', L); for (let i = 0; i < 9; i++) bx(-5.42, 1 + i * .1, z - .3 + (i * 7 % 6) * .11, -5.39, 1.03 + i * .1, z - .27 + (i * 7 % 6) * .11, '#ffd23f', L); } else { for (const i of [-1, 0, 1]) bx(-5.42, 1.3, z + i * .22 - .09, -5.4, 1.65, z + i * .22 + .09, '#fbf6ea', L); bx(-5.42, 1.72, z - .3, -5.4, 1.84, z + .3, '#ffd23f', L); }
           for (let i = 0; i < 4; i++) bx(-5.32, 2.2, z - .4 + i * .25, -5.28, 2.32, z - .3 + i * .25, ['#ffd23f', '#6ff0e2', '#ff8a5a', '#fff'][i], L); const x = s * 4.55; stool(x, z); if (q === (s < 0 ? 1 : 3)) person(x, z, s * Math.PI / 2, 'sit', .02); else machines.push({ x: X + x, z, type: s < 0 ? 'pachi' : 'slot' }); } }
       for (let q = 0; q < 3; q++) b(-2.8 + q * .5, 1.08, -2.3, -2.45 + q * .5, 1.3 + q * .08, -2, ['#d8432f', '#1f9aa3', '#f2b632'][q]); }
+    if (id === 9) { // 左: ベンチプレス、中央奥の左: サンドバッグ、右: リング
+      b(-5.2, .4, 1.6, -4.6, .55, 3.4, '#23262e'); b(-5.1, 0, 1.8, -4.7, .4, 2, '#555'); b(-5.1, 0, 3, -4.7, .4, 3.2, '#555'); geo(new T.CylinderGeometry(.03, .03, 2, 8).rotateZ(1.57), '#c3c6c8', -4.9, 1.15, 1.9); for (const x of [-5.75, -4.05]) geo(new T.CylinderGeometry(.27, .27, .1, 18).rotateZ(1.57), '#e2452c', x, 1.15, 1.9); for (const x of [-5.4, -4.4]) b(x - .04, 0, 1.86, x + .04, 1.15, 1.94, '#777'); solid(-5.9, 1.5, -3.9, 3.4, 1.3); for (let q = 0; q < 5; q++) for (const e of [-1, 1]) geo(new T.SphereGeometry(.09 + q * .012, 8, 6), ['#e2452c', '#f2b632', '#1f9aa3', '#2459a8', '#23262e'][q], -5.6 + e * .14, .5, -1.2 + q * .45), b(-5.75, .46, -1.23 + q * .45, -5.45, .5, -1.17 + q * .45, '#999'); b(-5.9, .1, -1.5, -5.3, .4, .9, '#39474f'); solid(-5.9, -1.5, -5.3, .9, .7); spots.push({ x: X - 3.5, z: 2.4, k: 'pow' });
+      geo(new T.CylinderGeometry(.27, .27, 1.3, 14), '#8f2f2b', -2.4, 1.35, .2); geo(new T.CylinderGeometry(.02, .02, 1.6, 6), '#999', -2.4, 2.8, .2); solid(-2.65, -.05, -2.15, .45, 2.2); spots.push({ x: X - 2.4, z: 1.2, k: 'box' });
+      b(2.2, 0, .4, 5.8, .35, 4, '#2459a8'); b(2.3, .35, .5, 5.7, .38, 3.9, '#e9e6df'); for (const x of [2.35, 5.65]) for (const z of [.55, 3.85]) b(x - .06, .35, z - .06, x + .06, 1.6, z + .06, '#e2452c'); for (const y of [.8, 1.15, 1.5]) for (const [x0, z0, x1, z1] of [[2.35, .53, 5.65, .57], [2.35, 3.83, 5.65, 3.87], [5.63, .55, 5.67, 3.85], [2.33, .55, 2.37, 3.85]]) b(x0, y, z0, x1, y + .035, z1, ['#f4f1e8', '#e2452c', '#f4f1e8'][Math.round((y - .8) / .35)]); solid(2.2, .4, 5.8, 4, 1.8); spots.push({ x: X + 1.6, z: 2.2, k: 'wre' }); const w = person(4, 2.2, -Math.PI / 2, 'fists', .38, { ...LOOKS.ped(), top: '#7a3f9a', bot: '#7a3f9a', hat: null, bag: null, hair: '#c96b3c' }); w.scale = 1.16; person(-1.5, .1, -Math.PI / 2, 'fists', 0, { ...LOOKS.ped(), top: '#e2452c', hat: null, bag: null }); person(-3.6, 3.9, 2.4, 'stand'); }
     for (const [bd, m, sh] of [[B, std, 1], [L, glow, 0], [G, sky, 0]]) { const o = new T.Mesh(bd.build(), m); o.castShadow = !!sh; o.receiveShadow = !!sh; group.add(o); }
-    return { id, name, machines, x: X, z: 0, people, in: [X, D - 1.3], counter: [X, -1.1] };
+    return { id, name, machines, spots, x: X, z: 0, people, in: [X, D - 1.3], counter: [X, -1.1] };
   });
   return { rooms, group, lamp, sky, D, H };
 }

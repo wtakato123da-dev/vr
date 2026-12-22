@@ -27,6 +27,9 @@ export const railY = z => 2 * ss(-640, -690, z) ;
 export const STOPS = [{ name: '潮時駅', z: -352 }, { name: '凪野駅', z: -705 }, { name: '岬口駅', z: -948 }];
 const PLAT = { x0: -108.9, x1: -104.6, len: 20, h: .92 };
 
+/* ---------- 川 ---------- */
+export const riverZ = x => -648 + 7 * Math.sin(x * .035), WATER = 3.2, waterY = x => WATER - 5 * ss(215, 300, x);
+export const riverD = (x, z) => Math.min(Math.hypot(x - 4, z - riverZ(4)) - 8, x < 4 ? 99 : Math.abs(z - riverZ(x)) * .97);
 /* ---------- 地形 ---------- */
 function natural(x, z) {
   const bx = Math.max(Math.abs(x + 145) - 95, 0), bz = Math.max(Math.abs(z + 400) - 110, 0), d1 = Math.min(Math.max(Math.abs(x + 145) - 95, Math.abs(z + 400) - 110), 0) * -1 - Math.hypot(bx, bz), d2 = (1 - Math.hypot((x + 10) / 330, (z + 780) / 300)) * 270, n = noise(x * .022, z * .022), d = Math.max(d1, d2) + (n - .5) * 26 * ss(-330, -400, z);
@@ -38,7 +41,7 @@ function natural(x, z) {
     const dx = R.x0 + i * C - s.x, dz = R.z0 + j * C - s.z, d = Math.hypot(dx, dz), k = j * NW + i; if (d > B) continue; const a = clamp(dx * sn + dz * cs, -2, 2), y = s.y + s.g * a, w = 1 / (d * d * d + 1); wy[k] += y * w; ww[k] += w; if (d < dn[k]) { dn[k] = d; hy[k] = y; NEAR[k] = gi; } } }
   for (let j = 0; j < NH; j++) for (let i = 0; i < NW; i++) { const x = R.x0 + i * C, z = R.z0 + j * C, k = j * NW + i; let h = natural(x, z); const f = Math.max(ss(-262, -235, x) * ss(-40, -62, x) * ss(-640, -662, z) * ss(-850, -825, z), ss(-132, -122, x) * ss(-74, -90, x) * ss(-985, -970, z) * ss(-900, -925, z)); h = lerp(h, 2, f); // 里は平ら
     const inT = z < TUN.z1 && z > TUN.z0; if (!inT) { if (ww[k]) { const d = dn[k]; h = lerp(h, lerp(hy[k], wy[k] / ww[k], ss(6, 13, d)), 1 - ss(8, B, d)); } const rd = Math.abs(x - RAIL); if (z > -985 && rd < 24) h = lerp(railY(z), h, ss(6, 24, rd)); if (z > -430 && x > -112 && x < -60) h = lerp(h, 0, ss(-60, -76, x) * ss(-425, -400, z)); }
-    else h = Math.max(h, 13.5 - Math.max(0, Math.abs(x + 130) - 42) * .7); H[k] = h; }
+    else h = Math.max(h, 13.5 - Math.max(0, Math.abs(x + 130) - 42) * .7); if (x > -20 && x < 306) { const d = riverD(x, z); if (d < 12) { const w = waterY(x); h = Math.min(h, lerp(w - .95, Math.max(h, w + .3), ss(3.2, 10, d))); } } H[k] = h; }
 }
 const grid = (x, z) => { const u = clamp((x - R.x0) / C, 0, NW - 1.001), v = clamp((z - R.z0) / C, 0, NH - 1.001), i = u | 0, j = v | 0, f = u - i, k = v - j, o = j * NW + i; return (H[o] * (1 - f) + H[o + 1] * f) * (1 - k) + (H[o + NW] * (1 - f) + H[o + NW + 1] * f) * k; };
 const inBore = (x, z) => z < TUN.z1 + .1 && z > TUN.z0 - .1 && (x > TUN.road[0] - .2 && x < TUN.road[1] + .2 || x > TUN.rail[0] - .2 && x < TUN.rail[1] + .2);
@@ -70,4 +73,4 @@ export function route(px, pz, tx, tz) {
   if (A && B) { const a = part(px, pz), b = part(tx, tz), r = [[px, pz]]; if (a.road === loop && b.road === loop) r.push(...arc(a.i, b.i)); else if (a.road === main && b.road === main) r.push(...(a.i < b.i ? mid.slice(a.i, b.i + 1) : mid.slice(b.i, a.i + 1).reverse())); else if (a.road === main) r.push(...mid.slice(a.i), ...arc(0, b.i)); else r.push(...arc(a.i, 0), ...mid.slice(b.i).reverse()); r.push([tx, tz]); return r; }
   if (B) return [...gridPath(px, pz, ...gate), ...route(line(2), -EDGE - 1, tx, tz).slice(1)]; return [...route(px, pz, line(2), -EDGE - 1), ...gridPath(...gate, tx, tz)]; }
 export function placeName(x, z, y) {
-  if (y < 9 && inBore(x, z)) return '潮凪トンネル'; for (const s of STOPS) if (Math.abs(x + 104) < 14 && Math.abs(z - s.z) < 30) return s.name; if (z > -440) return '潮凪の岬'; const h = grid(x, z); return h < -.5 ? '凪野の浜' : h > 7 ? '凪野峠' : '凪野の里'; }
+  if (y < 9 && inBore(x, z)) return '潮凪トンネル'; for (const s of STOPS) if (Math.abs(x + 104) < 14 && Math.abs(z - s.z) < 30) return s.name; if (z > -440) return '潮凪の岬'; if (x > -20 && riverD(x, z) < 13) return '凪川'; const h = grid(x, z); return h < -.5 ? '凪野の浜' : h > 7 ? '凪野峠' : '凪野の里'; }

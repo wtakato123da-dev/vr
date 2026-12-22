@@ -187,6 +187,7 @@ export const PLACES = {
   light: { x: PIER.x, z: 388, name: '灯台' },
   port: { x: line(7) + 11, z: line(6) + 36, name: '第三埠頭' },
   parlor: { x: line(5) + 39, z: line(7) - 11, name: 'パーラー満潮' },
+  gym: { x: -111.7, z: 85, name: '潮騒ジム' },
   wheel: { x: line(5) + 36, z: line(8) - 31, name: '潮風遊園地' },
 };
 export const doors = []; // 店の入口 {x, z, nx, nz, id}
@@ -376,6 +377,10 @@ export function buildWorld(scene, low) {
     for (let q = 0; q < 10; q++) for (const s of [-1, 1]) { NE.box(X + s * (9.6 + q % 2 * .1) - .12, 4.4 + q * .45, z1 + .02, X + s * 9.7 + .12, 4.65 + q * .45, z1 + .14, ['#4fd6c8', '#ff8a5a', '#fff3c4'][q % 3]); NE.box(X + s * (10.6 + q * .7), 4.6 + Math.sin(q) * .3, z1 + .02, X + s * (10.6 + q * .7) + .4, 8.4 + Math.sin(q) * .3, z1 + .1, q % 2 ? '#4fd6c8' : '#ff8a5a'); }
     const nm = new T.MeshBasicMaterial({ vertexColors: true }), ne = new T.Mesh(NE.build(), nm); scene.add(ne); const st = tex(canvas(1024, 256, g => { g.fillStyle = '#17323a'; g.fillRect(0, 0, 1024, 256); g.fillStyle = '#1f9aa3'; g.beginPath(); g.moveTo(0, 190); for (let x = 0; x <= 1024; x += 8) g.lineTo(x, 190 + Math.sin(x * .03) * 14); g.lineTo(1024, 256); g.lineTo(0, 256); g.fill(); g.fillStyle = '#ffd23f'; g.font = `140px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('パーラー満潮', 512, 122, 960); }), false);
     for (const s of [1, -1]) { const m = new T.Mesh(new T.PlaneGeometry(18, 4.5), new T.MeshBasicMaterial({ map: st })); m.position.set(X, 6.6, s > 0 ? z1 + .1 : z0 - .1); m.rotation.y = s > 0 ? 0 : Math.PI; scene.add(m); } doors.push({ x: X, z: z1, nx: 0, nz: 1, id: 8 }); }
+  // 潮騒ジム: 食堂の裏通りの店を二軒つぶした構え
+  { const G = PLACES.gym, near = doors.filter(d => d.nz < 0 && Math.abs(d.z - 86) < 1 && Math.abs(d.x - G.x) < 3.5), Z = near[0].z, B = new Builder(), a = G.x - 4.6, b = G.x + 4.6; near.forEach(d => doors.splice(doors.indexOf(d), 1)); doors.push({ x: G.x, z: Z, nx: 0, nz: -1, id: 9 });
+    B.box(a, .12, Z - .22, b, 4.6, Z - .02, '#23262e'); for (const [x0, x1] of [[a + .4, G.x - 1.2], [G.x + 1.2, b - .4]]) { B.box(x0, .7, Z - .26, x1, 2.7, Z - .2, '#bfe0e4'); B.box((x0 + x1) / 2 - .05, .7, Z - .28, (x0 + x1) / 2 + .05, 2.7, Z - .2, '#ffd23f'); } B.box(G.x - 1, .12, Z - .27, G.x + 1, 2.7, Z - .2, '#e2452c'); B.box(G.x - .04, .12, Z - .3, G.x + .04, 2.7, Z - .2, '#23262e'); B.box(a, 2.8, Z - 1, b, 2.95, Z - .1, '#ffd23f'); B.flat(G.x - 1.1, Z - 1.6, G.x + 1.1, Z - .3, .16, '#ffd23f'); const fm = new T.Mesh(B.build(), new T.MeshStandardMaterial({ vertexColors: true })); fm.castShadow = true; scene.add(fm);
+    const sg = new T.Mesh(new T.PlaneGeometry(8.6, 1.5), new T.MeshBasicMaterial({ map: tex(canvas(1024, 180, g => { g.fillStyle = '#23262e'; g.fillRect(0, 0, 1024, 180); g.fillStyle = '#ffd23f'; g.font = `120px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('潮騒ジム', 512, 96, 960); for (const s of [-1, 1]) { g.fillStyle = '#e2452c'; g.beginPath(); g.arc(512 + s * 410, 84, 44, 0, 7); g.fill(); g.fillRect(512 + s * 410 - 24, 110, 48, 46); } }), false) })); sg.position.set(G.x, 3.78, Z - .24); sg.rotation.y = Math.PI; scene.add(sg); }
 
   const std = o => new T.MeshStandardMaterial({ vertexColors: true, roughness: .9, ...o });
   const mats = { glass: facade('glass', R), flat: facade('flat', R), home: facade('home', R), shop: shopMats(), sign: signMat() };

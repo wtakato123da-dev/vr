@@ -37,6 +37,7 @@ npm start        # http://localhost:8080 (Node.js だけで動く。インスト
 - `src/parlor.js` / `src/arcade.js` 遊技場の台の中身 / 画面 (液晶の場面は `src/lcd.js`) (出玉率は `node tests/parlor.mjs`)
 - `src/fight.js` 格闘と敵の動き / `src/tune.js` 車の改造とマイカー
 - `src/inaka.js` 隣町「凪野」の地形・道・道なりに走る AI / `src/village.js` その景色・駅・電車・踏切・住人
+- `src/gym.js` ジムの鍛錬と技の成長 / `src/outdoor.js` 釣り・ダイビング・パラグライダー
 - `src/park.js` 遊園地 (観覧車・大潮コースター・花火)。線路の検査は `node tests/coaster.mjs`
 - `src/missions.js` 物語 5 話と配達の副業。`MISSIONS` に手順を足すと話を増やせる
 - `src/main.js` 操作、カメラ、警備隊、毎フレームの処理

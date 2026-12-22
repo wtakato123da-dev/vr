@@ -2,6 +2,7 @@
 import { PLACES, line, PIER, N, EDGE } from './world.js';
 import { sfx } from './audio.js';
 import { loop, START, roadAt } from './inaka.js';
+import { SPOTS } from './outdoor.js';
 const L = line, W = PLACES;
 const say = (who, text) => ({ t: 'say', who, text });
 // 峠: スタート線の少し手前に並び、一周して戻ればゴール
@@ -29,6 +30,9 @@ export const MISSIONS = [
   { name: '夜の峠、黒い車', at: CHAYA, pay: 5000, steps: [
     say('ソウタ', '黒潮組の残りが、夜の峠で密輸品を運んでるんだ。村のみんなが怖がってる。'), { t: 'do', f: g => { g.setHour(20.5); spare(g); } }, { t: 'ride', text: '車に乗る' }, { t: 'do', f: g => { const p = side(14, 1.9); g.gangCar = g.vehicle('sedan', p.x, p.z, p.h, { col: '#15171c' }); Object.assign(g.gangCar, { mode: 'rival', road: loop, ri: (START + 14) % loop.length, dir: 1, sp: 21, gr: 8, flee: 1, hp: 100 }); } }, say('ナギ', 'あの黒い車だね。逃がさない!'),
     { t: 'chase', text: '黒い車にぶつけて止める' }, { t: 'do', f: g => { const c = g.gangCar; c.mode = 'loose'; c.road = null; c.t = 0; c.hp = Math.max(20, c.hp); c.ctl = { throttle: 0, steer: 0, hand: 1 }; c.vx *= .2; c.vz *= .2; for (const [a, b] of [[2, 0], [-2, 0], [1.6, 2.4]]) g.fight.add('goon', c.x + a, c.z + b, 0, { mode: 'brawl' }); } }, say('組員', '運び屋ふぜいが、いい気になるな!'), { t: 'beat', text: '組員を倒す' }, { t: 'pick', text: '密輸品を取り返す', here: 1, pts: [[0, 0]] }, say('ソウタ', 'ありがとう。これで凪野も静かに眠れる。'), say('ナギ', '海の町と、山の里。どっちも、帰る場所になったな。')] },
+  { name: '海と川と、空の贈りもの', at: W.shokudo, pay: 8000, steps: [
+    say('ミオ', '明日はオバタさんの誕生日。内緒でごちそうと贈り物を集めない?'), say('ナギ', 'いいね。まずは凪野の川魚だ。塩焼きにしたら最高だよ。'), { t: 'sport', kind: 'fish', spot: 2, n: 2, text: '凪川の淵で魚を2匹釣る' }, say('ソウタ', '峠の上から飛べば、里をひとっ飛びだよ。空からの景色も土産話にしなよ。'), { t: 'sport', kind: 'fly', rings: 4, land: 40, text: '輪を4つくぐり、駅前の的の近くに降りる' },
+    say('ミオ', '最後は真珠。灯台の桟橋から潜れるわ。酸素に気をつけて。'), { t: 'sport', kind: 'dive', item: 'pearl', n: 3, text: '灯台の海で真珠を3つ拾う' }, { t: 'go', x: W.shokudo.x, z: W.shokudo.z, r: 6, text: '潮見食堂へ帰る' }, say('オバタ', 'なんだい、二人そろって…。真珠に、魚に…ばかだねえ、年寄りを泣かせて。'), say('ナギ', '誕生日おめでとう、オバタさん。明日からも、出前は任せて。')] },
 ];
 // いつでも受けられる大きな仕事。何度でも遊べる (二回目からは報酬が六割)
 const DEAL = [262, 160], gang = g => { const F = g.fight, [x, z] = DEAL; g.gangCar = g.vehicle('sedan', x + 7, z - 3, Math.PI / 2, { col: '#15171c' }); g.vehicle('truck', x - 8, z + 2, Math.PI / 2, { col: '#5d7d52' }); g.boss = F.add('boss', x + 1.6, z, -Math.PI / 2); F.add('buyer', x - 1.6, z, Math.PI / 2); F.add('buyer', x - 3, z + 1.6, Math.PI / 2); for (const [a, b, h] of [[3.2, 2, -1.6], [3, -2.2, -1.6], [6, 5, 0], [-6, -4, 3.1]]) F.add('goon', x + a, z + b, h); };
@@ -41,6 +45,16 @@ export const SIDES = [
     { t: 'beat', text: '取引をぶち壊せ', spare: 'boss' }, { t: 'do', f: g => g.bossFlee() }, say('クロシオ', 'ちっ、鍵は渡さねえ! 車を出せ!'), { t: 'chase', text: 'クロシオの車を止める', time: 150 }, { t: 'do', f: g => g.bossOut() }, say('クロシオ', '小娘が…! まとめて海に沈めてやる!'), { t: 'beat', text: 'クロシオを倒す' },
     { t: 'pick', text: '水門の鍵を拾う', here: 1, pts: [[0, 0]] }, { t: 'do', f: g => g.clearHeat() }, say('ミオ', '鍵は私が海に沈めておく。ありがとう、ナギ。…手、痛くない?')] },
 ];
+SIDES.push(
+  { id: 'cup', name: '潮騒杯 三人抜き', at: { x: -311, z: 90 }, pay: 3000, l: '拳', steps: [
+    say('ゴンゾウ', '潮騒ジム主催、浜の三人抜きだ。逃げ回ったら失格だぞ。'), say('ゴンゾウ', '一人目、はやぶさの拳!'), { t: 'do', f: g => g.fight.add('boxer', -311, 80, 0) }, { t: 'beat', text: '拳闘家を倒す' }, say('ゴンゾウ', '二人目、投げの鬼!'), { t: 'do', f: g => { g.player.hp = Math.min(100, g.player.hp + 40); g.fight.add('wrestler', g.player.x, g.player.z - 9, 0); } }, { t: 'beat', text: 'レスラーを倒す' },
+    say('ゴンゾウ', '最後は、この俺だ。来い!'), { t: 'do', f: g => { g.player.hp = Math.min(100, g.player.hp + 40); g.fight.add('champ', g.player.x, g.player.z - 9, 0); } }, { t: 'beat', text: '王者ゴンゾウを倒す' }, say('ゴンゾウ', '見事だ…。その拳、鍛えればまだまだ伸びるぞ。')] },
+  { id: 'nushi', name: '凪川のヌシ釣り', at: { x: 34, z: SPOTS[2].z - 6 }, pay: 2500, l: '魚', steps: [
+    say('川番の爺', '淵には百センチを超えるヌシがおる。わしは三十年、負けっぱなしじゃ。'), say('川番の爺', '暴れたら糸をゆるめ、おとなしくなったら巻く。これだけじゃ。'), { t: 'sport', kind: 'fish', spot: 2, n: 1, boss: 1, time: 240, text: '淵のヌシを釣り上げる' }, say('川番の爺', 'た、たまげた…! 写真を撮ったら、川へ帰してやっておくれ。')] },
+  { id: 'letter', name: '沈んだ三通の手紙', at: { x: SPOTS[4].x + 14, z: 326 }, pay: 2800, l: '海', steps: [
+    say('ミオ', '昔の船乗りが、家族への手紙を瓶に詰めて沈んだの。三本、まだ海の底にあるはず。'), { t: 'sport', kind: 'dive', item: 'bottle', n: 3, text: '海の底で手紙の瓶を3本見つけて戻る' }, say('ミオ', 'ありがとう。…「必ず帰る」って。六十年かかったけど、ちゃんと届けるね。')] },
+  { id: 'sky', name: '空の道しるべ', at: { x: SPOTS[5].x + 26, z: SPOTS[5].z - 8 }, pay: 2600, l: '風', steps: [
+    say('ソウタ', '空の輪をくぐって、駅前の的にぴたりと降りる。風読みの試験だよ。'), { t: 'sport', kind: 'fly', rings: 7, land: 12, text: '輪を7つ以上くぐり、的に着地する' }, say('ソウタ', '一発で合格者が出るなんて。もう潮も風も、きみの味方だ。')] });
 const PHONES = [[L(2) - 11, L(3) + 20], [L(7) - 11, L(4) + 22], [L(1) + 11, L(7) - 20], [L(6) - 11, L(2) - 20]];
 const GOODS = ['焼き魚弁当', '調律済みのラジオ', '観覧車のネジ', '金魚三匹', '巨大な招き猫', '期限切れの恋文', '灯台の電球', '氷 30kg'];
 
@@ -65,8 +79,12 @@ export class Story {
     let pos = 1; for (const q of this.rivals) { const d = wrap(q.ri - q.li); q.prog += d; q.li = q.ri; if (q.prog > S.prog) pos++; const gap = (S.prog - q.prog) * 3; q.push = 1 + Math.max(-.12, Math.min(.16, gap / 500)); if (q.prog >= loop.length) return this.fail('先にゴールされた'); }
     if (S.prog >= loop.length) { const b = g.save.touge, t = Math.round(S.clock * 10) / 10; if (!b || t < b) { g.save.touge = t; ui.toast(`コースレコード ${t}秒!`); } sfx('win'); for (const q of this.rivals) { q.mode = 'rural'; q.sp = 12; q.keep = 0; } this.rivals = []; g.inaka.train.hold = false; return this.next(); }
     const k = at(Math.min(loop.length, (Math.floor(S.prog / 22) + 1) * 22)); S.pos = [k.x, k.z]; S.y = k.y; ui.task(S.text, `${pos}位 ・ ${Math.max(0, Math.floor(S.prog / loop.length * 100))}% ・ ${S.clock.toFixed(1)}秒${S.off > 1 ? ' ・ コースへ戻れ' : ''}`); }
+  // 釣り・潜水・飛行からの知らせ
+  sport(r) { const S = this.step, g = this.g; if (S?.t !== 'sport') return; if (S.kind === 'fish') { if (r.fish) { S.k = (S.k || 0) + 1; if (S.k >= S.n) this.next(); } }
+    else if (S.kind === 'dive') { if (r.item === S.item) S.k = (S.k || 0) + 1; if (r.up) { if ((S.k || 0) >= S.n) this.next(); else { S.k = 0; g.ui.banner('もう一度', `あと少し。${S.n}つ集めて戻ろう`); } } }
+    else { if (r.ring) S.k = r.ring; if (r.land !== undefined) { if ((S.k || 0) >= S.rings && r.land <= S.land) this.next(); else g.ui.banner('もう一度', (S.k || 0) < S.rings ? `輪が足りない ${S.k || 0}/${S.rings}` : `的まで ${Math.round(r.land)}m`); S.k = 0; } } }
   end() { this.g.inaka.train.hold = false; this.g.wantStop = undefined; for (const c of this.rivals || []) { c.mode = 'loose'; c.keep = 0; c.ctl = { throttle: 0, steer: 0, hand: 0 }; } this.rivals = []; const G = this.g; G.peds = G.peds.filter(p => !p.foe || p.ko); if (G.gangCar) { G.gangCar.keep = 0; if (G.gangCar.mode === 'rival') { G.gangCar.mode = 'loose'; G.gangCar.ctl = { throttle: 0, steer: 0, hand: 1 }; } G.gangCar.flee = 0; G.gangCar = G.boss = null; } if (this.g.target) this.g.target.keep = 0; this.cur = this.step = null; this.g.target = null; this.g.route(); }
-  win() { const g = this.g, M = this.cur, done = g.save.side ||= {}, pay = M.id && done[M.id] ? Math.round(M.pay * .6) : M.pay; g.money(pay); sfx('win'); if (M.id) { done[M.id] = (done[M.id] || 0) + 1; g.ui.banner('大仕事 完了', `¥${pay}`); } else if (M.job) { this.streak++; g.ui.banner('配達完了', `¥${M.pay} ・ ${this.streak}連続`); } else { this.i++; g.save.mission = this.i; g.ui.banner('仕事完了', `¥${M.pay}`); if (this.i === MISSIONS.length) setTimeout(() => g.ui.banner('潮は満ちた', '物語は完結。海の町も山の里も、きみのもの。'), 4500); else if (this.i === 5) setTimeout(() => g.ui.banner('第一部 完', '北のトンネルの先に、隣町がある。'), 4500); } this.end(); g.store(); }
+  win() { const g = this.g, M = this.cur, done = g.save.side ||= {}, pay = M.id && done[M.id] ? Math.round(M.pay * .6) : M.pay; g.money(pay); sfx('win'); if (M.id) { done[M.id] = (done[M.id] || 0) + 1; g.ui.banner('大仕事 完了', `¥${pay}`); } else if (M.job) { this.streak++; g.ui.banner('配達完了', `¥${M.pay} ・ ${this.streak}連続`); } else { this.i++; g.save.mission = this.i; g.ui.banner('仕事完了', `¥${M.pay}`); if (this.i === MISSIONS.length) setTimeout(() => g.ui.banner('潮は満ちた', '物語は完結。海の町も山の里も、きみのもの。'), 4500); else if (this.i === 7) setTimeout(() => g.ui.banner('第二部 完', '食堂で、ミオが何か企んでいる。'), 4500); else if (this.i === 5) setTimeout(() => g.ui.banner('第一部 完', '北のトンネルの先に、隣町がある。'), 4500); } this.end(); g.store(); }
   fail(why) { if (!this.cur) return; if (this.cur.job) this.streak = 0; this.lines = []; sfx('fail'); this.g.ui.banner('失敗', why); this.end(); }
   update(dt) {
     const g = this.g, ui = g.ui; if (this.lines.length) { const l = this.lines[0]; ui.say(l.who, l.text); this.lineT += dt; if (this.lineT > 1.9 + l.text.length * .075) { this.lineT = 0; this.lines.shift(); } } else ui.say(null);
@@ -80,6 +98,7 @@ export class Story {
     else if (S.t === 'beat') { const L = g.fight.foes().filter(q => q.kind !== S.spare), q = L[0]; S.pos = null; if (!S.go) { S.go = 1; g.fight.rouse(); } if (S.spare && g.boss && !g.boss.ko) { g.boss.hp = Math.max(g.boss.hp, 60); } if (!L.length) { sfx('pick'); return this.next(); } if (Math.min(...L.map(q => Math.hypot(q.x - p.x, q.z - p.z))) > 90) return this.fail('取り逃がした'); if (L.every(q => Math.hypot(q.x - p.x, q.z - p.z) > 12)) S.pos = [q.x, q.z]; ui.task(S.text, `残り ${L.length}人`); }
     else if (S.t === 'chase') { const c = g.gangCar; if (!c || c.gone) return this.fail('逃げられた'); S.pos = [c.x, c.z]; const d = Math.hypot(c.x - p.x, c.z - p.z); if (c.road) {} else if (!c.goal || Math.hypot(c.goal[0] - c.x, c.goal[1] - c.z) < 22) { const o = []; for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) { const e = Math.hypot(L(i) - c.x, L(j) - c.z); if (e > 60 && e < 260) o.push([L(i), L(j), Math.hypot(L(i) - p.x, L(j) - p.z)]); } o.sort((a, b) => b[2] - a[2]); c.goal = o[Math.random() * 6 | 0]; } c.push = d > 70 ? .72 : 1; ui.task(S.text, `${extra} ・ 車体 ${Math.max(0, Math.round(c.hp))}% ・ ${Math.round(d)}m`); if (d > 320) return this.fail('逃げられた'); if (c.hp <= 35) { sfx('crash'); this.next(); } }
     else if (S.t === 'hold') { if (S.sneak && (D < S.sneak || g.fight.foes().some(q => q.mode !== 'stand'))) { this.lines = []; return this.next(); } const near = D < S.r; S.h = Math.max(0, (S.h || 0) + (near ? dt : -dt)); ui.task(S.text, `${Math.floor(S.h / S.sec * 100)}%`); if (S.h >= S.sec) { sfx('pick'); this.next(); } }
+    else if (S.t === 'sport') { const s = S.spot !== undefined ? SPOTS[S.spot] : SPOTS.find(s => s.k === S.kind); S.pos = g.sport ? null : [s.x, s.z]; S.r = 2; ui.task(S.text, `${S.kind === 'fly' ? '輪 ' : ''}${S.k || 0}/${S.kind === 'fly' ? S.rings : S.n}${extra ? ' ・ ' + extra : ''}`); }
     else if (S.t === 'touge') this.touge(S, dt, p, car, ui);
     else if (S.t === 'race') {
       if (S.count > 0) { const c = Math.ceil(S.count); S.count -= dt; if (car) { car.vx *= .9; car.vz *= .9; } if (Math.ceil(S.count) !== c) sfx('ui'); ui.task(S.count > 0 ? `用意… ${Math.ceil(S.count)}` : 'スタート!'); return; }
