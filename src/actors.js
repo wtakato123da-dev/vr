@@ -1,18 +1,19 @@
 // 車・人物の見た目と物理、交通と警備隊の AI
 import * as T from '../vendor/three.module.min.js';
+import { faceMat, faceGeo, mood } from './faces.js';
 import { N, P, line, HALF, EDGE, CANAL, clamp, lerp, heightAt, pushOut, shoreDist, near, hook } from './world.js';
 
 const V = (x, y, z) => new T.Vector3(x, y, z), col = new T.Color();
 export const pick = a => a[Math.floor(Math.random() * a.length)];
 export const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
-function merge(list) { // [geometry, color] をまとめ、頂点色を付ける
+export function merge(list) { // [geometry, color] をまとめ、頂点色を付ける
   const p = [], n = [], c = [];
   for (let [g, k] of list) { g = g.index ? g.toNonIndexed() : g; p.push(...g.attributes.position.array); n.push(...g.attributes.normal.array); col.set(k); for (let i = 0; i < g.attributes.position.count; i++) c.push(col.r, col.g, col.b); }
   const g = new T.BufferGeometry(); for (const [k, a] of [['position', p], ['normal', n], ['color', c]]) g.setAttribute(k, new T.Float32BufferAttribute(a, 3)); return g;
 }
-const box = (w, h, d, x = 0, y = 0, z = 0) => new T.BoxGeometry(w, h, d).translate(x, y, z);
+export const box = (w, h, d, x = 0, y = 0, z = 0) => new T.BoxGeometry(w, h, d).translate(x, y, z);
 // (z, y) の側面形を幅 w に押し出す
-function profile(pts, w, bev = .07) {
+export function profile(pts, w, bev = .07) {
   const s = new T.Shape(pts.map(([z, y]) => new T.Vector2(z, y)));
   return new T.ExtrudeGeometry(s, { depth: w - bev * 2, bevelEnabled: bev > 0, bevelThickness: bev, bevelSize: bev, bevelSegments: 2, steps: 1 }).translate(0, 0, -w / 2 + bev).rotateY(-Math.PI / 2);
 }
@@ -84,7 +85,7 @@ export class Fleet {
     const n = {}; let w = 0, gl = 0; this.glowMat.opacity = night * .5;
     for (const c of this.cars) {
       const t = c.type, set = this.sets[t.key], i = n[t.key] = (n[t.key] ?? -1) + 1;
-      e.set(c.pitch, c.h, c.roll + c.lean); q.setFromEuler(e); m.compose(p3.set(c.x, c.y - (c.mods?.low ? .1 : 0), c.z), q, s3); for (const o of set) o.setMatrixAt(i, m); const rim = c.mods?.rim || 0, wy = c.mods?.low ? .1 : 0;
+      e.set(c.pitch, c.h, c.roll + c.lean); q.setFromEuler(e); m.compose(p3.set(c.x, c.y - (c.mods?.low ? .1 : 0), c.z), q, s3); for (const o of set) o.setMatrixAt(i, c === this.hide ? ZERO : m); const rim = c.mods?.rim || 0, wy = c.mods?.low ? .1 : 0;
       col.set(c.col); if (c.hp < 45) col.multiplyScalar(.55 + c.hp / 100); set[0].setColorAt(i, col);
       if (t.wr) for (const zz of [1, -1]) for (const xx of t.two ? [0] : [1, -1]) {
         e.set(c.spin, zz > 0 ? -c.steer * .5 : 0, 0); q.setFromEuler(e); m2.compose(p3.set(xx * (t.W / 2 - .13), t.wr + wy, zz * t.axle), q, V(t.two ? .2 : .32, t.wr, t.wr)); this.wheels.setColorAt(w, col.set(hook.rims?.[rim] || '#fff')); this.wheels.setMatrixAt(w++, m2.premultiply(m));
@@ -190,8 +191,8 @@ export function driveTo(c, tx, tz, dt, speed = 1, direct = 45) {
 const cap = (r, l, y) => new T.CapsuleGeometry(r, l, 4, 8).translate(0, y, 0);
 const PARTS = {
   torso: [new T.CapsuleGeometry(.19, .3, 4, 10).scale(1.12, 1, .78).translate(0, .29, 0), 1, 'top'], hips: [new T.CapsuleGeometry(.17, .08, 4, 10).scale(1.08, 1, .8), 1, 'bot'],
-  head: [new T.SphereGeometry(.155, 14, 12).scale(.95, 1.12, 1).translate(0, .16, 0), 1, 'skin'], nose: [merge([[new T.SphereGeometry(.03, 6, 5).translate(0, .14, .155), '#fff']]), 1, 'skin'],
-  eyes: [merge([[box(.03, .045, .02, .055, .18, .143), '#fff'], [box(.03, .045, .02, -.055, .18, .143), '#fff']]), 1, 'eye'],
+  head: [new T.SphereGeometry(.155, 14, 12).scale(.95, 1.12, 1).translate(0, .16, 0), 1, 'skin'], nose: [merge([[new T.SphereGeometry(.019, 7, 6).translate(0, .118, .158), '#fff']]), 1, 'skin'],
+  eyes: [faceGeo(), 1, 'eye'],
   hair: [new T.SphereGeometry(.172, 14, 10, 0, 6.3, 0, 1.75).scale(1, 1.08, 1.05).rotateX(-.42).translate(0, .185, -.012), 1, 'hair'], bun: [new T.SphereGeometry(.085, 10, 8).translate(0, .3, -.15), 1, 'bun'],
   hat: [merge([[new T.CylinderGeometry(.17, .18, .1, 14).translate(0, .29, 0), '#fff'], [box(.24, .02, .14, 0, .25, .2), '#fff']]), 1, 'hat'], bag: [new T.BoxGeometry(.4, .44, .24).translate(0, .32, -.27), 1, 'bag'],
   shades: [merge([[box(.12, .06, .03, .062, .185, .15), '#fff'], [box(.12, .06, .03, -.062, .185, .15), '#fff'], [box(.31, .02, .03, 0, .2, .14), '#fff'], [box(.015, .02, .16, .15, .2, .07), '#fff'], [box(.015, .02, .16, -.15, .2, .07), '#fff']]), 1, 'shades'], vest: [new T.CapsuleGeometry(.205, .2, 4, 10).scale(1.14, 1, .86).translate(0, .28, 0), 1, 'vest'], scarf: [merge([[new T.TorusGeometry(.115, .05, 6, 14).rotateX(1.5).translate(0, .52, 0), '#fff'], [box(.1, .4, .035, .07, .33, -.2).rotateX(.12), '#fff']]), 1, 'scarf'], ears: [merge([[new T.SphereGeometry(.185, 12, 9, 0, 6.3, 0, 1.5).translate(0, .2, -.01), '#fff'], [new T.SphereGeometry(.06, 8, 6).translate(.12, .37, 0), '#fff'], [new T.SphereGeometry(.06, 8, 6).translate(-.12, .37, 0), '#fff']]), 1, 'ears'],
@@ -211,10 +212,10 @@ export const LOOKS = {
   ped: () => { const hair = pick(HAIR); return { skin: pick(SKIN), hair, top: pick(TOP), bot: pick(BOT), shoe: pick(['#23282b', '#f0ead8', '#8f4a37']), eye: '#241c1a', bun: Math.random() < .35 ? hair : null, hat: Math.random() < .18 ? pick(TOP) : null, bag: Math.random() < .15 ? pick(TOP) : null }; },
 };
 export class Crowd {
-  constructor(scene) { this.m = {}; const mat = new T.MeshStandardMaterial({ roughness: .75, side: T.DoubleSide }); for (const k in PARTS) { const o = new T.InstancedMesh(PARTS[k][0], mat, HCAP * PARTS[k][1]); o.castShadow = k !== 'eyes' && k !== 'nose'; o.frustumCulled = false; o.count = 0; this.m[k] = o; scene.add(o); } }
+  constructor(scene) { this.m = {}; const mat = new T.MeshStandardMaterial({ roughness: .75, side: T.DoubleSide }); for (const k in PARTS) { const o = new T.InstancedMesh(PARTS[k][0], k === 'eyes' ? faceMat() : mat, HCAP * PARTS[k][1]); o.castShadow = k !== 'eyes' && k !== 'nose'; o.frustumCulled = false; o.count = 0; this.m[k] = o; scene.add(o); } this.cell = new T.InstancedBufferAttribute(new Float32Array(HCAP), 1); this.cell.setUsage(T.DynamicDrawUsage); PARTS.eyes[0].setAttribute('cell', this.cell); }
   // h: {x,y,z,h,look,pose,ph(歩行位相),v,down,scale}
   render(list) {
-    const n = Math.min(list.length, HCAP), USED = {};
+    const n = Math.min(list.length, HCAP), USED = {}, now = performance.now() / 1000;
     for (let i = 0; i < n; i++) {
       const a = list[i], run = clamp((a.v || 0) / 6, 0, 1), sw = Math.sin(a.ph || 0) * (a.v > .2 ? lerp(.35, .95, run) : 0); J.root.position.set(a.x, a.y, a.z); J.root.rotation.set(0, a.h, a.roll || 0); if (a.flip) { const t = a.tilt || 0, r = a.roll || 0; J.root.rotation.x = t; PV.set(0, .9, 0).applyEuler(J.root.rotation); J.root.position.set(a.x - PV.x, a.y + .9 - PV.y, a.z - PV.z); } J.root.scale.setScalar(a.scale || 1); J.body.position.y = .86 + Math.abs(Math.cos(a.ph || 0)) * .05 * run; J.body.rotation.set(run * .16, 0, 0); J.spine.rotation.set(0, sw * .2, 0); J.head.rotation.set(-run * .1, -sw * .15, 0);
       for (const s of [0, 1]) { const k = s ? -1 : 1, w = sw * k; J['ul' + s].rotation.set(-w, 0, 0); J['ll' + s].rotation.set(a.v > .2 ? Math.max(0, w * 1.1 + .25) * (.4 + run) + run * .2 : 0, 0, 0); J['ua' + s].rotation.set(w * .9, 0, k * .1); J['la' + s].rotation.set(-.15 - run * 1.2, 0, 0); }
@@ -239,10 +240,10 @@ export class Crowd {
       else if (a.pose === 'dive') { J.body.rotation.x = 1.5 + (a.pit || 0); J.body.position.y = .7; J.head.rotation.x = -.6; for (const s of [0, 1]) { const w = Math.sin((a.ph || 0) * 1.6 + s * 3.14); J['ul' + s].rotation.x = w * .4; J['ll' + s].rotation.x = .2 + w * .15; J['ua' + s].rotation.set(.25, 0, (s ? -1 : 1) * .25); J['la' + s].rotation.x = -.3; } }
       else if (a.pose === 'stagger') { J.body.rotation.x = -.32; J.head.rotation.x = -.4; for (const s of [0, 1]) { J['ua' + s].rotation.set(-.5, 0, (s ? -1 : 1) * .8); J['la' + s].rotation.x = -.6; } J.ul0.rotation.x = -.3; }
       if (a.down) { J.body.position.y = lerp(.86, .2, a.down); J.body.rotation.x = -1.5 * a.down; for (const s of [0, 1]) { J['ua' + s].rotation.set(-.4, 0, (s ? -1 : 1) * 1.2 * a.down); J['ul' + s].rotation.x = -.3; J['ll' + s].rotation.x = .5; } }
-      J.root.updateMatrixWorld(true); if (a.gk) (a.hand ||= new T.Matrix4()).copy(J.la1.matrixWorld);
-      for (const k in PARTS) { const q = PARTS[k][2], c = a.look[q] || (q === 'sleeve' ? a.look.skin : q === 'lleg' ? a.look.bot : null); if (c) USED[k] = 1; if (PARTS[k][1] === 1) { this.m[k].setMatrixAt(i, c ? J[AT[k]].matrixWorld : ZERO); if (c) this.m[k].setColorAt(i, col.set(c)); } else for (const s of [0, 1]) { this.m[k].setMatrixAt(i * 2 + s, J[AT[k] + s].matrixWorld); this.m[k].setColorAt(i * 2 + s, col.set(c)); } }
+      this.cell.setX(i, mood(a, now)); J.root.updateMatrixWorld(true); if (a.gk) (a.hand ||= new T.Matrix4()).copy(J.la1.matrixWorld);
+      for (const k in PARTS) { const q = PARTS[k][2]; let c = a.look[q] || (q === 'sleeve' ? a.look.skin : q === 'lleg' ? a.look.bot : null); if (c && a.fp && (AT[k] === 'head' || k === 'scarf' || k === 'hood')) c = null; if (c) USED[k] = 1; if (PARTS[k][1] === 1) { this.m[k].setMatrixAt(i, c ? J[AT[k]].matrixWorld : ZERO); if (c) this.m[k].setColorAt(i, col.set(k === 'eyes' ? '#fff' : c)); } else for (const s of [0, 1]) { this.m[k].setMatrixAt(i * 2 + s, J[AT[k] + s].matrixWorld); this.m[k].setColorAt(i * 2 + s, col.set(c)); } }
     }
-    for (const k in PARTS) { const o = this.m[k]; o.visible = !!USED[k]; if (!USED[k]) continue; o.count = n * PARTS[k][1]; o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true; }
+    this.cell.needsUpdate = true; for (const k in PARTS) { const o = this.m[k]; o.visible = !!USED[k]; if (!USED[k]) continue; o.count = n * PARTS[k][1]; o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true; }
   }
 }
 // 歩道 (街区の外周) を回る歩行者
