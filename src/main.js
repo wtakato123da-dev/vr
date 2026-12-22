@@ -24,6 +24,7 @@ import { Dress } from './dress.js';
 import { buildEstate } from './estate.js';
 import { Home, HOMES } from './home.js';
 import { Folk } from './folk.js';
+import { Travel } from './travel.js';
 import { Story } from './missions.js';
 import { UI, gridPath } from './ui.js';
 import { Jukebox } from './jukebox.js';
@@ -85,7 +86,7 @@ hook.tune = effect; hook.rims = RIMS; const tune = g.tune = new Tune(g, scene);
 let bust = 0, copT = 0, shake = 0; g.hurt = v => hurt(v);
 const fight = g.fight = new Fight(g, scene, { shake: v => { shake = Math.max(shake, v); }, buzz: ms => buzz(ms), star: (x, y, z, big) => { for (let i = 0; i < (big ? 9 : 5); i++) puff(x, y, z, { s: big ? 7 : 5, up: 1.5, g: 5, r: .07, grow: -.04, life: .35, c: i % 2 ? '#fff3b0' : '#ffb43a' }); } });
 const gym = g.gym = new Gym(g), outdoor = g.outdoor = new Outdoor(g, scene, { puff, buzz: ms => buzz(ms), through: f => through(f), cam });
-const fade = f => g.manual || g.state !== 'play' ? f() : through(f), gio = { puff, buzz: ms => buzz(ms), jolt: v => { shake = Math.max(shake, v); }, shake: v => v === undefined ? shake : (shake = Math.max(shake, v)), star: (...a) => fight.fx.star(...a), flash: v => { $('hurt').style.opacity = v; setTimeout(() => $('hurt').style.opacity = 0, 160); }, through: fade, touch }, guns = g.guns = new Guns(g, scene, gio); g.beasts = new Beasts(g, scene, gio); const range = g.range = new Range(g, scene, gio), wings = g.wings = new Air(g, scene, gio), slope = g.slope = new Slope(g, scene, gio, alps, low); const mirror = g.mirror = new Dress(g), home = g.home = new Home(g, scene, gio, indoor), folk = g.folk = new Folk(g, gio); gio.resume = () => { g.state = 'pause'; pause(); }; g.air = null; g.lost = why => { wings.finish(); out(why, '修理代', .06, player.x < -430 ? [-690, 12] : player.x > 430 || player.z < -306 ? [592, 66] : [PLACES.shokudo.x, PLACES.shokudo.z + 5]); }; g.perch = null;
+const fade = f => g.manual || g.state !== 'play' ? f() : through(f), gio = { puff, buzz: ms => buzz(ms), jolt: v => { shake = Math.max(shake, v); }, shake: v => v === undefined ? shake : (shake = Math.max(shake, v)), star: (...a) => fight.fx.star(...a), flash: v => { $('hurt').style.opacity = v; setTimeout(() => $('hurt').style.opacity = 0, 160); }, through: fade, touch }, guns = g.guns = new Guns(g, scene, gio); g.beasts = new Beasts(g, scene, gio); const range = g.range = new Range(g, scene, gio), wings = g.wings = new Air(g, scene, gio), slope = g.slope = new Slope(g, scene, gio, alps, low); const mirror = g.mirror = new Dress(g), home = g.home = new Home(g, scene, gio, indoor), folk = g.folk = new Folk(g, gio); const travel = g.travel = new Travel(g, { through: fade, close: () => openMap() }); gio.resume = () => { g.state = 'pause'; pause(); }; g.air = null; g.lost = why => { wings.finish(); out(why, '修理代', .06, player.x < -430 ? [-690, 12] : player.x > 430 || player.z < -306 ? [592, 66] : [PLACES.shokudo.x, PLACES.shokudo.z + 5]); }; g.perch = null;
 function guards(dt) {
   const lv = g.level, cops = g.cars.filter(c => c.mode === 'cop'); let seen = false, contact = false;
   if (!lv) { g.heat = Math.max(0, g.heat - dt * .02); bust = 0; }
@@ -125,7 +126,8 @@ hold('tGun', () => g.air ? wings.missile() : guns.cycle()); hold('tAim', () => g
  hold('tNos', () => nosBtn = true, () => nosBtn = false); hold('tAct', () => act()); $('prompt').addEventListener('click', () => act()); $('tMap').onclick = () => openMap(); $('tPause').onclick = () => pause();
 document.body.classList.toggle('touch', touch); addEventListener('touchstart', () => document.body.classList.add('touch'), { once: true, passive: true });
 function radio() { radioNext(); ui.toast('♪ ' + stationName()); }
-function openMap() { if (g.state === 'map') { g.state = 'play'; $('mapbox').hidden = true; } else if (g.state === 'play') { g.state = 'map'; $('mapbox').hidden = false; document.exitPointerLock?.(); $('mapbox').focus?.(); ui.page = ui.pageAt(player.x, player.z); ui.drawBig(); } }
+$('fastb').onclick = () => { pause(); openMap(); travel.show(true); };
+function openMap() { travel.show(false); if (g.state === 'map') { g.state = 'play'; $('mapbox').hidden = true; } else if (g.state === 'play') { g.state = 'map'; $('mapbox').hidden = false; document.exitPointerLock?.(); $('mapbox').focus?.(); ui.page = ui.pageAt(player.x, player.z); ui.drawBig(); } }
 function pause() { if (g.state === 'pause') { g.state = 'play'; $('pause').hidden = true; suspend(false); } else if (g.state === 'play') { g.state = 'pause'; $('pause').hidden = false; $('gohome').hidden = !save.nest; document.exitPointerLock?.(); suspend(true); const b = body(save); $('stat').textContent = Object.keys(TRACK).map(k => `${TRACK[k].name} Lv${b[k]}`).join('　') + `　魚の図鑑 ${FISH.filter(f => save.fish?.[f.id]).length}/12`; where('musicb'); g.store(); } }
 // 起動テスト用にボタンの位置を知らせる
 function where(id) { setTimeout(() => { const r = $(id).getBoundingClientRect(), k = devicePixelRatio; console.info(`shiodoki:at-${id}=${Math.round((r.x + r.width / 2) * k)},${Math.round((r.y + r.height / 2) * k)}`); }, 300); }

@@ -43,6 +43,7 @@ npm start        # http://localhost:8080 (Node.js だけで動く。インスト
 - `src/island.js` 東の島 (大橋、空港、航空基地) / `src/air.js` 飛行機とヘリの形と操縦、武装、敵機 / `src/sorties.js` 空の依頼の舞台
 - `src/alps.js` 西の沖の雪山「白嶺岳」の地形、四つのコース、ゴンドラ、ふもとの村 / `src/slope.js` 滑りと跳び技、記録、ほかの滑走者 / `src/snowjobs.js` 雪の依頼
 - `src/guide.js` 次の仕事と目的地の案内
+- `src/travel.js` ファストトラベルの行き先と移動
 - `src/estate.js` 西浜の住宅地、タワー、邸宅の外観 / `src/home.js` 家の購入、室内、模様替えと増改築 / `src/furn.js` 家具の形と値段
 - `src/dress.js` 服と髪型の品ぞろえ、着替えの画面 / `src/folk.js` 友人と恋人、会話、贈り物、お出かけ
 - `src/guns.js` 武器と身につける品、照準、弾の行き先、撃ってくる敵 / `src/range.js` 射撃場と装備画面 / `src/hits.js` 銃の依頼の舞台 / `src/beasts.js` イノシシと大グマ
