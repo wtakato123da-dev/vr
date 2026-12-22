@@ -35,7 +35,7 @@ const boxDist = (x, z, r) => Math.hypot(Math.max(r.x0 - x, x - r.x1, 0), Math.ma
 export const shoreDist = (x, z) => { if (x > INDOOR) return 0; const c = Math.hypot(Math.max(Math.abs(x) - EDGE, 0), Math.max(Math.abs(z) - EDGE, 0)); return x > 430 ? Math.min(c, boxDist(x, z, ISL)) : x < -430 ? Math.min(c, boxDist(x, z, SNOW)) : c; };
 export const hook = { h: null, car: null, tune: null, rims: null, air: null, snow: null }; // 隣町 (inaka.js) が地形と路面をつなぐ
 export function heightAt(x, z, y = 0) {
-  if (x > INDOOR) return 0;
+  if (x > INDOOR) return hook.room ? hook.room(x, z, y) : 0;
   if (z < -EDGE && hook.h) { const v = hook.h(x, z, y); if (v !== null) return v; }
   if (x > 300 && hook.air) { const v = hook.air(x, z, y); if (v !== null) return v; }
   if (x < -300 && hook.snow) { const v = hook.snow(x, z, y); if (v !== null) return v; }
@@ -60,13 +60,14 @@ const CELL = 24, grid = new Map();
 const key = (a, b) => a * 4096 + b;
 export const solids = [];
 export function addSolid(x0, z0, x1, z1, y0 = -1, y1 = 99) {
-  const s = { x0, z0, x1, z1, y0, y1 }; solids.push(s);
+  const s = { x0, z0, x1, z1, y0, y1 }; solids.push(s); // 外すときは dropSolid
   for (let a = Math.floor(x0 / CELL); a <= Math.floor(x1 / CELL); a++)
     for (let b = Math.floor(z0 / CELL); b <= Math.floor(z1 / CELL); b++) {
       const k = key(a, b); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(s);
     }
   return s;
 }
+export function dropSolid(s) { const i = solids.indexOf(s); if (i < 0) return; solids.splice(i, 1); for (let a = Math.floor(s.x0 / CELL); a <= Math.floor(s.x1 / CELL); a++) for (let b = Math.floor(s.z0 / CELL); b <= Math.floor(s.z1 / CELL); b++) { const L = grid.get(key(a, b)), k = L ? L.indexOf(s) : -1; if (k >= 0) L.splice(k, 1); } }
 const EMPTY = [];
 export const near = (x, z) => grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) || EMPTY;
 // 円を箱から押し出す。戻り値は最後に当たった法線
@@ -389,6 +390,12 @@ export function buildWorld(scene, low) {
   { const G = PLACES.gym, near = doors.filter(d => d.nz < 0 && Math.abs(d.z - 86) < 1 && Math.abs(d.x - G.x) < 3.5), Z = near[0].z, B = new Builder(), a = G.x - 4.6, b = G.x + 4.6; near.forEach(d => doors.splice(doors.indexOf(d), 1)); doors.push({ x: G.x, z: Z, nx: 0, nz: -1, id: 9 });
     B.box(a, .12, Z - .22, b, 4.6, Z - .02, '#23262e'); for (const [x0, x1] of [[a + .4, G.x - 1.2], [G.x + 1.2, b - .4]]) { B.box(x0, .7, Z - .26, x1, 2.7, Z - .2, '#bfe0e4'); B.box((x0 + x1) / 2 - .05, .7, Z - .28, (x0 + x1) / 2 + .05, 2.7, Z - .2, '#ffd23f'); } B.box(G.x - 1, .12, Z - .27, G.x + 1, 2.7, Z - .2, '#e2452c'); B.box(G.x - .04, .12, Z - .3, G.x + .04, 2.7, Z - .2, '#23262e'); B.box(a, 2.8, Z - 1, b, 2.95, Z - .1, '#ffd23f'); B.flat(G.x - 1.1, Z - 1.6, G.x + 1.1, Z - .3, .16, '#ffd23f'); const fm = new T.Mesh(B.build(), new T.MeshStandardMaterial({ vertexColors: true })); fm.castShadow = true; scene.add(fm);
     const sg = new T.Mesh(new T.PlaneGeometry(8.6, 1.5), new T.MeshBasicMaterial({ map: tex(canvas(1024, 180, g => { g.fillStyle = '#23262e'; g.fillRect(0, 0, 1024, 180); g.fillStyle = '#ffd23f'; g.font = `120px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('潮騒ジム', 512, 96, 960); for (const s of [-1, 1]) { g.fillStyle = '#e2452c'; g.beginPath(); g.arc(512 + s * 410, 84, 44, 0, 7); g.fill(); g.fillRect(512 + s * 410 - 24, 110, 48, 46); } }), false) })); sg.position.set(G.x, 3.78, Z - .24); sg.rotation.y = Math.PI; scene.add(sg); }
+
+  // 服屋、美容室、アパート: 近くの店を二軒つぶした構え
+  for (const [k, tx, tz, id, name, bg, fg, ac] of [['wear', 70, -60, 10, '服屋しおり', '#5a2f4c', '#ffe3ef', '#e8b23a'], ['salon', -140, -60, 11, '美容室なぎさ', '#e08aa0', '#ffffff', '#ffffff'], ['flat', -230, 130, 12, 'しおかぜ荘', '#3f5a52', '#f3ece0', '#c99a62']]) {
+    const m = doors.filter(d => d.nz && d.id < 8 && d.id).sort((a, b) => Math.hypot(a.x - tx, a.z - tz) - Math.hypot(b.x - tx, b.z - tz))[0], X = m.x, Z = m.z, s = m.nz, near = doors.filter(d => d.nz === s && Math.abs(d.z - Z) < 1 && Math.abs(d.x - X) < 4), xs = near.map(d => d.x), cx = X, B = new Builder(), a = cx - 4.4, b = cx + 4.4, zz = (p, q) => s > 0 ? [Z + p, Z + q] : [Z - q, Z - p], bx = (x0, y0, p, x1, y1, q, c) => { const [e, f] = zz(p, q); B.box(x0, y0, e, x1, y1, f, c); }; near.forEach(d => doors.splice(doors.indexOf(d), 1)); doors.push({ x: cx, z: Z, nx: 0, nz: s, id }); PLACES[k] = { x: cx, z: Z + s * 2, name };
+    bx(a, .12, .02, b, 4.5, .22, bg); for (const [x0, x1] of [[a + .4, cx - 1.2], [cx + 1.2, b - .4]]) { bx(x0, .7, .2, x1, 2.7, .26, id === 12 ? '#8a5a34' : '#d8ecee'); bx((x0 + x1) / 2 - .05, .7, .2, (x0 + x1) / 2 + .05, 2.7, .28, ac); } bx(cx - 1, .12, .2, cx + 1, 2.7, .27, ac); bx(cx - .04, .12, .2, cx + .04, 2.7, .3, bg); bx(a, 2.8, .1, b, 2.95, 1.1, ac); const fz = zz(.3, 1.6); B.flat(cx - 1.1, fz[0], cx + 1.1, fz[1], .16, ac); const fm = new T.Mesh(B.build(), new T.MeshStandardMaterial({ vertexColors: true })); fm.castShadow = true; scene.add(fm);
+    const sg = new T.Mesh(new T.PlaneGeometry(8.2, 1.4), new T.MeshBasicMaterial({ map: tex(canvas(1024, 175, g => { g.fillStyle = bg; g.fillRect(0, 0, 1024, 175); g.strokeStyle = fg; g.lineWidth = 6; g.strokeRect(10, 10, 1004, 155); g.fillStyle = fg; g.font = `112px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, 512, 92, 940); }), false) })); sg.position.set(cx, 3.72, Z + s * .24); sg.rotation.y = s > 0 ? 0 : Math.PI; scene.add(sg); }
 
   const std = o => new T.MeshStandardMaterial({ vertexColors: true, roughness: .9, ...o });
   const mats = { glass: facade('glass', R), flat: facade('flat', R), home: facade('home', R), shop: shopMats(), sign: signMat() };

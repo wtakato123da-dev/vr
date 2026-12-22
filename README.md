@@ -37,12 +37,14 @@ npm start        # http://localhost:8080 (Node.js だけで動く。インスト
 
 - `src/world.js` 街の生成、地形の高さ、当たり判定、海と空
 - `src/actors.js` 車種、人物、車の物理、交通 AI
-- `src/interiors.js` 店の中 8 種類。用事は `main.js` の `SERVICE`
+- `src/interiors.js` 店の中 12 種類。用事は `main.js` の `SERVICE`
 - `src/parlor.js` / `src/arcade.js` 遊技場の台の中身 / 画面 (液晶の場面は `src/lcd.js`) (出玉率は `node tests/parlor.mjs`)
 - `src/fight.js` 格闘と敵の動き / `src/tune.js` 車の改造とマイカー
 - `src/island.js` 東の島 (大橋、空港、航空基地) / `src/air.js` 飛行機とヘリの形と操縦、武装、敵機 / `src/sorties.js` 空の依頼の舞台
 - `src/alps.js` 西の沖の雪山「白嶺岳」の地形、四つのコース、ゴンドラ、ふもとの村 / `src/slope.js` 滑りと跳び技、記録、ほかの滑走者 / `src/snowjobs.js` 雪の依頼
 - `src/guide.js` 次の仕事と目的地の案内
+- `src/estate.js` 西浜の住宅地、タワー、邸宅の外観 / `src/home.js` 家の購入、室内、模様替えと増改築 / `src/furn.js` 家具の形と値段
+- `src/dress.js` 服と髪型の品ぞろえ、着替えの画面 / `src/folk.js` 友人と恋人、会話、贈り物、お出かけ
 - `src/guns.js` 武器と身につける品、照準、弾の行き先、撃ってくる敵 / `src/range.js` 射撃場と装備画面 / `src/hits.js` 銃の依頼の舞台 / `src/beasts.js` イノシシと大グマ
 - `src/inaka.js` 隣町「凪野」の地形・道・道なりに走る AI / `src/village.js` その景色・駅・電車・踏切・住人
 - `src/gym.js` ジムの鍛錬と技の成長 / `src/outdoor.js` 釣り・ダイビング・パラグライダー
