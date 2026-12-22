@@ -19,7 +19,7 @@ adb shell input keyevent KEYCODE_BACK; sleep 5; adb exec-out screencap -p > chec
 pos() { log; grep -o "at-$1=[0-9]*,[0-9]*" check/log.txt | tail -1 | sed 's/.*=//; s/,/ /'; }
 music() {
   python3 -c "import wave,math,struct;w=wave.open('shiodokitest.wav','wb');w.setparams((1,2,22050,0,'NONE',''));w.writeframes(b''.join(struct.pack('<h',int(6000*math.sin(i/8))) for i in range(220500)))"
-  adb push shiodokitest.wav /sdcard/Download/ >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/shiodokitest.wav >/dev/null
+  adb push shiodokitest.wav /sdcard/Download/ >/dev/null; adb shell content call --uri content://media --method scan_volume --arg external_primary >/dev/null || true; sleep 3
   wait_for at-musicb 10 || return 1; adb shell input tap $(pos musicb); wait_for at-mxAdd 10 || return 1; adb exec-out screencap -p > check/4-music.png; adb shell input tap $(pos mxAdd)
   for _ in 1 2 3 4 5 6; do sleep 5; adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml > check/ui.xml; XY=$(python3 -c "import re;s=open('check/ui.xml').read();m=re.search(r'shiodokitest[^>]*?bounds=.\[(\d+),(\d+)\]\[(\d+),(\d+)\]',s);print((int(m[1])+int(m[3]))//2,(int(m[2])+int(m[4]))//2) if m else None" 2>/dev/null | grep -v None) || true; [ "$XY" ] && break; done
   adb exec-out screencap -p > check/5-picker.png; [ "$XY" ] || { echo "選択画面に曲が見えない"; grep -o 'text="[^"]\+"' check/ui.xml | head -20; return 1; }

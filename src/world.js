@@ -17,6 +17,7 @@ export const decks = [];
 for (let j = 0; j <= N; j++) decks.push({ x0: CANAL.x0, x1: CANAL.x1, z0: line(j) - 10, z1: line(j) + 10, y: 0 });
 export const PIER = { x: -200, z: 396 };
 decks.push({ x0: PIER.x - 6, x1: PIER.x + 6, z0: EDGE - 1, z1: 384, y: 0 });
+decks.push({ x0: 298.4, x1: 314, z0: -124, z1: -93, y: 0 }); // 射撃場の床
 decks.push({ x0: PIER.x - 16, x1: PIER.x + 16, z0: 380, z1: 412, y: 0 });
 // ジャンプ台: dir は登る向き
 export const ramps = [
@@ -189,6 +190,7 @@ export const PLACES = {
   parlor: { x: line(5) + 39, z: line(7) - 11, name: 'パーラー満潮' },
   gym: { x: -111.7, z: 85, name: '潮騒ジム' },
   wheel: { x: line(5) + 36, z: line(8) - 31, name: '潮風遊園地' },
+  range: { x: 301.5, z: -119, name: '沖見射撃場' },
 };
 export const doors = []; // 店の入口 {x, z, nx, nz, id}
 const PARKS = new Set(['1,3', '6,1', '3,6', '2,0', '0,6']), OPEN = new Set(['5,6', '5,7', '3,3']);
@@ -267,7 +269,7 @@ export function buildWorld(scene, low) {
   for (const s of [-1, 1]) for (let q = -EDGE; q < EDGE; q += 6) { const c = (q / 6 & 1) ? '#d9a883' : '#e2b892', a = s * (HALF + 8.2), b = s * (EDGE - .3); M.flat(Math.min(a, b), q, Math.max(a, b), q + 6, .02, c); if (q + 6 <= CANAL.x0 - .3 || q >= CANAL.x1) M.flat(q, Math.min(a, b), q + 6, Math.max(a, b), .021, c); }
   /* 街区 */
   const lamp = (x, z, dx, dz) => lamps.push({ x, z, dx, dz, fall: 0, vx: 0, vz: 0 });
-  const tree = (x, z, s = 1) => { if (Math.abs(x - 87) < 4 && Math.abs(z - 303) < 4) { R(); R(); return; } trees.push([x, z, s * (.8 + R() * .5), R()]); addSolid(x - .25, z - .25, x + .25, z + .25, 0, 5); };
+  const tree = (x, z, s = 1) => { if (Math.abs(x - 87) < 4 && Math.abs(z - 303) < 4 || x > 298 && z > -126 && z < -91) { R(); R(); return; } trees.push([x, z, s * (.8 + R() * .5), R()]); addSolid(x - .25, z - .25, x + .25, z + .25, 0, 5); };
   const roofJunk = (x0, z0, x1, z1, y) => {
     const n = 1 + R() * 3 | 0;
     for (let q = 0; q < n; q++) { const w = 1.2 + R() * 1.6, x = lerp(x0 + w, x1 - w, R()), z = lerp(z0 + w, z1 - w, R()); S.box(x - w / 2, y, z - w / 2, x + w / 2, y + 1 + R(), z + w / 2, pick(['#b9b5ac', '#8f9a9c', '#cfcabd']), 0, 'fbrlt'); }

@@ -17,6 +17,7 @@ npm start        # http://localhost:8080 (Node.js だけで動く。インスト
 | 跳ぶ・登る / サイドブレーキ | Space | 跳ぶ・滑る |
 | 乗る・降りる・話す | E | 乗降・話す |
 | 格闘 (車では衝撃波) | F / クリック | 攻撃 |
+| 銃の持ち替え / 構える / 撃つ / 込め直し | Q / 右クリック・Z / 左クリック・F / R | 武器 / 構える / 撃つ / 残弾の表示 |
 | ニトロ (改造車) | Shift | ニトロ |
 | マイカーを呼ぶ | G | 休憩画面のボタン |
 | 地図・視点・ラジオ・警笛・休憩 | M・C・R・H・P | 地図・休憩 |
@@ -36,6 +37,7 @@ npm start        # http://localhost:8080 (Node.js だけで動く。インスト
 - `src/interiors.js` 店の中 8 種類。用事は `main.js` の `SERVICE`
 - `src/parlor.js` / `src/arcade.js` 遊技場の台の中身 / 画面 (液晶の場面は `src/lcd.js`) (出玉率は `node tests/parlor.mjs`)
 - `src/fight.js` 格闘と敵の動き / `src/tune.js` 車の改造とマイカー
+- `src/guns.js` 武器と身につける品、照準、弾の行き先、撃ってくる敵 / `src/range.js` 射撃場と装備画面 / `src/hits.js` 銃の依頼の舞台 / `src/beasts.js` イノシシと大グマ
 - `src/inaka.js` 隣町「凪野」の地形・道・道なりに走る AI / `src/village.js` その景色・駅・電車・踏切・住人
 - `src/gym.js` ジムの鍛錬と技の成長 / `src/outdoor.js` 釣り・ダイビング・パラグライダー
 - `src/park.js` 遊園地 (観覧車・大潮コースター・花火)。線路の検査は `node tests/coaster.mjs`

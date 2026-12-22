@@ -29,6 +29,8 @@ export const TYPES = {
   truck: { name: 'ヤドカリ', L: 4.1, W: 1.72, max: 27, acc: 9, grip: 7, mass: 1.4, wr: .32, axle: 1.25, colors: ['#f3f1ea', '#8fb3c1', '#5d7d52'],
     body: [[-2, .42], [-2, .72], [.75, .72], [.85, 1.05], [1.8, 1], [1.95, .7], [1.92, .36]], cab: [[.62, .9], [.62, 1.78], [1.32, 1.8], [1.82, 1]], bed: 1 },
   guard: { name: '警備車シャチ', L: 4.6, W: 1.88, max: 43, acc: 15, grip: 8.5, mass: 1.5, wr: .36, axle: 1.42, colors: ['#f4f4f0'], stripe: '#ef6c2f', bar: 1, like: 'sedan' },
+  limo: { name: '黒塗りのオープンカー', L: 5.6, W: 1.9, max: 40, acc: 12, grip: 9, mass: 1.7, wr: .36, axle: 1.8, colors: ['#15171c'], open: 1,
+    body: [[-2.7, .32], [-2.76, .8], [-2.6, .98], [-1.95, 1], [-1.9, .62], [.72, .62], [.78, .98], [2.55, .82], [2.76, .6], [2.7, .32]], cab: [[.62, .92], [.34, 1.4], [.4, 1.42], [.8, .92]] },
   scooter: { name: '出前号', L: 1.9, W: .7, max: 32, acc: 13, grip: 9, mass: .45, wr: .3, axle: .66, colors: ['#1f9aa3', '#d8432f', '#f0ead8'], two: 1 },
   jet: { name: 'アメンボ', L: 2.9, W: 1.1, max: 33, acc: 14, grip: 2.6, mass: .6, wr: 0, axle: 0, colors: ['#f2b632', '#e2452c', '#f0ead8'], boat: 1, two: 1 },
 };
@@ -43,9 +45,9 @@ function carGeo(t) {
   } else {
     paint.push([profile(t.body, W, .08), '#fff']); const c = t.cab, zs = c.map(p => p[0]), yt = Math.max(...c.map(p => p[1]));
     trim.push([profile(c, W - .24, .06), '#22343c']); const tp = c.filter(p => p[1] > yt - .1).map(p => p[0]), a = Math.min(...tp), b = Math.max(...tp);
-    paint.push([box(W - .3, .07, b - a + .08, 0, yt + .05, (a + b) / 2), '#fff']);
+    if (t.open) { for (const s of [-1, 1]) paint.push([box(.12, .36, 2.7, s * (W / 2 - .1), .8, -.6), '#fff']); for (const [z, w] of [[-.28, .62], [-1.62, 1.5]]) for (const x of w > 1 ? [0] : [-.42, .42]) trim.push([box(w, .5, .16, x, .86, z), '#8e1f2c'], [box(w, .1, .5, x, .66, z + .32), '#8e1f2c']); } else paint.push([box(W - .3, .07, b - a + .08, 0, yt + .05, (a + b) / 2), '#fff']);
     for (const s of [-1, 1]) { const x = s * (W / 2 - .12); for (const [i, j] of [[0, 1], [c.length - 2, c.length - 1]]) { const [z0, y0] = c[i], [z1, y1] = c[j], l = Math.hypot(z1 - z0, y1 - y0); paint.push([box(.07, l, .1).rotateX(Math.atan2(z1 - z0, y1 - y0)).translate(x * .985, (y0 + y1) / 2, (z0 + z1) / 2), '#fff']); }
-      if (!t.bed) paint.push([box(.05, yt - .92, .09, x * .99, (yt + .95) / 2, (a + b) / 2 - .05), '#fff']);
+      if (!t.bed && !t.open) paint.push([box(.05, yt - .92, .09, x * .99, (yt + .95) / 2, (a + b) / 2 - .05), '#fff']);
       trim.push([box(.16, .12, .2, s * (W / 2 + .06), .98, zs[zs.length - 1] - .25), '#2b3236']);
       lamp.push([box(.36, .13, .1, s * (W / 2 - .3), t.key === 'sport' ? .46 : .66, L - .01), '#fff1c9'], [box(.36, .13, .1, s * (W / 2 - .28), t.bed ? .56 : .76, -L - .02), '#ff4a35']); }
     trim.push([box(W * .96, .2, t.L * .97, 0, .34, 0), '#23282b'], [box(W * .5, .16, .06, 0, .5, L), '#2b3236'], [box(.36, .16, .05, 0, .5, -L), '#f4f2ea']);
@@ -192,10 +194,11 @@ const PARTS = {
   eyes: [merge([[box(.03, .045, .02, .055, .18, .143), '#fff'], [box(.03, .045, .02, -.055, .18, .143), '#fff']]), 1, 'eye'],
   hair: [new T.SphereGeometry(.172, 14, 10, 0, 6.3, 0, 1.75).scale(1, 1.08, 1.05).rotateX(-.42).translate(0, .185, -.012), 1, 'hair'], bun: [new T.SphereGeometry(.085, 10, 8).translate(0, .3, -.15), 1, 'bun'],
   hat: [merge([[new T.CylinderGeometry(.17, .18, .1, 14).translate(0, .29, 0), '#fff'], [box(.24, .02, .14, 0, .25, .2), '#fff']]), 1, 'hat'], bag: [new T.BoxGeometry(.4, .44, .24).translate(0, .32, -.27), 1, 'bag'],
+  shades: [merge([[box(.12, .06, .03, .062, .185, .15), '#fff'], [box(.12, .06, .03, -.062, .185, .15), '#fff'], [box(.31, .02, .03, 0, .2, .14), '#fff'], [box(.015, .02, .16, .15, .2, .07), '#fff'], [box(.015, .02, .16, -.15, .2, .07), '#fff']]), 1, 'shades'], vest: [new T.CapsuleGeometry(.205, .2, 4, 10).scale(1.14, 1, .86).translate(0, .28, 0), 1, 'vest'], scarf: [merge([[new T.TorusGeometry(.115, .05, 6, 14).rotateX(1.5).translate(0, .52, 0), '#fff'], [box(.1, .4, .035, .07, .33, -.2).rotateX(.12), '#fff']]), 1, 'scarf'], ears: [merge([[new T.SphereGeometry(.185, 12, 9, 0, 6.3, 0, 1.5).translate(0, .2, -.01), '#fff'], [new T.SphereGeometry(.06, 8, 6).translate(.12, .37, 0), '#fff'], [new T.SphereGeometry(.06, 8, 6).translate(-.12, .37, 0), '#fff']]), 1, 'ears'],
   uarm: [cap(.058, .2, -.13), 2, 'top'], larm: [cap(.045, .2, -.13), 2, 'skin'], uleg: [cap(.082, .28, -.2), 2, 'bot'], lleg: [cap(.062, .28, -.2), 2, 'bot'], shoe: [new T.SphereGeometry(.085, 8, 6).scale(.9, .75, 1.6).translate(0, -.41, .045), 2, 'shoe'],
 };
 const HCAP = 64, J = {}; { const mk = (n, par, x, y, z) => { const o = new T.Object3D(); o.position.set(x, y, z); par?.add(o); return J[n] = o; }; const r = mk('root', null, 0, 0, 0), b = mk('body', r, 0, .86, 0); r.rotation.order = 'YXZ'; mk('spine', b, 0, .08, 0); mk('head', J.spine, 0, .56, 0); for (const [s, x] of [['0', 1], ['1', -1]]) { mk('ua' + s, J.spine, x * .255, .47, 0); mk('la' + s, J['ua' + s], 0, -.27, 0); mk('ul' + s, b, x * .1, -.04, 0); mk('ll' + s, J['ul' + s], 0, -.4, 0); } }
-const AT = { torso: 'spine', hips: 'body', head: 'head', nose: 'head', eyes: 'head', hair: 'head', bun: 'head', hat: 'head', bag: 'spine', uarm: 'ua', larm: 'la', uleg: 'ul', lleg: 'll', shoe: 'll' };
+const AT = { torso: 'spine', hips: 'body', head: 'head', nose: 'head', eyes: 'head', hair: 'head', bun: 'head', hat: 'head', bag: 'spine', shades: 'head', vest: 'spine', scarf: 'spine', ears: 'head', uarm: 'ua', larm: 'la', uleg: 'ul', lleg: 'll', shoe: 'll' };
 const SKIN = ['#f2cfae', '#e3b08a', '#c98f66', '#8f5f41', '#f5d9bf'], HAIR = ['#2a211d', '#4a3426', '#7d5230', '#b9b4aa', '#c96b3c', '#1d2430'], TOP = ['#d8432f', '#f0ead8', '#2d5f7d', '#e8b23a', '#7fc4bd', '#54664f', '#c77f9a', '#39474f', '#ef9a5c'], BOT = ['#2f3a48', '#5a4a3c', '#8a8f8c', '#c9b892', '#3d4f45'];
 export const LOOKS = {
   player: { skin: '#eebf97', hair: '#2a2523', top: '#1f9aa3', bot: '#2f3340', shoe: '#f0ead8', bag: '#f2b632', bun: '#2a2523', eye: '#241c1a' },
@@ -215,6 +218,9 @@ export class Crowd {
       else if (a.pose === 'swim') { J.body.rotation.x = 1.25; J.body.position.y = 1.02; J.head.rotation.x = -1; for (const s of [0, 1]) { const w = Math.sin((a.ph || 0) + s * 3.14); J['ua' + s].rotation.set(-1.6 + w * 1.2, 0, 0); J['ul' + s].rotation.x = w * .4; J['ll' + s].rotation.x = .2; } }
       else if (a.pose === 'air') { for (const s of [0, 1]) { J['ua' + s].rotation.set(-.6, 0, (s ? -1 : 1) * .9); J['ul' + s].rotation.x = s ? -.9 : .2; J['ll' + s].rotation.x = .8; } }
       else if (a.pose === 'aim') { J.ua1.rotation.set(-1.5, 0, 0); J.la1.rotation.x = -.05; }
+      else if (a.pose === 'gun') { const q = a.aimP || 0; J.body.rotation.y = .12; J.ua1.rotation.set(-1.5 - q, -.12, 0); J.la1.rotation.x = -.06; J.ua0.rotation.set(-1.28 - q, 0, -.52); J.la0.rotation.x = -.42; J.head.rotation.x = -q * .6; }
+      else if (a.pose === 'carry') { J.ua1.rotation.set(-.42, 0, -.12); J.la1.rotation.x = -.75; J.ua0.rotation.set(-.62, 0, -.3); J.la0.rotation.x = -.95; }
+      else if (a.pose === 'load') { J.ua1.rotation.set(-.8, 0, -.1); J.la1.rotation.x = -.9; J.ua0.rotation.set(-.75 + Math.sin(a.ph2 || 0) * .2, 0, -.35); J.la0.rotation.x = -1.3; }
       else if (a.pose === 'wave') { J.ua1.rotation.set(-2.7, 0, -.3 + Math.sin((a.ph2 || 0) * 6) * .3); }
       else if (a.pose === 'fists' || a.pose === 'wind' || a.pose === 'windkick') { const b = a.pose === 'wind' ? 1 : 0, l = a.pose === 'windkick' ? 1 : 0; J.body.position.y -= .06; J.body.rotation.y = -.35 - b * .3; J.ua0.rotation.set(-1.15, 0, .15); J.la0.rotation.x = -1.5; J.ua1.rotation.set(-1 + b * 1.5, 0, -.2); J.la1.rotation.x = -1.7; if (l) { J.ul1.rotation.x = .7; J.ll1.rotation.x = 1.2; J.spine.rotation.x = .25; } }
       else if (a.pose === 'punch0' || a.pose === 'punch1') { const k = a.pose === 'punch0' ? 0 : 1, s = k ? 1 : -1, w = Math.sin(clamp(a.at * 1.35, 0, 1) * 3.14); J.body.rotation.set(.1 * w, s * (.55 * w - .1), 0); J['ua' + k].rotation.set(-1.52 * w - .5 * (1 - w), 0, 0); J['la' + k].rotation.x = -1.7 * (1 - w); J['ua' + (1 - k)].rotation.set(-.9, 0, 0); J['la' + (1 - k)].rotation.x = -1.7; J.ul0.rotation.x = -.35 * w; J.ul1.rotation.x = .3 * w; J.ll1.rotation.x = .2; }
@@ -227,7 +233,7 @@ export class Crowd {
       else if (a.pose === 'dive') { J.body.rotation.x = 1.5 + (a.pit || 0); J.body.position.y = .7; J.head.rotation.x = -.6; for (const s of [0, 1]) { const w = Math.sin((a.ph || 0) * 1.6 + s * 3.14); J['ul' + s].rotation.x = w * .4; J['ll' + s].rotation.x = .2 + w * .15; J['ua' + s].rotation.set(.25, 0, (s ? -1 : 1) * .25); J['la' + s].rotation.x = -.3; } }
       else if (a.pose === 'stagger') { J.body.rotation.x = -.32; J.head.rotation.x = -.4; for (const s of [0, 1]) { J['ua' + s].rotation.set(-.5, 0, (s ? -1 : 1) * .8); J['la' + s].rotation.x = -.6; } J.ul0.rotation.x = -.3; }
       if (a.down) { J.body.position.y = lerp(.86, .2, a.down); J.body.rotation.x = -1.5 * a.down; for (const s of [0, 1]) { J['ua' + s].rotation.set(-.4, 0, (s ? -1 : 1) * 1.2 * a.down); J['ul' + s].rotation.x = -.3; J['ll' + s].rotation.x = .5; } }
-      J.root.updateMatrixWorld(true);
+      J.root.updateMatrixWorld(true); if (a.gk) (a.hand ||= new T.Matrix4()).copy(J.la1.matrixWorld);
       for (const k in PARTS) { const c = a.look[PARTS[k][2]]; if (PARTS[k][1] === 1) { this.m[k].setMatrixAt(i, c ? J[AT[k]].matrixWorld : ZERO); if (c) this.m[k].setColorAt(i, col.set(c)); } else for (const s of [0, 1]) { this.m[k].setMatrixAt(i * 2 + s, J[AT[k] + s].matrixWorld); this.m[k].setColorAt(i * 2 + s, col.set(c)); } }
     }
     for (const k in PARTS) { const o = this.m[k]; o.count = n * PARTS[k][1]; o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true; }
@@ -254,7 +260,7 @@ export function stepPed(p, dt, g) {
   } else if (p.mode === 'fly') { p.x += p.vx * dt; p.z += p.vz * dt; pushOut(p, .3, p.y, OUT); p.vx *= Math.exp(-1.2 * dt); p.vz *= Math.exp(-1.2 * dt); p.down = Math.min(1, p.down + dt * 6); p.v = 0; fall(p, dt, g); if (p.t > .3 && p.vy === 0) { p.vx *= Math.exp(-6 * dt); p.vz *= Math.exp(-6 * dt); if (p.ko && p.t > 1.2) { p.mode = 'ko'; p.t = 0; p.pose = ''; } else if (p.t > (p.foe ? 1.5 : 4)) { p.mode = 'rise'; p.t = 0; } } }
   else if (p.mode === 'rise') { p.down = Math.max(0, p.down - dt * 1.6); if (!p.down) { if (p.foe) p.mode = 'brawl'; else if (p.guard) p.mode = 'chase'; else scare(p, g.player.x, g.player.z); p.t = 0; } }
   else if (p.mode === 'ko') { p.down = 1; p.v = 0; if (p.t > 14) p.dead = 1; }
-  else if (p.mode !== 'brawl' && p.mode !== 'hurt' && p.mode !== 'held') { p.v = 0; }
+  else if (p.mode !== 'brawl' && p.mode !== 'hurt' && p.mode !== 'held' && p.mode !== 'gun' && p.mode !== 'act') { p.v = 0; }
 }
 function fall(p, dt, g) { p.vy -= 18 * dt; p.y += p.vy * dt; const h = Math.max(heightAt(p.x, p.z, p.y), g.tide - 1.2); if (p.y <= h) { p.y = h; p.vy = 0; } }
 export function scare(p, x, z) { if (p.foe || p.ko || p.mode !== 'walk' && p.mode !== 'stroll' && p.mode !== 'stand' && p.mode !== 'rise') return; p.mode = 'flee'; p.t = 0; p.h = Math.atan2(p.x - x, p.z - z) + (Math.random() - .5) * .8; }

@@ -3,6 +3,7 @@ import { PLACES, line, PIER, N, EDGE } from './world.js';
 import { sfx } from './audio.js';
 import { loop, START, roadAt } from './inaka.js';
 import { SPOTS } from './outdoor.js';
+import { BEAR } from './hits.js';
 const L = line, W = PLACES;
 const say = (who, text) => ({ t: 'say', who, text });
 // 峠: スタート線の少し手前に並び、一周して戻ればゴール
@@ -55,10 +56,28 @@ SIDES.push(
     say('ミオ', '昔の船乗りが、家族への手紙を瓶に詰めて沈んだの。三本、まだ海の底にあるはず。'), { t: 'sport', kind: 'dive', item: 'bottle', n: 3, text: '海の底で手紙の瓶を3本見つけて戻る' }, say('ミオ', 'ありがとう。…「必ず帰る」って。六十年かかったけど、ちゃんと届けるね。')] },
   { id: 'sky', name: '空の道しるべ', at: { x: SPOTS[5].x + 26, z: SPOTS[5].z - 8 }, pay: 2600, l: '風', steps: [
     say('ソウタ', '空の輪をくぐって、駅前の的にぴたりと降りる。風読みの試験だよ。'), { t: 'sport', kind: 'fly', rings: 7, land: 12, text: '輪を7つ以上くぐり、的に着地する' }, say('ソウタ', '一発で合格者が出るなんて。もう潮も風も、きみの味方だ。')] });
+SIDES.push(
+  { id: 'gun1', name: 'はじめての引き金', at: { x: 301, z: -102 }, pay: 300, l: '銃', gift: 'pistol', steps: [
+    say('シオン', '沖見射撃場へようこそ。撃つ相手は波の上の的だけ。まずは構えてみて。'), { t: 'gun', kind: 'range', mode: 'float', need: 40, text: '45秒で40点とる' }, say('シオン', '筋がいい。その「カモメ」はあげる。人に向けるときは、守るためだけにね。')] },
+  { id: 'wharf', name: '埠頭の銃撃戦', at: { x: L(7) - 11, z: L(6) + 46 }, pay: 5000, l: '銃', gift: 'squall', steps: [
+    say('ミオ', '黒潮組が銃を集めてる。今夜、コンテナの山で荷を開けるわ。'), say('ナギ', '街に出回る前に、ぜんぶ止める。'), { t: 'do', f: g => g.setHour(17.2) }, { t: 'go', x: 226, z: 207, r: 6, foot: 1, text: 'コンテナ置き場へ歩いて入る' }, say('組員', '誰だ! …運び屋だ、撃て!'), { t: 'gun', kind: 'wharf', lend: 'pistol', text: '組員を倒す' }, say('ミオ', '銃はぜんぶ海の底へ。ひとつだけ…これは、あなたが持ってて。')] },
+  { id: 'crane', name: 'クレーンの見張り番', at: { x: 299, z: 178 }, pay: 4200, l: '狙', gift: 'vest', steps: [
+    say('ミオ', '証拠の帳簿を、クレーンの下の船まで運ぶわ。通りを歩いて行くしかないの。'), say('ナギ', '上から見てる。ミオは前だけ見て歩いて。'), { t: 'do', f: g => g.setHour(14.5) }, { t: 'gun', kind: 'crane', lend: 'rifle', fit: ['rifle'], text: 'ミオを守る' }, say('ミオ', '一度も振り返らなかったわ。…信じてたから。')] },
+  { id: 'wheel', name: '観覧車の密会', at: { x: 93, z: 254 }, pay: 4800, l: '狙', gift: 'moon', steps: [
+    say('シオン', '武器の密売人が、観覧車で取引をする。空の上なら誰にも聞かれないと思ってる。'), say('シオン', '目印は、赤い上着に白い帽子。似た客もいるから気をつけて。係の人には、ゆっくり回すよう頼んである。'), { t: 'gun', kind: 'wheel', lend: 'moon', fit: ['rifle'], text: '密売人を狙撃する' }, say('シオン', '誰も気づいてない。…この銃、あなたに似合うわ。')] },
+  { id: 'coaster', name: '絶叫の三秒', at: { x: 124, z: 255 }, pay: 4800, l: '銃', gift: 'fire', steps: [
+    say('シオン', '黒潮組の殺し屋は、大潮コースターが大好きでね。目印は金色の帽子。'), say('シオン', '銃声を隠せるのは、みんなが絶叫している間だけ。落ちるときに撃って。'), { t: 'gun', kind: 'coaster', lend: 'pistol', fit: ['pistol'], text: '金色の帽子の男を撃つ' }, say('ナギ', '…もう一回乗りたいって言ったら、変かな。')] },
+  { id: 'limo', name: '峠の黒塗り', at: side(12, -8.5), pay: 5200, l: '銃', gift: 'shades', steps: [
+    say('タツ', '黒潮組の金庫番が峠を越える。俺が並んで走るから、助手席の窓から撃て。'), say('タツ', '後ろの席は防弾ガラスだ。葉巻の煙を逃がすとき、天井が開く。そこを狙え。'), { t: 'gun', kind: 'limo', lend: 'pistol', fit: ['pistol', 'smg'], text: '後ろの席の標的を撃つ' }, say('タツ', '見事だ。まぶしかったろ、これをやるよ。')] },
+  { id: 'boar', name: '畑荒らしのイノシシ', at: { x: -186, z: -712 }, pay: 2600, l: '獣', gift: 'roar', steps: [
+    say('川番の爺', 'イノシシの群れが、里の田畑を食い荒らしとる。このままじゃ冬が越せん。'), say('川番の爺', '頭が急所じゃ。鼻を鳴らしたら突っ込んでくる。横へ逃げい。'), { t: 'gun', kind: 'boar', lend: 'shot', text: 'イノシシを退治する' }, say('川番の爺', '助かった。今夜はぼたん鍋じゃ。わしの猟銃、持っていけ。')] },
+  { id: 'bear', name: '山の主', at: { x: BEAR[0].x - Math.sin(BEAR[0].h) * 48 + Math.cos(BEAR[0].h) * 7, z: BEAR[0].z - Math.cos(BEAR[0].h) * 48 - Math.sin(BEAR[0].h) * 7 }, pay: 5500, l: '獣', gift: 'bear', steps: [
+    say('ソウタ', '峠のてっぺんに、二メートル半の大グマが出たんだ。もう三台やられてる。'), say('ソウタ', '立ち上がって吠えたら、次は突進。止まった隙に頭を狙って。'), { t: 'gun', kind: 'bear', lend: 'shot', text: '大グマを倒す' }, say('ソウタ', 'すごい…。山の神さまに、ちゃんと手を合わせていこう。')] });
 const PHONES = [[L(2) - 11, L(3) + 20], [L(7) - 11, L(4) + 22], [L(1) + 11, L(7) - 20], [L(6) - 11, L(2) - 20]];
 const GOODS = ['焼き魚弁当', '調律済みのラジオ', '観覧車のネジ', '金魚三匹', '巨大な招き猫', '期限切れの恋文', '灯台の電球', '氷 30kg'];
 
 export class Story {
+  static sides = SIDES;
   constructor(g) { this.g = g; this.i = g.save.mission || 0; this.cur = null; this.step = null; this.lines = []; this.lineT = 0; this.streak = 0; this.cool = 0; }
   get markers() { // 地図と世界に出す目印
     const r = []; if (this.cur) { const s = this.step; if (s) { if (s.pos) r.push({ x: s.pos[0], z: s.pos[1], c: '#ffd23f', goal: 1, r: Math.min(s.r || 4, 9), y: s.y }); if (s.t === 'pick') s.left.forEach(p => r.push({ x: p[0], z: p[1], c: '#ffd23f', goal: 1, r: 1.6, item: 1 })); } return r; }
@@ -69,7 +88,7 @@ export class Story {
   job() { const p = this.g.player; let x, z, d, k = 0; do { const i = Math.random() * N | 0, j = Math.random() * (N + 1) | 0; if (i === 4) continue; x = L(i) + 20 + Math.random() * 32; z = L(j) + (j === N ? -11 : 11); d = Math.abs(x - p.x) + Math.abs(z - p.z); } while ((!(d > 220 && d < 560)) && k++ < 60); const item = GOODS[Math.random() * GOODS.length | 0]; this.start({ name: item, job: 1, pay: Math.round((d * .55 + 60) * (1 + this.streak * .15) / 10) * 10, steps: [{ t: 'go', x, z, r: 6, time: d / 11 + 22, text: `${item}を届ける` }] }); }
   next() {
     const g = this.g; this.n++; const s = this.cur.steps[this.n]; if (!s) return this.win(); this.step = { ...s, el: 0 }; this.g.wantStop = s.stop; const S = this.step; S.time0 = S.time;
-    if (S.t === 'say') { this.lines.push(S); this.next(); } else if (S.t === 'do') { S.f(g); this.next(); } else { if (S.here) S.pts = [[g.player.x + Math.sin(g.player.h) * 5, g.player.z + Math.cos(g.player.h) * 5]]; if (S.t === 'pick') S.left = S.pts.map(p => [...p]); if (S.x !== undefined) S.pos = [S.x, S.z]; if (S.t === 'race') this.raceStart(S); if (S.t === 'touge') this.tougeStart(S); }
+    if (S.t === 'say') { this.lines.push(S); this.next(); } else if (S.t === 'do') { S.f(g); this.next(); } else { if (S.here) S.pts = [[g.player.x + Math.sin(g.player.h) * 5, g.player.z + Math.cos(g.player.h) * 5]]; if (S.t === 'pick') S.left = S.pts.map(p => [...p]); if (S.x !== undefined) S.pos = [S.x, S.z]; if (S.t === 'race') this.raceStart(S); if (S.t === 'touge') this.tougeStart(S); if (S.t === 'gun') g.guns.begin(S); }
   }
   raceStart(S) { const g = this.g; S.k = 0; S.pos = S.pts[0]; S.count = 3.2; S.r = 13; [['sport', '#17a2a8'], ['sedan', '#8f2f2b'], ['taxi', '#f2b632']].forEach(([t, c], i) => { const a = g.fleet.spawn(t, L(5) + (i % 2 ? 3 : -3), L(8) - 24 - i * 7, 0, 'rival', { col: c, k: 0, sp: [.62, .74, .7][i] }); if (a) this.rivals.push(a); }); }
   tougeStart(S) { const g = this.g, tr = g.inaka.train; if (tr.at < 0) { tr.at = 0; tr.z = -352; tr.v = 0; tr.dir = -1; } tr.wait = Math.max(tr.wait, 5); tr.hold = true; for (const c of [...g.cars]) if (c.mode === 'rural' || c.mode === 'parked' && !c.mine && roadAt(c.x, c.z, 5)) g.fleet.remove(c);
@@ -83,15 +102,15 @@ export class Story {
   sport(r) { const S = this.step, g = this.g; if (S?.t !== 'sport') return; if (S.kind === 'fish') { if (r.fish) { S.k = (S.k || 0) + 1; if (S.k >= S.n) this.next(); } }
     else if (S.kind === 'dive') { if (r.item === S.item) S.k = (S.k || 0) + 1; if (r.up) { if ((S.k || 0) >= S.n) this.next(); else { S.k = 0; g.ui.banner('もう一度', `あと少し。${S.n}つ集めて戻ろう`); } } }
     else { if (r.ring) S.k = r.ring; if (r.land !== undefined) { if ((S.k || 0) >= S.rings && r.land <= S.land) this.next(); else g.ui.banner('もう一度', (S.k || 0) < S.rings ? `輪が足りない ${S.k || 0}/${S.rings}` : `的まで ${Math.round(r.land)}m`); S.k = 0; } } }
-  end() { this.g.inaka.train.hold = false; this.g.wantStop = undefined; for (const c of this.rivals || []) { c.mode = 'loose'; c.keep = 0; c.ctl = { throttle: 0, steer: 0, hand: 0 }; } this.rivals = []; const G = this.g; G.peds = G.peds.filter(p => !p.foe || p.ko); if (G.gangCar) { G.gangCar.keep = 0; if (G.gangCar.mode === 'rival') { G.gangCar.mode = 'loose'; G.gangCar.ctl = { throttle: 0, steer: 0, hand: 1 }; } G.gangCar.flee = 0; G.gangCar = G.boss = null; } if (this.g.target) this.g.target.keep = 0; this.cur = this.step = null; this.g.target = null; this.g.route(); }
-  win() { const g = this.g, M = this.cur, done = g.save.side ||= {}, pay = M.id && done[M.id] ? Math.round(M.pay * .6) : M.pay; g.money(pay); sfx('win'); if (M.id) { done[M.id] = (done[M.id] || 0) + 1; g.ui.banner('大仕事 完了', `¥${pay}`); } else if (M.job) { this.streak++; g.ui.banner('配達完了', `¥${M.pay} ・ ${this.streak}連続`); } else { this.i++; g.save.mission = this.i; g.ui.banner('仕事完了', `¥${M.pay}`); if (this.i === MISSIONS.length) setTimeout(() => g.ui.banner('潮は満ちた', '物語は完結。海の町も山の里も、きみのもの。'), 4500); else if (this.i === 7) setTimeout(() => g.ui.banner('第二部 完', '食堂で、ミオが何か企んでいる。'), 4500); else if (this.i === 5) setTimeout(() => g.ui.banner('第一部 完', '北のトンネルの先に、隣町がある。'), 4500); } this.end(); g.store(); }
+  end() { this.g.guns.finish(); this.g.inaka.train.hold = false; this.g.wantStop = undefined; for (const c of this.rivals || []) { c.mode = 'loose'; c.keep = 0; c.ctl = { throttle: 0, steer: 0, hand: 0 }; } this.rivals = []; const G = this.g; G.peds = G.peds.filter(p => !p.foe || p.ko); if (G.gangCar) { G.gangCar.keep = 0; if (G.gangCar.mode === 'rival') { G.gangCar.mode = 'loose'; G.gangCar.ctl = { throttle: 0, steer: 0, hand: 1 }; } G.gangCar.flee = 0; G.gangCar = G.boss = null; } if (this.g.target) this.g.target.keep = 0; this.cur = this.step = null; this.g.target = null; this.g.route(); }
+  win() { const g = this.g, M = this.cur, done = g.save.side ||= {}, pay = M.id && done[M.id] ? Math.round(M.pay * .6) : M.pay; g.money(pay); sfx('win'); if (M.id) { done[M.id] = (done[M.id] || 0) + 1; g.ui.banner('大仕事 完了', `¥${pay}`); if (M.gift) g.guns.reward(M.gift); } else if (M.job) { this.streak++; g.ui.banner('配達完了', `¥${M.pay} ・ ${this.streak}連続`); } else { this.i++; g.save.mission = this.i; g.ui.banner('仕事完了', `¥${M.pay}`); if (this.i === MISSIONS.length) setTimeout(() => g.ui.banner('潮は満ちた', '物語は完結。海の町も山の里も、きみのもの。'), 4500); else if (this.i === 7) setTimeout(() => g.ui.banner('第二部 完', '食堂で、ミオが何か企んでいる。'), 4500); else if (this.i === 5) setTimeout(() => g.ui.banner('第一部 完', '北のトンネルの先に、隣町がある。'), 4500); } this.end(); g.store(); }
   fail(why) { if (!this.cur) return; if (this.cur.job) this.streak = 0; this.lines = []; sfx('fail'); this.g.ui.banner('失敗', why); this.end(); }
   update(dt) {
     const g = this.g, ui = g.ui; if (this.lines.length) { const l = this.lines[0]; ui.say(l.who, l.text); this.lineT += dt; if (this.lineT > 1.9 + l.text.length * .075) { this.lineT = 0; this.lines.shift(); } } else ui.say(null);
     const S = this.step; if (!S) { ui.task(''); return; } const p = g.at(), car = p.car, D = S.pos ? Math.hypot(S.pos[0] - p.x, S.pos[1] - p.z) : 0; S.el += dt; let extra = '';
     if (S.time) { S.time -= dt; if (S.time <= 0) return this.fail('時間切れ'); extra = `${Math.ceil(S.time)}秒`; } if (S.tide !== undefined) { if (g.tide > S.tide) return this.fail('潮が満ちてしまった'); extra = `潮位 ${g.tide.toFixed(1)}m / ${S.tide.toFixed(1)}m`; }
     if (S.mine || g.target) { if (g.target && g.target.hp <= 0) return this.fail('車が壊れた'); }
-    if (S.t === 'go') { if (S.mine && g.target && car !== g.target) { S.pos = [g.target.x, g.target.z]; ui.task('トビウオに戻る', extra); return; } if (S.x !== undefined) S.pos = [S.x, S.z]; ui.task(S.text, extra); if (D < S.r && (!S.car || car)) { sfx('pick'); this.next(); } else if (S.car && !car && D < S.r) ui.task('乗り物で向かう', extra); }
+    if (S.t === 'go') { if (S.mine && g.target && car !== g.target) { S.pos = [g.target.x, g.target.z]; ui.task('トビウオに戻る', extra); return; } if (S.x !== undefined) S.pos = [S.x, S.z]; ui.task(S.text, extra); if (D < S.r && (!S.car || car) && !(S.foot && car)) { sfx('pick'); this.next(); } else if (S.car && !car && D < S.r) ui.task('乗り物で向かう', extra); }
     else if (S.t === 'ride') { let c = null; if (S.mine) c = g.target; else if (S.kind) c = g.cars.filter(c => c.type.key === S.kind && c.hp > 0).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (S.kind && !c) c = g.vehicle(S.kind, S.kind === 'jet' ? 36 : L(2) + 6.4, S.kind === 'jet' ? L(4) + 30 : L(5) + 30, 0); S.pos = c ? [c.x, c.z] : null; S.r = 2.4; ui.task(S.text); if (car && (c ? car === c || S.kind === car.type.key : !car.type.boat)) this.next(); }
     else if (S.t === 'pick') { const k = S.left.findIndex(q => Math.hypot(q[0] - p.x, q[1] - p.z) < 3.6); if (k >= 0) { S.left.splice(k, 1); sfx('pick'); if (!S.left.length) return this.next(); } ui.task(`${S.text} ${S.pts.length - S.left.length}/${S.pts.length}`, extra); }
     else if (S.t === 'evade') { S.pos = null; ui.task(S.text); if (g.heat < 1) this.next(); }
@@ -99,6 +118,7 @@ export class Story {
     else if (S.t === 'chase') { const c = g.gangCar; if (!c || c.gone) return this.fail('逃げられた'); S.pos = [c.x, c.z]; const d = Math.hypot(c.x - p.x, c.z - p.z); if (c.road) {} else if (!c.goal || Math.hypot(c.goal[0] - c.x, c.goal[1] - c.z) < 22) { const o = []; for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) { const e = Math.hypot(L(i) - c.x, L(j) - c.z); if (e > 60 && e < 260) o.push([L(i), L(j), Math.hypot(L(i) - p.x, L(j) - p.z)]); } o.sort((a, b) => b[2] - a[2]); c.goal = o[Math.random() * 6 | 0]; } c.push = d > 70 ? .72 : 1; ui.task(S.text, `${extra} ・ 車体 ${Math.max(0, Math.round(c.hp))}% ・ ${Math.round(d)}m`); if (d > 320) return this.fail('逃げられた'); if (c.hp <= 35) { sfx('crash'); this.next(); } }
     else if (S.t === 'hold') { if (S.sneak && (D < S.sneak || g.fight.foes().some(q => q.mode !== 'stand'))) { this.lines = []; return this.next(); } const near = D < S.r; S.h = Math.max(0, (S.h || 0) + (near ? dt : -dt)); ui.task(S.text, `${Math.floor(S.h / S.sec * 100)}%`); if (S.h >= S.sec) { sfx('pick'); this.next(); } }
     else if (S.t === 'sport') { const s = S.spot !== undefined ? SPOTS[S.spot] : SPOTS.find(s => s.k === S.kind); S.pos = g.sport ? null : [s.x, s.z]; S.r = 2; ui.task(S.text, `${S.kind === 'fly' ? '輪 ' : ''}${S.k || 0}/${S.kind === 'fly' ? S.rings : S.n}${extra ? ' ・ ' + extra : ''}`); }
+    else if (S.t === 'gun') { const r = g.guns.tick(S, dt); if (r === true) { sfx('pick'); this.next(); } else if (typeof r === 'string') this.fail(r); else if (r) { S.pos = r[2] || null; S.r = 2; ui.task(r[0], r[1]); } }
     else if (S.t === 'touge') this.touge(S, dt, p, car, ui);
     else if (S.t === 'race') {
       if (S.count > 0) { const c = Math.ceil(S.count); S.count -= dt; if (car) { car.vx *= .9; car.vz *= .9; } if (Math.ceil(S.count) !== c) sfx('ui'); ui.task(S.count > 0 ? `用意… ${Math.ceil(S.count)}` : 'スタート!'); return; }
