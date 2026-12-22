@@ -2,6 +2,7 @@
 # エミュレーターで起動し、タイトル表示 → 開始 → 戻るで休憩 まで確かめる (CI 用)
 set -e; ID=io.github.wtakato123dadev.shiodoki; mkdir -p check
 adb shell settings put secure immersive_mode_confirmations confirmed # 初回の全画面案内を出さない
+adb shell settings put global hide_error_dialogs 1 # ホーム画面など、ほかのアプリの「応答なし」がタップを奪うのを防ぐ
 adb install -r shiodoki-city.apk; adb logcat -c; adb shell am start -W -n $ID/.MainActivity
 log() { adb logcat -d | grep -E 'CONSOLE|AndroidRuntime|FATAL' > check/log.txt || true; }
 wait_for() { for _ in $(seq ${2:-60}); do log; grep -q "$1" check/log.txt && return 0; sleep 3; done; return 1; }
