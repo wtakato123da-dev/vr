@@ -1,0 +1,5 @@
+// 依存なしの静的サーバー: npm start → http://localhost:8080
+import http from 'node:http'; import { readFile } from 'node:fs/promises'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
+export const serve = port => new Promise(ok => { const s = http.createServer(async (q, r) => { try { let p = decodeURIComponent(new URL(q.url, 'http://x').pathname); if (p === '/') p = '/index.html'; const f = path.join(root, p); if (!f.startsWith(root + path.sep) || p.includes('/.')) throw 0; const b = await readFile(f); r.writeHead(200, { 'content-type': mime[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-cache' }); r.end(b); } catch { r.writeHead(404); r.end(); } }).listen(port, () => ok(s)); });
+if (process.argv[1] === fileURLToPath(import.meta.url)) { const port = +process.env.PORT || 8080; await serve(port); console.log(`http://localhost:${port}`); }

@@ -1,0 +1,244 @@
+// 車・人物の見た目と物理、交通と警備隊の AI
+import * as T from '../vendor/three.module.min.js';
+import { N, P, line, HALF, EDGE, CANAL, clamp, lerp, heightAt, pushOut, shoreDist, near } from './world.js';
+
+const V = (x, y, z) => new T.Vector3(x, y, z), col = new T.Color();
+export const pick = a => a[Math.floor(Math.random() * a.length)];
+export const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+function merge(list) { // [geometry, color] をまとめ、頂点色を付ける
+  const p = [], n = [], c = [];
+  for (let [g, k] of list) { g = g.index ? g.toNonIndexed() : g; p.push(...g.attributes.position.array); n.push(...g.attributes.normal.array); col.set(k); for (let i = 0; i < g.attributes.position.count; i++) c.push(col.r, col.g, col.b); }
+  const g = new T.BufferGeometry(); for (const [k, a] of [['position', p], ['normal', n], ['color', c]]) g.setAttribute(k, new T.Float32BufferAttribute(a, 3)); return g;
+}
+const box = (w, h, d, x = 0, y = 0, z = 0) => new T.BoxGeometry(w, h, d).translate(x, y, z);
+// (z, y) の側面形を幅 w に押し出す
+function profile(pts, w, bev = .07) {
+  const s = new T.Shape(pts.map(([z, y]) => new T.Vector2(z, y)));
+  return new T.ExtrudeGeometry(s, { depth: w - bev * 2, bevelEnabled: bev > 0, bevelThickness: bev, bevelSize: bev, bevelSegments: 2, steps: 1 }).translate(0, 0, -w / 2 + bev).rotateY(-Math.PI / 2);
+}
+
+/* ---------- 車種 ---------- */
+export const TYPES = {
+  compact: { name: 'ハマグリ', L: 3.7, W: 1.7, max: 29, acc: 10, grip: 7.5, mass: 1, wr: .32, axle: 1.18, colors: ['#e8b23a', '#7fc4bd', '#f0ead8', '#d9674a', '#a9c46c'],
+    body: [[-1.75, .32], [-1.8, .85], [-1.6, 1], [.75, 1], [1.65, .82], [1.78, .6], [1.72, .32]], cab: [[-1.62, .95], [-1.35, 1.58], [.25, 1.62], [.95, .95]] },
+  sedan: { name: 'ミナモ', L: 4.5, W: 1.82, max: 35, acc: 11, grip: 7.5, mass: 1.25, wr: .34, axle: 1.42, colors: ['#eceae4', '#39474f', '#8f2f2b', '#2d5f7d', '#b8bcb9', '#54664f'],
+    body: [[-2.15, .32], [-2.2, .82], [-2.05, 1], [-1, 1.02], [.9, .98], [2.05, .8], [2.2, .6], [2.14, .32]], cab: [[-1.5, .96], [-.85, 1.48], [.35, 1.5], [1.15, .95]] },
+  taxi: { name: 'ミナモ・タクシー', L: 4.5, W: 1.82, max: 36, acc: 12, grip: 8, mass: 1.25, wr: .34, axle: 1.42, colors: ['#f2b632'], sign: '#fff3c4', like: 'sedan' },
+  sport: { name: 'トビウオ', L: 4.4, W: 1.92, max: 50, acc: 18, grip: 8.5, mass: 1.15, wr: .36, axle: 1.36, colors: ['#e2452c', '#17a2a8', '#f4c430', '#f2efe9'],
+    body: [[-2.1, .28], [-2.18, .78], [-2, .98], [-1.1, .96], [.6, .84], [1.9, .6], [2.16, .42], [2.1, .28]], cab: [[-1.45, .92], [-.75, 1.22], [-.05, 1.24], [.95, .8]], spoiler: 1 },
+  truck: { name: 'ヤドカリ', L: 4.1, W: 1.72, max: 27, acc: 9, grip: 7, mass: 1.4, wr: .32, axle: 1.25, colors: ['#f3f1ea', '#8fb3c1', '#5d7d52'],
+    body: [[-2, .42], [-2, .72], [.75, .72], [.85, 1.05], [1.8, 1], [1.95, .7], [1.92, .36]], cab: [[.62, .9], [.62, 1.78], [1.32, 1.8], [1.82, 1]], bed: 1 },
+  guard: { name: '警備車シャチ', L: 4.6, W: 1.88, max: 43, acc: 15, grip: 8.5, mass: 1.5, wr: .36, axle: 1.42, colors: ['#f4f4f0'], stripe: '#ef6c2f', bar: 1, like: 'sedan' },
+  scooter: { name: '出前号', L: 1.9, W: .7, max: 32, acc: 13, grip: 9, mass: .45, wr: .3, axle: .66, colors: ['#1f9aa3', '#d8432f', '#f0ead8'], two: 1 },
+  jet: { name: 'アメンボ', L: 2.9, W: 1.1, max: 33, acc: 14, grip: 2.6, mass: .6, wr: 0, axle: 0, colors: ['#f2b632', '#e2452c', '#f0ead8'], boat: 1, two: 1 },
+};
+for (const k in TYPES) { const t = TYPES[k]; t.key = k; if (t.like) { t.body = TYPES[t.like].body; t.cab = TYPES[t.like].cab; } }
+function carGeo(t) {
+  const paint = [], trim = [], lamp = [], L = t.L / 2, W = t.W;
+  if (t.key === 'scooter') {
+    paint.push([profile([[-.85, .5], [-.8, .78], [-.1, .8], [0, .42], [.35, .36], [.5, .95], [.62, .98], [.7, .4], [.3, .24], [-.2, .24]], .34, .05), '#fff'], [box(.2, .06, .5, 0, .64, .72), '#fff']);
+    trim.push([box(.3, .1, .72, 0, .84, -.42), '#33291f'], [box(.72, .05, .05, 0, 1.12, .48), '#333'], [box(.46, .42, .46, 0, 1.08, -.98), '#f0ead8'], [box(.47, .1, .47, 0, 1.1, -.98), '#d8432f']); lamp.push([box(.18, .14, .06, 0, .92, .68), '#fff1c9'], [box(.2, .08, .05, 0, .66, -.9), '#ff4a35']);
+  } else if (t.boat) {
+    paint.push([profile([[-1.35, .02], [-1.4, .4], [-.2, .5], [.5, .72], [1.45, .42], [1.1, .02]], .95, .12), '#fff']); trim.push([box(.42, .2, 1.2, 0, .62, -.55), '#2b3a40'], [box(.8, .05, .05, 0, .98, .3), '#333'], [box(.1, .4, .1, 0, .8, .38), '#333'], [box(1.02, .08, 2.3, 0, .2, -.1), '#1c6f78']); lamp.push([box(.3, .08, .05, 0, .5, 1.3), '#fff1c9']);
+  } else {
+    paint.push([profile(t.body, W, .08), '#fff']); const c = t.cab, zs = c.map(p => p[0]), yt = Math.max(...c.map(p => p[1]));
+    trim.push([profile(c, W - .24, .06), '#22343c']); const tp = c.filter(p => p[1] > yt - .1).map(p => p[0]), a = Math.min(...tp), b = Math.max(...tp);
+    paint.push([box(W - .3, .07, b - a + .08, 0, yt + .05, (a + b) / 2), '#fff']);
+    for (const s of [-1, 1]) { const x = s * (W / 2 - .12); for (const [i, j] of [[0, 1], [c.length - 2, c.length - 1]]) { const [z0, y0] = c[i], [z1, y1] = c[j], l = Math.hypot(z1 - z0, y1 - y0); paint.push([box(.07, l, .1).rotateX(Math.atan2(z1 - z0, y1 - y0)).translate(x * .985, (y0 + y1) / 2, (z0 + z1) / 2), '#fff']); }
+      if (!t.bed) paint.push([box(.05, yt - .92, .09, x * .99, (yt + .95) / 2, (a + b) / 2 - .05), '#fff']);
+      trim.push([box(.16, .12, .2, s * (W / 2 + .06), .98, zs[zs.length - 1] - .25), '#2b3236']);
+      lamp.push([box(.36, .13, .1, s * (W / 2 - .3), t.key === 'sport' ? .46 : .66, L - .01), '#fff1c9'], [box(.36, .13, .1, s * (W / 2 - .28), t.bed ? .56 : .76, -L - .02), '#ff4a35']); }
+    trim.push([box(W * .96, .2, t.L * .97, 0, .34, 0), '#23282b'], [box(W * .5, .16, .06, 0, .5, L), '#2b3236'], [box(.36, .16, .05, 0, .5, -L), '#f4f2ea']);
+    if (t.bed) { for (const s of [-1, 1]) paint.push([box(.06, .3, 2.6, s * (W / 2 - .06), .88, -.7), '#fff']); paint.push([box(W, .3, .06, 0, .88, -2), '#fff']); trim.push([box(1, .5, .8, 0, 1, -.4), '#b98a55'], [box(.7, .4, .7, .2, .95, -1.4), '#a37745']); }
+    if (t.spoiler) paint.push([box(W * .9, .05, .3, 0, 1.18, -1.95), '#fff'], [box(.06, .2, .1, .6, 1.07, -1.95), '#fff'], [box(.06, .2, .1, -.6, 1.07, -1.95), '#fff']);
+    if (t.stripe) trim.push([box(W + .02, .14, t.L * .8, 0, .72, 0), t.stripe]);
+    if (t.sign) lamp.push([box(.6, .2, .22, 0, 1.68, -.2), t.sign]);
+    if (t.bar) { lamp.push([box(.5, .14, .24, .36, 1.62, -.2), '#ff7a2f'], [box(.5, .14, .24, -.36, 1.62, -.2), '#45d6ff']); }
+  }
+  return [merge(paint), trim.length ? merge(trim) : null, merge(lamp)];
+}
+
+const m = new T.Matrix4(), m2 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(0, 0, 0, 'YXZ'), p3 = V(), s3 = V(1, 1, 1);
+const CAP = 24, ZERO = new T.Matrix4().makeScale(0, 0, 0);
+export class Fleet {
+  constructor(scene) {
+    this.cars = []; this.sets = {};
+    const paint = new T.MeshStandardMaterial({ roughness: .32, metalness: .15 }), trim = new T.MeshStandardMaterial({ vertexColors: true, roughness: .3, metalness: .1 }), lamp = new T.MeshBasicMaterial({ vertexColors: true });
+    const mk = (g, mat, n, sh) => { const o = new T.InstancedMesh(g, mat, n); o.castShadow = sh; o.receiveShadow = sh; o.frustumCulled = false; o.count = 0; scene.add(o); return o; };
+    for (const k in TYPES) { const [a, b, c] = carGeo(TYPES[k]); this.sets[k] = [mk(a, paint, CAP, true), mk(b, trim, CAP, true), mk(c, lamp, CAP, false)]; this.sets[k][0].setColorAt(0, col.set('#fff')); }
+    const w = merge([[new T.CylinderGeometry(1, 1, .7, 16).rotateZ(Math.PI / 2), '#1d2022'], [new T.CylinderGeometry(.58, .58, .74, 10).rotateZ(Math.PI / 2), '#b9bfc0'], [box(.76, .16, .9), '#6b7376']]);
+    this.wheels = mk(w, new T.MeshStandardMaterial({ vertexColors: true, roughness: .8 }), 320, true);
+    const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 128, 0, 0); gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(20, 128); g.lineTo(0, 0); g.lineTo(64, 0); g.lineTo(44, 128); g.fill();
+    this.glowMat = new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), color: '#ffe6b0', transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
+    this.glow = mk(new T.PlaneGeometry(5, 13).rotateX(-Math.PI / 2).rotateY(Math.PI).translate(0, .1, 8.6), this.glowMat, 100, false);
+  }
+  spawn(type, x, z, h, mode = 'parked', o = {}) {
+    if (this.cars.filter(c => c.type.key === type).length >= CAP) return null;
+    const t = TYPES[type], c = { type: t, x, z, y: 0, h, vx: 0, vz: 0, vy: 0, mode, col: pick(t.colors), hp: 100, pitch: 0, roll: 0, lean: 0, spin: 0, steer: 0, stall: 0, air: 0, ctl: { throttle: 0, steer: 0, hand: 0 }, stuck: 0, rev: 0, crew: 1, t: 0, ...o };
+    c.y = heightAt(x, z, 0); this.cars.push(c); return c;
+  }
+  remove(c) { const i = this.cars.indexOf(c); if (i >= 0) this.cars.splice(i, 1); c.gone = true; }
+  render(night, time) {
+    const n = {}; let w = 0, gl = 0; this.glowMat.opacity = night * .5;
+    for (const c of this.cars) {
+      const t = c.type, set = this.sets[t.key], i = n[t.key] = (n[t.key] ?? -1) + 1;
+      e.set(c.pitch, c.h, c.roll + c.lean); q.setFromEuler(e); m.compose(p3.set(c.x, c.y, c.z), q, s3); for (const o of set) o.setMatrixAt(i, m);
+      col.set(c.col); if (c.hp < 45) col.multiplyScalar(.55 + c.hp / 100); set[0].setColorAt(i, col);
+      if (t.wr) for (const zz of [1, -1]) for (const xx of t.two ? [0] : [1, -1]) {
+        e.set(c.spin, zz > 0 ? -c.steer * .5 : 0, 0); q.setFromEuler(e); m2.compose(p3.set(xx * (t.W / 2 - .13), t.wr, zz * t.axle), q, V(t.two ? .2 : .32, t.wr, t.wr)); this.wheels.setMatrixAt(w++, m2.premultiply(m));
+      }
+      if (!t.boat && c.mode !== 'parked' && c.hp > 0) { const on = c.y > -.5; this.glow.setMatrixAt(gl++, on ? m : ZERO); }
+    }
+    for (const k in this.sets) for (const o of this.sets[k]) { o.count = (n[k] ?? -1) + 1; o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true; }
+    this.wheels.count = w; this.wheels.instanceMatrix.needsUpdate = true; this.glow.count = gl; this.glow.instanceMatrix.needsUpdate = true;
+  }
+}
+
+/* ---------- 車の物理 ---------- */
+const OUT = {}, pt = { x: 0, z: 0 };
+export function stepCar(c, dt, g) {
+  const t = c.type, u = c.ctl, sn = Math.sin(c.h), cs = Math.cos(c.h); let vf = c.vx * sn + c.vz * cs, vl = c.vx * cs - c.vz * sn;
+  c.stall = Math.max(0, c.stall - dt); const ground = heightAt(c.x, c.z, c.y), depth = g.tide - c.y, dead = c.hp <= 0 || c.stall > 0;
+  let max = t.max, acc = t.acc, grip = u.hand ? 1.3 : t.grip, th = dead ? 0 : u.throttle;
+  const floating = t.boat && g.tide - ground > .3;
+  if (t.boat) { if (!floating) { max = 2; grip = 8; } } else {
+    if (depth > .45) { max *= .3; acc *= .6; vf *= Math.exp(-1.6 * dt); } if (depth > 1.25) { th = 0; vf *= Math.exp(-2 * dt); if (!c.flood) { c.flood = 1; } } else if (depth < .3) c.flood = 0;
+    if (ground < -.05 && depth <= .45) { max *= .85; grip *= .55; } }
+  const grounded = c.air <= 0;
+  if (grounded) {
+    if (th > 0) vf += th * acc * Math.max(0, 1 - vf / max) * (vf < 0 ? 2.4 : 1) * dt * 1.25; else if (th < 0) vf += th * (vf > .5 ? 25 : 9 * Math.max(0, 1 + vf / 9)) * dt; else vf *= Math.exp(-.45 * dt);
+    if (u.hand && !t.boat) vf *= Math.exp(-.9 * dt); if (vf > max) vf = lerp(vf, max, 1 - Math.exp(-1.5 * dt));
+    if (Math.abs(vf) < .15 && !th) vf = 0; vl *= Math.exp(-grip * dt);
+  }
+  c.steer = lerp(c.steer, u.steer, 1 - Math.exp(-9 * dt)); const av = Math.abs(vf);
+  const turn = c.steer * clamp(vf / 7, -1, 1) * 2.5 / (1 + av / 26) * (u.hand ? 1.45 : 1) * (grounded ? 1 : .25); c.h -= turn * dt; c.slip = Math.abs(vl); c.vf = vf;
+  c.vx = vf * sn + vl * cs; c.vz = vf * cs - vl * sn;
+  // 段差は壁として扱う
+  const ox = c.x, oz = c.z; c.x += c.vx * dt; c.z += c.vz * dt; const sp = Math.hypot(c.vx, c.vz) || 1, tip = t.L * .45;
+  const ng = heightAt(c.x, c.z, c.y), tg = heightAt(c.x + c.vx / sp * tip, c.z + c.vz / sp * tip, c.y);
+  if (ng - c.y > .75 || tg - c.y > 1.2) { c.x = ox; c.z = oz; g.crash?.(c, sp); c.vx *= -.3; c.vz *= -.3; }
+  const sd = shoreDist(c.x, c.z); if (sd > 150) { const k = (sd - 150) * 1.5 * dt; c.vx -= Math.sign(c.x) * k * (Math.abs(c.x) > EDGE ? 1 : 0); c.vz -= Math.sign(c.z) * k * (Math.abs(c.z) > EDGE ? 1 : 0); }
+  // 上下
+  const gr = heightAt(c.x, c.z, c.y), base = floating ? Math.max(gr, g.tide - .12 + Math.sin(g.time * 2 + c.x) * .06) : gr;
+  if (c.air <= 0) { const dy = base - c.y; if (dy < -.32 || (c.vy > 2.2 && dy < .02)) c.air = .001; else { c.vy = floating || t.boat ? 0 : clamp(dy / dt, -9, 12); c.y = base; } }
+  if (c.air > 0) { c.air += dt; c.vy -= 15 * dt; c.y += c.vy * dt; if (c.y <= base) { c.y = base; if (c.vy < -9) g.crash?.(c, -c.vy * .9, true); g.land?.(c, c.air); c.air = 0; c.vy = 0; } }
+  // 建物・小物
+  let hit = 0; for (const k of [.3, -.3]) {
+    pt.x = c.x + Math.sin(c.h) * t.L * k; pt.z = c.z + Math.cos(c.h) * t.L * k; const x = pt.x, z = pt.z;
+    if (pushOut(pt, t.W * .56, c.y, OUT)) { c.x += pt.x - x; c.z += pt.z - z; const vn = c.vx * OUT.nx + c.vz * OUT.nz; if (vn < 0) { c.vx -= OUT.nx * vn * 1.3; c.vz -= OUT.nz * vn * 1.3; hit = Math.max(hit, -vn); const side = OUT.nx * Math.cos(c.h) - OUT.nz * Math.sin(c.h); c.h += side * Math.sign(k) * Math.min(-vn, 12) * .012; } }
+  }
+  if (hit > 3) g.crash?.(c, hit);
+  // 見た目の傾き
+  const f = heightAt(c.x + Math.sin(c.h) * 1.3, c.z + Math.cos(c.h) * 1.3, c.y + .3), b = heightAt(c.x - Math.sin(c.h) * 1.3, c.z - Math.cos(c.h) * 1.3, c.y + .3);
+  const tp = c.air > 0 ? clamp(-c.vy * .035, -.35, .35) : floating ? -clamp(vf * .006, 0, .2) : Math.abs(f - b) < 2 ? -Math.atan2(f - b, 2.6) : 0; c.pitch = lerp(c.pitch, tp + clamp(-th * .015, -.02, .03), 1 - Math.exp(-10 * dt));
+  c.lean = lerp(c.lean, t.two ? c.steer * clamp(av / 18, 0, 1) * .45 : -c.steer * clamp(av / 25, 0, 1) * .05, 1 - Math.exp(-8 * dt)); if (t.wr) c.spin += vf * dt / t.wr;
+}
+export function carPairs(cars, g) {
+  for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
+    const a = cars[i], b = cars[j]; if (Math.abs(a.x - b.x) > 6 || Math.abs(a.z - b.z) > 6 || Math.abs(a.y - b.y) > 1.6 || a.mode === 'parked' && b.mode === 'parked') continue;
+    for (const ka of [.28, -.28]) for (const kb of [.28, -.28]) {
+      const dx = b.x + Math.sin(b.h) * b.type.L * kb - a.x - Math.sin(a.h) * a.type.L * ka, dz = b.z + Math.cos(b.h) * b.type.L * kb - a.z - Math.cos(a.h) * a.type.L * ka, r = (a.type.W + b.type.W) * .54, d = Math.hypot(dx, dz); if (d >= r || d < 1e-4) continue;
+      const nx = dx / d, nz = dz / d, ma = a.type.mass, mb = b.type.mass, w = mb / (ma + mb), o = r - d; a.x -= nx * o * w; a.z -= nz * o * w; b.x += nx * o * (1 - w); b.z += nz * o * (1 - w);
+      const vn = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz; if (vn >= 0) continue; const J = -vn * 1.35; a.vx -= nx * J * w; a.vz -= nz * J * w; b.vx += nx * J * (1 - w); b.vz += nz * J * (1 - w);
+      if (-vn > 1.5) { for (const c of [a, b]) if (c.mode === 'traffic' || c.mode === 'parked') { c.wasDriven = c.mode === 'traffic'; c.mode = 'loose'; c.t = 0; } a.h += (Math.random() - .5) * -vn * .02; b.h += (Math.random() - .5) * -vn * .02; g.bump?.(a, b, -vn); }
+    }
+  }
+}
+
+/* ---------- 交通 (左側通行) ---------- */
+const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]], LANE = 3.3, IN = 10;
+const ok = (i, j) => i >= 0 && j >= 0 && i <= N && j <= N;
+export function placeTraffic(c, i, j, d, s) { c.i = i; c.j = j; c.d = d; c.s = s; c.v = 8; c.turn = null; c.cruise = 9 + Math.random() * 5; lanePos(c); c.y = 0; }
+function lanePos(c) { const [dx, dz] = DIRS[c.d]; c.x = line(c.i) + dx * c.s + dz * LANE; c.z = line(c.j) + dz * c.s - dx * LANE; c.h = Math.atan2(dx, dz); }
+export function randomLane(px, pz, r0, r1) {
+  for (let k = 0; k < 14; k++) { const i = Math.random() * (N + 1) | 0, j = Math.random() * (N + 1) | 0, d = Math.random() * 4 | 0; if (!ok(i + DIRS[d][0], j + DIRS[d][1])) continue; const s = IN + Math.random() * (P - 26), x = line(i) + DIRS[d][0] * s, z = line(j) + DIRS[d][1] * s, D = Math.hypot(x - px, z - pz); if (D > r0 && D < r1) return { i, j, d, s, x, z }; } return null;
+}
+export function stepTraffic(c, dt, g) {
+  c.stall = Math.max(0, c.stall - dt); const fx = Math.sin(c.h), fz = Math.cos(c.h); let want = c.turn ? 6 : c.cruise, blockedBy = null;
+  const see = (x, z, r, y) => { if (Math.abs(y - c.y) > 2) return; const dx = x - c.x, dz = z - c.z, a = dx * fx + dz * fz, b = Math.abs(dx * fz - dz * fx); if (a > 0 && a < 7 + c.v * .9 && b < r) { const w = Math.max(0, (a - 5.2) * 1.2); if (w < want) { want = w; blockedBy = 1; } } };
+  for (const o of g.cars) if (o !== c && Math.abs(o.x - c.x) < 22 && Math.abs(o.z - c.z) < 22) see(o.x, o.z, 1.7, o.y); if (!g.player.car) see(g.player.x, g.player.z, 1.5, g.player.y); for (const h of g.peds) if (Math.abs(h.x - c.x) < 14 && Math.abs(h.z - c.z) < 14) see(h.x, h.z, 1.3, h.y);
+  const [dx, dz] = DIRS[c.d], ni = c.i + dx, nj = c.j + dz; if (!c.turn && c.s > P - 34) { const rem = P - 13.5 - c.s; if (rem > -1 && !g.world.green(ni, nj, dx ? 1 : 0, g.time)) want = Math.min(want, Math.max(0, rem * .9)); }
+  if (c.stall) want = 0; c.v += clamp(want - c.v, -16 * dt, 5 * dt); if (blockedBy && c.v < .5) { c.wait = (c.wait || 0) + dt; if (c.wait > 4) { c.wait = -3; g.honk?.(c); } } else c.wait = 0;
+  const x0 = c.x, z0 = c.z;
+  if (c.turn) { const t = c.turn; t.t = Math.min(1, t.t + c.v * dt / t.len); const a = 1 - t.t, b = t.t; c.x = a * a * t.p[0] + 2 * a * b * t.p[2] + b * b * t.p[4]; c.z = a * a * t.p[1] + 2 * a * b * t.p[3] + b * b * t.p[5]; const tx = a * (t.p[2] - t.p[0]) + b * (t.p[4] - t.p[2]), tz = a * (t.p[3] - t.p[1]) + b * (t.p[5] - t.p[3]); c.steer = clamp(-angDiff(Math.atan2(tx, tz), c.h) * 8, -1, 1); c.h = Math.atan2(tx, tz); if (t.t >= 1) { c.i = t.i; c.j = t.j; c.d = t.d; c.s = IN; c.turn = null; } }
+  else { c.steer = 0; c.s += c.v * dt; lanePos(c); if (c.s >= P - IN) {
+    const opts = [0, 1, 3].map(k => (c.d + k) % 4).filter(d => ok(ni + DIRS[d][0], nj + DIRS[d][1])), d = opts.length ? pick(opts.concat(opts.filter(o => o === c.d))) : (c.d + 2) % 4, [ex, ez] = DIRS[d], X = line(ni), Z = line(nj);
+    const p = [c.x, c.z, 0, 0, X + ex * IN + ez * LANE, Z + ez * IN - ex * LANE]; if (d === c.d) { p[2] = (p[0] + p[4]) / 2; p[3] = (p[1] + p[5]) / 2; } else { p[2] = X + dz * LANE + ez * LANE; p[3] = Z - dx * LANE - ex * LANE; } c.turn = { p, t: 0, i: ni, j: nj, d, len: Math.hypot(p[4] - p[0], p[5] - p[1]) * 1.1 }; } }
+  c.vx = (c.x - x0) / dt; c.vz = (c.z - z0) / dt; c.y = heightAt(c.x, c.z, 0); c.vf = c.v; c.spin += c.v * dt / c.type.wr;
+}
+
+/* ---------- 目的地へ走る AI (警備車・レース相手) ---------- */
+export const node = v => clamp(Math.round(v / P + N / 2), 0, N);
+export function driveTo(c, tx, tz, dt, speed = 1, direct = 45) {
+  const D = Math.hypot(tx - c.x, tz - c.z); let gx = tx, gz = tz;
+  const onRoad = Math.abs(c.x - line(node(c.x))) < 9 || Math.abs(c.z - line(node(c.z))) < 9, same = Math.min(Math.abs(tx - c.x), Math.abs(tz - c.z)) < 7;
+  if (D > 14 && !(same && onRoad && D < 90) && D > (direct > 20 ? 16 : 14)) {
+    const bi = node(tx), bj = node(tz); if (!c.wp) c.wp = [node(c.x + Math.sin(c.h) * 14), node(c.z + Math.cos(c.h) * 14)];
+    const [i, j] = c.wp; if (Math.hypot(line(i) - c.x, line(j) - c.z) < 13) { const di = bi - i, dj = bj - j; if (di || dj) c.wp = (Math.abs(line(bi) - line(i)) >= Math.abs(line(bj) - line(j))) ? [i + Math.sign(di), j] : [i, j + Math.sign(dj)]; else c.wp = null; }
+    if (c.wp) { gx = line(c.wp[0]); gz = line(c.wp[1]); }
+  } else c.wp = null;
+  const a = angDiff(Math.atan2(gx - c.x, gz - c.z), c.h), u = c.ctl, gd = Math.hypot(gx - c.x, gz - c.z), vf = c.vf || 0; u.hand = 0;
+  if (c.rev > 0) { c.rev -= dt; u.throttle = -1; u.steer = clamp(a * 2, -1, 1); return D; }
+  u.steer = clamp(-a * 2.2, -1, 1); const lim = c.type.max * speed * (Math.abs(a) > .5 ? .3 : 1), corner = c.wp ? 13 + Math.max(0, gd - 14) * .75 : 60; u.throttle = vf < Math.min(lim, corner) ? 1 : vf > Math.min(lim, corner) + 3 ? -.9 : 0;
+  c.stuck = Math.abs(vf) < 1.2 && u.throttle > 0 && !c.stall ? c.stuck + dt : 0; if (c.stuck > 1.1) { c.stuck = 0; c.rev = 1.1; c.wp = null; } return D;
+}
+
+/* ---------- 人物 ---------- */
+const cap = (r, l, y) => new T.CapsuleGeometry(r, l, 4, 8).translate(0, y, 0);
+const PARTS = {
+  torso: [new T.CapsuleGeometry(.19, .3, 4, 10).scale(1.12, 1, .78).translate(0, .29, 0), 1, 'top'], hips: [new T.CapsuleGeometry(.17, .08, 4, 10).scale(1.08, 1, .8), 1, 'bot'],
+  head: [new T.SphereGeometry(.155, 14, 12).scale(.95, 1.12, 1).translate(0, .16, 0), 1, 'skin'], nose: [merge([[new T.SphereGeometry(.03, 6, 5).translate(0, .14, .155), '#fff']]), 1, 'skin'],
+  eyes: [merge([[box(.03, .045, .02, .055, .18, .143), '#fff'], [box(.03, .045, .02, -.055, .18, .143), '#fff']]), 1, 'eye'],
+  hair: [new T.SphereGeometry(.172, 14, 10, 0, 6.3, 0, 1.75).scale(1, 1.08, 1.05).rotateX(-.42).translate(0, .185, -.012), 1, 'hair'], bun: [new T.SphereGeometry(.085, 10, 8).translate(0, .3, -.15), 1, 'bun'],
+  hat: [merge([[new T.CylinderGeometry(.17, .18, .1, 14).translate(0, .29, 0), '#fff'], [box(.24, .02, .14, 0, .25, .2), '#fff']]), 1, 'hat'], bag: [new T.BoxGeometry(.4, .44, .24).translate(0, .32, -.27), 1, 'bag'],
+  uarm: [cap(.058, .2, -.13), 2, 'top'], larm: [cap(.045, .2, -.13), 2, 'skin'], uleg: [cap(.082, .28, -.2), 2, 'bot'], lleg: [cap(.062, .28, -.2), 2, 'bot'], shoe: [new T.SphereGeometry(.085, 8, 6).scale(.9, .75, 1.6).translate(0, -.41, .045), 2, 'shoe'],
+};
+const HCAP = 64, J = {}; { const mk = (n, par, x, y, z) => { const o = new T.Object3D(); o.position.set(x, y, z); par?.add(o); return J[n] = o; }; const r = mk('root', null, 0, 0, 0), b = mk('body', r, 0, .86, 0); r.rotation.order = 'YXZ'; mk('spine', b, 0, .08, 0); mk('head', J.spine, 0, .56, 0); for (const [s, x] of [['0', 1], ['1', -1]]) { mk('ua' + s, J.spine, x * .255, .47, 0); mk('la' + s, J['ua' + s], 0, -.27, 0); mk('ul' + s, b, x * .1, -.04, 0); mk('ll' + s, J['ul' + s], 0, -.4, 0); } }
+const AT = { torso: 'spine', hips: 'body', head: 'head', nose: 'head', eyes: 'head', hair: 'head', bun: 'head', hat: 'head', bag: 'spine', uarm: 'ua', larm: 'la', uleg: 'ul', lleg: 'll', shoe: 'll' };
+const SKIN = ['#f2cfae', '#e3b08a', '#c98f66', '#8f5f41', '#f5d9bf'], HAIR = ['#2a211d', '#4a3426', '#7d5230', '#b9b4aa', '#c96b3c', '#1d2430'], TOP = ['#d8432f', '#f0ead8', '#2d5f7d', '#e8b23a', '#7fc4bd', '#54664f', '#c77f9a', '#39474f', '#ef9a5c'], BOT = ['#2f3a48', '#5a4a3c', '#8a8f8c', '#c9b892', '#3d4f45'];
+export const LOOKS = {
+  player: { skin: '#eebf97', hair: '#2a2523', top: '#1f9aa3', bot: '#2f3340', shoe: '#f0ead8', bag: '#f2b632', bun: '#2a2523', eye: '#241c1a' },
+  guard: () => ({ skin: pick(SKIN), hair: pick(HAIR), top: '#f4f4f0', bot: '#37424a', shoe: '#23282b', hat: '#ef6c2f', eye: '#241c1a' }),
+  ped: () => { const hair = pick(HAIR); return { skin: pick(SKIN), hair, top: pick(TOP), bot: pick(BOT), shoe: pick(['#23282b', '#f0ead8', '#8f4a37']), eye: '#241c1a', bun: Math.random() < .35 ? hair : null, hat: Math.random() < .18 ? pick(TOP) : null, bag: Math.random() < .15 ? pick(TOP) : null }; },
+};
+export class Crowd {
+  constructor(scene) { this.m = {}; const mat = new T.MeshStandardMaterial({ roughness: .75 }); for (const k in PARTS) { const o = new T.InstancedMesh(PARTS[k][0], mat, HCAP * PARTS[k][1]); o.castShadow = k !== 'eyes' && k !== 'nose'; o.frustumCulled = false; o.count = 0; this.m[k] = o; scene.add(o); } }
+  // h: {x,y,z,h,look,pose,ph(歩行位相),v,down,scale}
+  render(list) {
+    const n = Math.min(list.length, HCAP);
+    for (let i = 0; i < n; i++) {
+      const a = list[i], run = clamp((a.v || 0) / 6, 0, 1), sw = Math.sin(a.ph || 0) * (a.v > .2 ? lerp(.35, .95, run) : 0); J.root.position.set(a.x, a.y, a.z); J.root.rotation.set(0, a.h, a.roll || 0); J.root.scale.setScalar(a.scale || 1); J.body.position.y = .86 + Math.abs(Math.cos(a.ph || 0)) * .05 * run; J.body.rotation.set(run * .16, 0, 0); J.spine.rotation.set(0, sw * .2, 0); J.head.rotation.set(-run * .1, -sw * .15, 0);
+      for (const s of [0, 1]) { const k = s ? -1 : 1, w = sw * k; J['ul' + s].rotation.set(-w, 0, 0); J['ll' + s].rotation.set(a.v > .2 ? Math.max(0, w * 1.1 + .25) * (.4 + run) + run * .2 : 0, 0, 0); J['ua' + s].rotation.set(w * .9, 0, k * .1); J['la' + s].rotation.set(-.15 - run * 1.2, 0, 0); }
+      if (a.pose === 'ride') { J.body.position.y = .74; J.body.rotation.x = .12; for (const s of [0, 1]) { const k = s ? -1 : 1; J['ul' + s].rotation.set(-1.25, 0, k * .22); J['ll' + s].rotation.x = 1.15; J['ua' + s].rotation.set(-1.05, 0, k * .12); J['la' + s].rotation.x = -.35; } }
+      else if (a.pose === 'swim') { J.body.rotation.x = 1.25; J.body.position.y = 1.02; J.head.rotation.x = -1; for (const s of [0, 1]) { const w = Math.sin((a.ph || 0) + s * 3.14); J['ua' + s].rotation.set(-1.6 + w * 1.2, 0, 0); J['ul' + s].rotation.x = w * .4; J['ll' + s].rotation.x = .2; } }
+      else if (a.pose === 'air') { for (const s of [0, 1]) { J['ua' + s].rotation.set(-.6, 0, (s ? -1 : 1) * .9); J['ul' + s].rotation.x = s ? -.9 : .2; J['ll' + s].rotation.x = .8; } }
+      else if (a.pose === 'aim') { J.ua1.rotation.set(-1.5, 0, 0); J.la1.rotation.x = -.05; }
+      else if (a.pose === 'wave') { J.ua1.rotation.set(-2.7, 0, -.3 + Math.sin((a.ph2 || 0) * 6) * .3); }
+      if (a.down) { J.body.position.y = lerp(.86, .2, a.down); J.body.rotation.x = -1.5 * a.down; for (const s of [0, 1]) { J['ua' + s].rotation.set(-.4, 0, (s ? -1 : 1) * 1.2 * a.down); J['ul' + s].rotation.x = -.3; J['ll' + s].rotation.x = .5; } }
+      J.root.updateMatrixWorld(true);
+      for (const k in PARTS) { const c = a.look[PARTS[k][2]]; if (PARTS[k][1] === 1) { this.m[k].setMatrixAt(i, c ? J[AT[k]].matrixWorld : ZERO); if (c) this.m[k].setColorAt(i, col.set(c)); } else for (const s of [0, 1]) { this.m[k].setMatrixAt(i * 2 + s, J[AT[k] + s].matrixWorld); this.m[k].setColorAt(i * 2 + s, col.set(c)); } }
+    }
+    for (const k in PARTS) { const o = this.m[k]; o.count = n * PARTS[k][1]; o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true; }
+  }
+}
+// 歩道 (街区の外周) を回る歩行者
+const SIDE = P - 16 - 4;
+export function sidewalk(c, r, s) { const x0 = line(c) + 10, z0 = line(r) + 10; s = ((s % (SIDE * 4)) + SIDE * 4) % (SIDE * 4); const k = s / SIDE | 0, t = s - k * SIDE; return k === 0 ? [x0 + t, z0, Math.PI / 2] : k === 1 ? [x0 + SIDE, z0 + t, 0] : k === 2 ? [x0 + SIDE - t, z0 + SIDE, -Math.PI / 2] : [x0, z0 + SIDE - t, Math.PI]; }
+export function spawnPed(px, pz, r0, r1) {
+  for (let k = 0; k < 12; k++) { const c = Math.random() * N | 0, r = Math.random() * N | 0; if (c === 4) continue; const s = Math.random() * SIDE * 4, [x, z, h] = sidewalk(c, r, s), D = Math.hypot(x - px, z - pz); if (D < r0 || D > r1) continue; const dir = Math.random() < .5 ? 1 : -1; return { x, z, y: .12, h, c, r, s, dir, off: Math.random() * 2.4 - 1.4, v: 0, pace: 1.1 + Math.random() * .8, ph: Math.random() * 6, look: LOOKS.ped(), mode: 'walk', t: 0, vx: 0, vz: 0, vy: 0, down: 0, scale: .92 + Math.random() * .14 }; } return null;
+}
+export function knock(p, vx, vz) { p.mode = 'fly'; p.vx = vx; p.vz = vz; p.vy = Math.min(7, 2.5 + Math.hypot(vx, vz) * .2); p.t = 0; }
+export function stepPed(p, dt, g) {
+  p.ph += p.v * dt * (p.v > 3 ? 2.1 : 3.4); p.t += dt;
+  if (p.mode === 'walk') {
+    p.s += p.dir * p.pace * dt; const [x, z, h] = sidewalk(p.c, p.r, p.s), H = p.dir > 0 ? h : h + Math.PI, nx = Math.cos(h), nz = -Math.sin(h); const tx = x + nx * p.off, tz = z + nz * p.off; p.x = lerp(p.x, tx, 1 - Math.exp(-3 * dt)); p.z = lerp(p.z, tz, 1 - Math.exp(-3 * dt)); p.h += angDiff(H, p.h) * (1 - Math.exp(-6 * dt)); p.v = p.pace;
+    for (const c of g.cars) { if (c.mode === 'parked' || Math.abs(c.x - p.x) > 12 || Math.abs(c.z - p.z) > 12) continue; const s = Math.hypot(c.vx, c.vz), inB = heightAt(c.x, c.z, c.y) > .1; if (s > 6 && inB) scare(p, c.x, c.z); }
+  } else if (p.mode === 'flee' || p.mode === 'chase') {
+    if (p.mode === 'chase') { const a = Math.atan2(g.player.x - p.x, g.player.z - p.z); p.h += angDiff(a, p.h) * (1 - Math.exp(-8 * dt)); p.v = lerp(p.v, 6.1, 1 - Math.exp(-3 * dt)); } else { p.v = lerp(p.v, 5, 1 - Math.exp(-5 * dt)); if (p.t > 6) { p.mode = 'stand'; p.t = 0; } }
+    const ox = p.x, oz = p.z; p.x += Math.sin(p.h) * p.v * dt; p.z += Math.cos(p.h) * p.v * dt; if (heightAt(p.x, p.z, p.y) - p.y > .7) { p.x = ox; p.z = oz; } if (pushOut(p, .3, p.y, OUT) && p.mode === 'flee') p.h += 1.5 * dt * 6; fall(p, dt, g);
+  } else if (p.mode === 'fly') { p.x += p.vx * dt; p.z += p.vz * dt; pushOut(p, .3, p.y, OUT); p.vx *= Math.exp(-1.2 * dt); p.vz *= Math.exp(-1.2 * dt); p.down = Math.min(1, p.down + dt * 6); p.v = 0; fall(p, dt, g); if (p.t > .3 && p.vy === 0) { p.vx *= Math.exp(-6 * dt); p.vz *= Math.exp(-6 * dt); if (p.t > 4) { p.mode = 'rise'; p.t = 0; } } }
+  else if (p.mode === 'rise') { p.down = Math.max(0, p.down - dt * 1.6); if (!p.down) { if (p.guard) p.mode = 'chase'; else scare(p, g.player.x, g.player.z); p.t = 0; } }
+  else { p.v = 0; }
+}
+function fall(p, dt, g) { p.vy -= 18 * dt; p.y += p.vy * dt; const h = Math.max(heightAt(p.x, p.z, p.y), g.tide - 1.2); if (p.y <= h) { p.y = h; p.vy = 0; } }
+export function scare(p, x, z) { if (p.mode !== 'walk' && p.mode !== 'stand' && p.mode !== 'rise') return; p.mode = 'flee'; p.t = 0; p.h = Math.atan2(p.x - x, p.z - z) + (Math.random() - .5) * .8; }
