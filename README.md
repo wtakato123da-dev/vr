@@ -45,7 +45,7 @@ npm start        # http://localhost:8080 (Node.js だけで動く。インスト
 - `src/guide.js` 次の仕事と目的地の案内
 - `src/travel.js` ファストトラベルの行き先と移動
 - `src/tv.js` テレビ局の番組 (クイズ、大追跡、玉合戦、ランキング)、`src/tvset.js` 建物とセット、`src/quizbook.js` クイズの問題
-- `src/trophy.js` トロフィー五十個と、集めた数でもらえる宝
+- `src/trophy.js` トロフィー五十二個と、集めた数でもらえる宝
 - `src/cockpit.js` 一人称の視点 (車内と操縦席の模型、後ろが映る鏡)
 - `src/faces.js` 顔と表情
 - `src/roke.js` テレビ局の依頼 (旅番組のロケ、替え玉出演)
@@ -55,7 +55,8 @@ npm start        # http://localhost:8080 (Node.js だけで動く。インスト
 - `src/inaka.js` 隣町「凪野」の地形・道・道なりに走る AI / `src/village.js` その景色・駅・電車・踏切・住人
 - `src/gym.js` ジムの鍛錬と技の成長 / `src/outdoor.js` 釣り・ダイビング・パラグライダー
 - `src/park.js` 遊園地 (観覧車・大潮コースター・花火)。線路の検査は `node tests/coaster.mjs`
-- `src/missions.js` 物語 5 話と配達の副業。`MISSIONS` に手順を足すと話を増やせる
+- `src/missions.js` 物語 13 話 (終章は結末が二つ) と配達の副業。`MISSIONS` に手順を足すと話を増やせる
+- `src/oldtown.js` 沈んだ町「旧潮時」の地形と家並み、満ちてくる海、碑文、住人
 - `src/main.js` 操作、カメラ、警備隊、毎フレームの処理
 - `src/ui.js` / `src/audio.js` 画面表示 / 効果音とラジオ
 - `src/citypop.js` オリジナル曲3つ(楽譜と音源の合成) / `src/music-worker.js` 裏での合成 / `src/mymusic.js` 自分の音楽ファイル / `src/jukebox.js` 音楽の画面

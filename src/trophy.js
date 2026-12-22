@@ -15,6 +15,7 @@ const best = (s, k) => s.tv?.best?.[k] || 0, medal = (s, g) => COURSES.filter(c 
 export const TROPHIES = [
   ['仕事と物語', [
     ['m1', 1, '最初の出前', '第1話を終える', 1, s => s.mission], ['m5', 2, '水門を開けた夜', '第5話「大潮の夜」を終える', 5, s => s.mission], ['m7', 2, 'ふたつの町', '第7話「夜の峠、黒い車」を終える', 7, s => s.mission], ['mall', 3, '潮は満ちた', '物語をすべて終える', MISSIONS.length, s => s.mission],
+    ['enda', 2, '灯のともる町', '終章で、旧潮時の町を取り戻す', 1, s => s.ends?.a], ['endb', 2, '海に眠る町', '終章で、今の街を守る', 1, s => s.ends?.b],
     ['job10', 1, '街の配達人', '電話の配達を10回終える', 10, (s, c) => c.job], ['job50', 3, '伝説の運び屋', '電話の配達を50回終える', 50, (s, c) => c.job], ['run6', 2, '休まない足', '配達を6回続けて成功させる', 6, (s, c) => c.run],
     ['side5', 1, '頼れる人', '大仕事を5種類こなす', 5, s => len(s.side)], ['side15', 2, '何でも屋ナギ', '大仕事を15種類こなす', 15, s => len(s.side)], ['sideall', 3, '断れない性分', '大仕事をすべてこなす', SIDES.length, s => SIDES.filter(q => s.side?.[q.id]).length]]],
   ['乗り物', [
