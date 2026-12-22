@@ -216,6 +216,10 @@ export class Crowd {
       else if (a.pose === 'air') { for (const s of [0, 1]) { J['ua' + s].rotation.set(-.6, 0, (s ? -1 : 1) * .9); J['ul' + s].rotation.x = s ? -.9 : .2; J['ll' + s].rotation.x = .8; } }
       else if (a.pose === 'aim') { J.ua1.rotation.set(-1.5, 0, 0); J.la1.rotation.x = -.05; }
       else if (a.pose === 'wave') { J.ua1.rotation.set(-2.7, 0, -.3 + Math.sin((a.ph2 || 0) * 6) * .3); }
+      else if (a.pose === 'fists' || a.pose === 'wind' || a.pose === 'windkick') { const b = a.pose === 'wind' ? 1 : 0, l = a.pose === 'windkick' ? 1 : 0; J.body.position.y -= .06; J.body.rotation.y = -.35 - b * .3; J.ua0.rotation.set(-1.15, 0, .15); J.la0.rotation.x = -1.5; J.ua1.rotation.set(-1 + b * 1.5, 0, -.2); J.la1.rotation.x = -1.7; if (l) { J.ul1.rotation.x = .7; J.ll1.rotation.x = 1.2; J.spine.rotation.x = .25; } }
+      else if (a.pose === 'punch0' || a.pose === 'punch1') { const k = a.pose === 'punch0' ? 0 : 1, s = k ? 1 : -1, w = Math.sin(clamp(a.at * 1.35, 0, 1) * 3.14); J.body.rotation.set(.1 * w, s * (.55 * w - .1), 0); J['ua' + k].rotation.set(-1.52 * w - .5 * (1 - w), 0, 0); J['la' + k].rotation.x = -1.7 * (1 - w); J['ua' + (1 - k)].rotation.set(-.9, 0, 0); J['la' + (1 - k)].rotation.x = -1.7; J.ul0.rotation.x = -.35 * w; J.ul1.rotation.x = .3 * w; J.ll1.rotation.x = .2; }
+      else if (a.pose === 'kick') { const w = Math.sin(clamp(a.at * 1.25, 0, 1) * 3.14); J.body.rotation.set(-.38 * w, .8 * w, 0); J.ul1.rotation.set(-1.75 * w, 0, -.25 * w); J.ll1.rotation.x = 1.3 * (1 - w) * (a.at < .5 ? 1 : .4); J.ul0.rotation.x = .12 * w; for (const s of [0, 1]) { J['ua' + s].rotation.set(-.7, 0, (s ? -1 : 1) * .7 * w); J['la' + s].rotation.x = -1.3; } }
+      else if (a.pose === 'stagger') { J.body.rotation.x = -.32; J.head.rotation.x = -.4; for (const s of [0, 1]) { J['ua' + s].rotation.set(-.5, 0, (s ? -1 : 1) * .8); J['la' + s].rotation.x = -.6; } J.ul0.rotation.x = -.3; }
       if (a.down) { J.body.position.y = lerp(.86, .2, a.down); J.body.rotation.x = -1.5 * a.down; for (const s of [0, 1]) { J['ua' + s].rotation.set(-.4, 0, (s ? -1 : 1) * 1.2 * a.down); J['ul' + s].rotation.x = -.3; J['ll' + s].rotation.x = .5; } }
       J.root.updateMatrixWorld(true);
       for (const k in PARTS) { const c = a.look[PARTS[k][2]]; if (PARTS[k][1] === 1) { this.m[k].setMatrixAt(i, c ? J[AT[k]].matrixWorld : ZERO); if (c) this.m[k].setColorAt(i, col.set(c)); } else for (const s of [0, 1]) { this.m[k].setMatrixAt(i * 2 + s, J[AT[k] + s].matrixWorld); this.m[k].setColorAt(i * 2 + s, col.set(c)); } }
@@ -238,9 +242,10 @@ export function stepPed(p, dt, g) {
   } else if (p.mode === 'flee' || p.mode === 'chase') {
     if (p.mode === 'chase') { const a = Math.atan2(g.player.x - p.x, g.player.z - p.z); p.h += angDiff(a, p.h) * (1 - Math.exp(-8 * dt)); p.v = lerp(p.v, 6.1, 1 - Math.exp(-3 * dt)); } else { p.v = lerp(p.v, 5, 1 - Math.exp(-5 * dt)); if (p.t > 6) { p.mode = 'stand'; p.t = 0; } }
     const ox = p.x, oz = p.z; p.x += Math.sin(p.h) * p.v * dt; p.z += Math.cos(p.h) * p.v * dt; if (heightAt(p.x, p.z, p.y) - p.y > .7) { p.x = ox; p.z = oz; } if (pushOut(p, .3, p.y, OUT) && p.mode === 'flee') p.h += 1.5 * dt * 6; fall(p, dt, g);
-  } else if (p.mode === 'fly') { p.x += p.vx * dt; p.z += p.vz * dt; pushOut(p, .3, p.y, OUT); p.vx *= Math.exp(-1.2 * dt); p.vz *= Math.exp(-1.2 * dt); p.down = Math.min(1, p.down + dt * 6); p.v = 0; fall(p, dt, g); if (p.t > .3 && p.vy === 0) { p.vx *= Math.exp(-6 * dt); p.vz *= Math.exp(-6 * dt); if (p.t > 4) { p.mode = 'rise'; p.t = 0; } } }
-  else if (p.mode === 'rise') { p.down = Math.max(0, p.down - dt * 1.6); if (!p.down) { if (p.guard) p.mode = 'chase'; else scare(p, g.player.x, g.player.z); p.t = 0; } }
-  else { p.v = 0; }
+  } else if (p.mode === 'fly') { p.x += p.vx * dt; p.z += p.vz * dt; pushOut(p, .3, p.y, OUT); p.vx *= Math.exp(-1.2 * dt); p.vz *= Math.exp(-1.2 * dt); p.down = Math.min(1, p.down + dt * 6); p.v = 0; fall(p, dt, g); if (p.t > .3 && p.vy === 0) { p.vx *= Math.exp(-6 * dt); p.vz *= Math.exp(-6 * dt); if (p.ko && p.t > 1.2) { p.mode = 'ko'; p.t = 0; p.pose = ''; } else if (p.t > (p.foe ? 1.5 : 4)) { p.mode = 'rise'; p.t = 0; } } }
+  else if (p.mode === 'rise') { p.down = Math.max(0, p.down - dt * 1.6); if (!p.down) { if (p.foe) p.mode = 'brawl'; else if (p.guard) p.mode = 'chase'; else scare(p, g.player.x, g.player.z); p.t = 0; } }
+  else if (p.mode === 'ko') { p.down = 1; p.v = 0; if (p.t > 14) p.dead = 1; }
+  else if (p.mode !== 'brawl' && p.mode !== 'hurt') { p.v = 0; }
 }
 function fall(p, dt, g) { p.vy -= 18 * dt; p.y += p.vy * dt; const h = Math.max(heightAt(p.x, p.z, p.y), g.tide - 1.2); if (p.y <= h) { p.y = h; p.vy = 0; } }
-export function scare(p, x, z) { if (p.mode !== 'walk' && p.mode !== 'stand' && p.mode !== 'rise') return; p.mode = 'flee'; p.t = 0; p.h = Math.atan2(p.x - x, p.z - z) + (Math.random() - .5) * .8; }
+export function scare(p, x, z) { if (p.foe || p.ko || p.mode !== 'walk' && p.mode !== 'stand' && p.mode !== 'rise') return; p.mode = 'flee'; p.t = 0; p.h = Math.atan2(p.x - x, p.z - z) + (Math.random() - .5) * .8; }

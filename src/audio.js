@@ -29,6 +29,7 @@ export function sfx(k, v = 1) {
   if (k === 'pulse') { tone(900, t, .4, .35, 'sine', out, 70); hiss(t, .3, .2, 900, 'bandpass'); }
   if (k === 'pick') [76, 83, 88].forEach((n, i) => tone(mid(n), t + i * .07, .3, .2)); if (k === 'win') [67, 71, 74, 79, 83, 86].forEach((n, i) => tone(mid(n), t + i * .11, .6, .2));
   if (k === 'fail') [62, 59, 55].forEach((n, i) => tone(mid(n), t + i * .2, .5, .2, 'square')); if (k === 'alert') [81, 76, 81].forEach((n, i) => tone(mid(n), t + i * .1, .14, .16, 'square'));
+  if (k === 'punch') { tone(210, t, .09, .5 * v, 'sine', out, 70); hiss(t, .06, .4 * v, 1400, 'bandpass'); } if (k === 'kick') { tone(150, t, .18, .65, 'sine', out, 42); hiss(t, .1, .5, 900, 'bandpass'); } if (k === 'whoosh') hiss(t, .12, .13 * v, 1100, 'bandpass');
   if (k === 'scream') for (let i = 0; i < 5; i++) tone(620 + i * 90 + Math.random() * 60, t + i * .05, 1.1, .035, 'triangle', out, 900 + i * 70); if (k === 'boom') { tone(70, t, .5, .22, 'sine', out, 32); hiss(t + .05, .9, .05, 2600); }
   if (k === 'tease') for (let i = 0; i < 2 + v; i++) tone(mid(72 + i * 4), t + i * .07, .2, .1 + v * .02); if (k === 'reach') [69, 69, 76].forEach((n, i) => tone(mid(n), t + i * .13, .22, .16, 'square'));
   if (k === 'freeze') { tone(55, t, 1.6, .5, 'sawtooth', out, 30); tone(mid(93), t + 1.7, 1.2, .25, 'sine'); } if (k === 'rush') [60, 64, 67, 72, 76, 79, 84, 88, 91].forEach((n, i) => { tone(mid(n), t + i * .08, .7, .16); tone(mid(n - 12), t + i * .08, .5, .1, 'square'); });
