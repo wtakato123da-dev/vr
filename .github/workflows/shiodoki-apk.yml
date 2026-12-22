@@ -8,6 +8,8 @@ on:
 permissions:
   contents: write
 
+concurrency: { group: shiodoki-apk, cancel-in-progress: true }
+
 jobs:
   build:
     runs-on: ubuntu-latest

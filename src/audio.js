@@ -30,11 +30,11 @@ export function sfx(k, v = 1) {
   if (k === 'door') hiss(t, .12, .4, 500, 'lowpass'); if (k === 'horn') { tone(392, t, .4, .13, 'square'); tone(494, t, .4, .13, 'square'); } if (k === 'splash') hiss(t, .7, .35, 1000, 'bandpass'); if (k === 'hit') tone(170, t, .15, .5, 'sine', out, 60); if (k === 'ui') tone(660, t, .07, .12);
 }
 const mid = n => 440 * 2 ** ((n - 69) / 12);
-export function audioFrame(car, siren, tideNear) {
+export function audioFrame(car, siren, tideNear, shop = 0) {
   if (!A || A.state !== 'running') return; const t = A.currentTime, set = (p, v, k = .06) => p.setTargetAtTime(v, t, k);
   if (car && car.hp > 0) { const s = Math.abs(car.vf || 0), g = car.type.max / 4.2, r = .35 + (s % g) / g * .65, f = (car.type.two ? 62 : 38) * (1 + r * 1.9) * (s < 1 ? .62 : 1); for (const [o, m] of eng) set(o.frequency, f * m); set(engF.frequency, 260 + r * 700 + Math.abs(car.ctl.throttle) * 500); set(engG.gain, .1 + Math.abs(car.ctl.throttle) * .06); set(skidG.gain, car.air <= 0 && !car.type.boat ? Math.min(.2, Math.max(0, car.slip - 3.5) * .03) : 0); } else { set(engG.gain, 0); set(skidG.gain, 0); }
   set(sir.frequency, 700 + Math.sin(t * 5) * 210, .02); set(sirG.gain, siren * .07, .2); set(waveG.gain, .02 + tideNear * .14, .3);
-  const S = STATIONS[audio.station]; set(radG.gain, car && S.bpm ? .3 : 0, .15); if (!S.bpm) return; const sp = 60 / S.bpm / 4; if (next < t) next = t + .05;
+  const S = STATIONS[audio.station]; set(radG.gain, S.bpm ? car ? .3 : shop : 0, .15); if (!S.bpm) return; const sp = 60 / S.bpm / 4; if (next < t) next = t + .05;
   while (next < t + .15) { const b = step % 16, ch = S.prog[(step >> 4) % 4], T = next + (b % 2 ? sp * .16 : 0);
     if (b % 8 === 0 || b === 10) tone(110, T, .22, .7, 'sine', radG, 42); if (b % 8 === 4) hiss(T, .16, .32, 1700, 'highpass', radG); if (b % 2 === 0) hiss(T, .04, .1, 7500, 'highpass', radG);
     if ([0, 3, 6, 8, 11, 14].includes(b)) tone(mid(S.root - 12 + ch[0]), T, sp * 2.2, .34, 'triangle', radG); if (b === 0 || b === 6 || b === 12) ch.forEach(n => tone(mid(S.root + n), T, sp * 5, .055, S.wave, radG));

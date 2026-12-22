@@ -27,8 +27,10 @@ export const ramps = [
   { x: -90, z: 301, dir: Math.PI / 2, len: 13, w: 6, h: 2.8 },
   { x: 150, z: -301, dir: -Math.PI / 2, len: 13, w: 6, h: 2.8 },
 ];
-export const shoreDist = (x, z) => Math.hypot(Math.max(Math.abs(x) - EDGE, 0), Math.max(Math.abs(z) - EDGE, 0));
+export const INDOOR = 2000; // これより東は店の中
+export const shoreDist = (x, z) => x > INDOOR ? 0 : Math.hypot(Math.max(Math.abs(x) - EDGE, 0), Math.max(Math.abs(z) - EDGE, 0));
 export function heightAt(x, z, y = 0) {
+  if (x > INDOOR) return 0;
   for (const d of decks) if (x > d.x0 && x < d.x1 && z > d.z0 && z < d.z1 && y > d.y - 1.6) return d.y;
   const s = shoreDist(x, z);
   let h = 0;
@@ -82,7 +84,7 @@ export function blocked(x, y, z) {
 
 /* ---------- メッシュ組み立て ---------- */
 const _c = new T.Color();
-class Builder {
+export class Builder {
   constructor() { this.p = []; this.n = []; this.u = []; this.c = []; this.i = []; }
   quad(a, b, c, d, col, uv = [0, 0, 1, 0, 1, 1, 0, 1]) {
     const k = this.p.length / 3; this.p.push(...a, ...b, ...c, ...d);
@@ -119,8 +121,8 @@ class Builder {
     g.setAttribute('uv', f(this.u, 2)); g.setAttribute('color', f(this.c, 3)); g.setIndex(this.i); return g;
   }
 }
-const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; };
-function tex(c, rep = true) {
+export const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; };
+export function tex(c, rep = true) {
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4;
   if (rep) t.wrapS = t.wrapT = T.RepeatWrapping; return t;
 }
@@ -149,9 +151,9 @@ function facade(kind, R) {
   return new T.MeshStandardMaterial({ map: tex(base), emissiveMap: tex(em), emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true,
     roughness: kind === 'glass' ? .22 : .85, metalness: kind === 'glass' ? .3 : 0 });
 }
-const SHOPS = [['潮見食堂', '#d8432f', '#fff6e0'], ['喫茶ネコゼ', '#284b44', '#f3e2b3'], ['ふくろ湯', '#2459a8', '#fff'], ['うみどり書房', '#f0c04a', '#3a2a1a'],
+export const SHOPS = [['潮見食堂', '#d8432f', '#fff6e0'], ['喫茶ネコゼ', '#284b44', '#f3e2b3'], ['ふくろ湯', '#2459a8', '#fff'], ['うみどり書房', '#f0c04a', '#3a2a1a'],
   ['でんき堂', '#f4f1e8', '#d9372a'], ['まるいち鮮魚', '#0d7f8c', '#fff'], ['ラーメン凪', '#b3202a', '#ffe08a'], ['カラオケ波音', '#e0529a', '#fff']];
-const FONT = '"Dela Gothic One","Hiragino Kaku Gothic StdN","Noto Sans JP",sans-serif';
+export const FONT = '"Dela Gothic One","Hiragino Kaku Gothic StdN","Noto Sans JP",sans-serif';
 function shopMats() {
   const W = 1024, H = 512, cell = (i, f) => f(i % 4 * 256, (i >> 2) * 256);
   const draw = night => canvas(W, H, g => {
@@ -184,6 +186,7 @@ export const PLACES = {
   port: { x: line(7) + 11, z: line(6) + 36, name: '第三埠頭' },
   wheel: { x: line(5) + 36, z: line(8) - 12, name: '観覧車' },
 };
+export const doors = []; // 店の入口 {x, z, nx, nz, id}
 const PARKS = new Set(['1,3', '6,1', '3,6', '2,0', '0,6']), OPEN = new Set(['5,6', '5,7', '3,3']);
 export const district = (c, r) => c >= 6 && r >= 5 ? '港' : c >= 1 && c <= 5 && r >= 1 && r <= 4 && c !== 4 ? '中央' : c <= 1 && r >= 4 ? '下町' : r <= 1 ? '北浜' : '運河町';
 export function districtAt(x, z) {
@@ -272,10 +275,12 @@ export function buildWorld(scene, low) {
     h = Math.max(1, Math.round(h / 3.2)) * 3.2;
     if (shop) {
       S.box(x0, g, z0, x1, g + base, z1, '#8b8279', 0, 'fbrl');
-      const put = (len, fn) => { const n = Math.max(1, Math.round(len / 5)); for (let q = 0; q < n; q++) { const id = R() * 8 | 0, u = id % 4 / 4, v = 1 - (id >> 2) / 2; fn(q / n, (q + 1) / n, [u, v - .5, u + .25, v - .5, u + .25, v, u, v]); } };
+      const put = (len, fn) => { const n = Math.max(1, Math.round(len / 5)); for (let q = 0; q < n; q++) { const r = R() * 8 | 0; fn(q / n, (q + 1) / n, r); } };
+      const DOOR = .816, uvOf = id => { const u = id % 4 / 4, v = 1 - (id >> 2) / 2; return [u, v - .5, u + .25, v - .5, u + .25, v, u, v]; };
+      const door = (x, z, nx, nz, r) => { const s = PLACES.shokudo, id = Math.hypot(x - s.x, z - s.z) < 9 ? 0 : r; doors.push({ x, z, nx, nz, id }); const a = x + nx * .8, b = z + nz * .8, w = nz ? .7 : .5, d = nz ? .5 : .7; M.flat(a - w, b - d, a + w, b + d, .15, SHOPS[id][1]); return uvOf(id); };
       const y0 = g, y1 = g + base, e = .06;
-      put(x1 - x0, (a, b, uv) => { const A = lerp(x0, x1, a), B = lerp(x0, x1, b); if (face.includes('f')) SH.quad([A, y0, z1 + e], [B, y0, z1 + e], [B, y1, z1 + e], [A, y1, z1 + e], '#fff', uv); if (face.includes('b')) SH.quad([B, y0, z0 - e], [A, y0, z0 - e], [A, y1, z0 - e], [B, y1, z0 - e], '#fff', uv); });
-      put(z1 - z0, (a, b, uv) => { const A = lerp(z0, z1, a), B = lerp(z0, z1, b); if (face.includes('r')) SH.quad([x1 + e, y0, B], [x1 + e, y0, A], [x1 + e, y1, A], [x1 + e, y1, B], '#fff', uv); if (face.includes('l')) SH.quad([x0 - e, y0, A], [x0 - e, y0, B], [x0 - e, y1, B], [x0 - e, y1, A], '#fff', uv); });
+      put(x1 - x0, (a, b, r) => { const A = lerp(x0, x1, a), B = lerp(x0, x1, b); if (face.includes('f')) SH.quad([A, y0, z1 + e], [B, y0, z1 + e], [B, y1, z1 + e], [A, y1, z1 + e], '#fff', door(lerp(A, B, DOOR), z1, 0, 1, r)); if (face.includes('b')) SH.quad([B, y0, z0 - e], [A, y0, z0 - e], [A, y1, z0 - e], [B, y1, z0 - e], '#fff', door(lerp(B, A, DOOR), z0, 0, -1, r)); });
+      put(z1 - z0, (a, b, r) => { const A = lerp(z0, z1, a), B = lerp(z0, z1, b); if (face.includes('r')) SH.quad([x1 + e, y0, B], [x1 + e, y0, A], [x1 + e, y1, A], [x1 + e, y1, B], '#fff', door(x1, lerp(B, A, DOOR), 1, 0, r)); if (face.includes('l')) SH.quad([x0 - e, y0, A], [x0 - e, y0, B], [x0 - e, y1, B], [x0 - e, y1, A], '#fff', door(x0, lerp(A, B, DOOR), -1, 0, r)); });
       if (h > 6 && R() < .6) { // 袖看板
         const id = R() * 8 | 0, uv = [id / 8, 0, (id + 1) / 8, 0, (id + 1) / 8, 1, id / 8, 1], ys = g + base + .6, ye = ys + Math.min(h - .8, 7), f = pick([...face]);
         const X = f === 'r' ? x1 : f === 'l' ? x0 : pick([x0 + .6, x1 - .6]), Z = f === 'f' ? z1 : f === 'b' ? z0 : pick([z0 + .6, z1 - .6]);
@@ -457,7 +462,7 @@ export function buildSky(scene, low) {
   sun.shadow.mapSize.setScalar(low ? 1024 : 2048); const c = sun.shadow.camera, R = low ? 55 : 80; c.left = c.bottom = -R; c.right = c.top = R; c.near = 1; c.far = 420; sun.shadow.normalBias = .06; sun.shadow.bias = -.0004;
   scene.add(sun, sun.target, hemi); scene.fog = new T.Fog(0xffffff, 130, low ? 520 : 720);
   const dir = new T.Vector3(), f = new T.Vector3();
-  return { sea, sun,
+  return { sea, sun, hemi,
     update(hour, tide, time, cam, focus) {
       const e = Math.sin((hour - 6) / 12 * Math.PI), az = (hour - 6) / 12 * Math.PI; dir.set(Math.cos(az), 0, .45).normalize().multiplyScalar(Math.sqrt(1 - e * e * .92)); dir.y = e; dir.normalize();
       let i = 0; while (i < KEY.length - 2 && e > KEY[i + 1][0]) i++; const a = KEY[i], b = KEY[i + 1], t = clamp((e - a[0]) / (b[0] - a[0]), 0, 1), mix = (q, o) => o.copy(a[q]).lerp(b[q], t);

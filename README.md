@@ -31,6 +31,7 @@ npm start        # http://localhost:8080 (Node.js だけで動く。インスト
 
 - `src/world.js` 街の生成、地形の高さ、当たり判定、海と空
 - `src/actors.js` 車種、人物、車の物理、交通 AI
+- `src/interiors.js` 店の中 8 種類。用事は `main.js` の `SERVICE`
 - `src/missions.js` 物語 5 話と配達の副業。`MISSIONS` に手順を足すと話を増やせる
 - `src/main.js` 操作、カメラ、警備隊、毎フレームの処理
 - `src/ui.js` / `src/audio.js` 画面表示 / 合成音とラジオ
@@ -42,5 +43,5 @@ npm start        # http://localhost:8080 (Node.js だけで動く。インスト
 
 ```sh
 npm test                  # 全部 (Playwright が必要)
-npm test -- story drive   # 場面を選ぶ: story race guards evade traffic drive
+npm test -- story drive   # 場面を選ぶ: story race shops guards evade traffic drive
 ```

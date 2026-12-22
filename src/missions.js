@@ -42,7 +42,7 @@ export class Story {
   fail(why) { if (!this.cur) return; if (this.cur.job) this.streak = 0; this.lines = []; sfx('fail'); this.g.ui.banner('失敗', why); this.end(); }
   update(dt) {
     const g = this.g, ui = g.ui; if (this.lines.length) { const l = this.lines[0]; ui.say(l.who, l.text); this.lineT += dt; if (this.lineT > 1.9 + l.text.length * .075) { this.lineT = 0; this.lines.shift(); } } else ui.say(null);
-    const S = this.step; if (!S) { ui.task(''); return; } const p = g.player, car = p.car, D = S.pos ? Math.hypot(S.pos[0] - p.x, S.pos[1] - p.z) : 0; S.el += dt; let extra = '';
+    const S = this.step; if (!S) { ui.task(''); return; } const p = g.at(), car = p.car, D = S.pos ? Math.hypot(S.pos[0] - p.x, S.pos[1] - p.z) : 0; S.el += dt; let extra = '';
     if (S.time) { S.time -= dt; if (S.time <= 0) return this.fail('時間切れ'); extra = `${Math.ceil(S.time)}秒`; } if (S.tide !== undefined) { if (g.tide > S.tide) return this.fail('潮が満ちてしまった'); extra = `潮位 ${g.tide.toFixed(1)}m / ${S.tide.toFixed(1)}m`; }
     if (S.mine || g.target) { if (g.target && g.target.hp <= 0) return this.fail('車が壊れた'); }
     if (S.t === 'go') { if (S.mine && g.target && car !== g.target) { S.pos = [g.target.x, g.target.z]; ui.task('トビウオに戻る', extra); return; } if (S.x !== undefined) S.pos = [S.x, S.z]; ui.task(S.text, extra); if (D < S.r && (!S.car || car)) { sfx('pick'); this.next(); } else if (S.car && !car && D < S.r) ui.task('乗り物で向かう', extra); }
