@@ -29,8 +29,10 @@ export const ramps = [
 ];
 export const INDOOR = 2000; // これより東は店の中
 export const shoreDist = (x, z) => x > INDOOR ? 0 : Math.hypot(Math.max(Math.abs(x) - EDGE, 0), Math.max(Math.abs(z) - EDGE, 0));
+export const hook = { h: null, car: null, tune: null, rims: null }; // 隣町 (inaka.js) が地形と路面をつなぐ
 export function heightAt(x, z, y = 0) {
   if (x > INDOOR) return 0;
+  if (z < -EDGE && hook.h) { const v = hook.h(x, z, y); if (v !== null) return v; }
   for (const d of decks) if (x > d.x0 && x < d.x1 && z > d.z0 && z < d.z1 && y > d.y - 1.6) return d.y;
   const s = shoreDist(x, z);
   let h = 0;
@@ -479,7 +481,7 @@ export function buildSky(scene, low) {
       U.sun.value.copy(dir); const moon = e < -.04; if (moon) { dir.set(-dir.x, Math.abs(dir.y) + .3, .4).normalize(); U.sun.value.copy(dir); }
       const l = f.copy(dir); l.y = Math.max(l.y, .16); l.normalize();
       sun.color.copy(U.sunC.value); sun.intensity = lerp(a[4], b[4], t) * clamp(Math.abs(e + .04) * 12, .15, 1); hemi.intensity = lerp(a[5], b[5], t); hemi.color.copy(U.hor.value).lerp(U.top.value, .25).lerp(_c.set('#fff'), .3);
-      const q = R * 2 / sun.shadow.mapSize.x * 4, fx = Math.round(focus.x / q) * q, fz = Math.round(focus.z / q) * q; sun.target.position.set(fx, 0, fz); sun.position.set(fx + l.x * 200, l.y * 200, fz + l.z * 200);
+      const q = R * 2 / sun.shadow.mapSize.x * 4, fx = Math.round(focus.x / q) * q, fz = Math.round(focus.z / q) * q; const fy = Math.round(Math.max(0, focus.y || 0) / 4) * 4; sun.target.position.set(fx, fy, fz); sun.position.set(fx + l.x * 200, fy + l.y * 200, fz + l.z * 200);
       scene.fog.color.copy(U.hor.value); dome.position.set(cam.x, 0, cam.z); sea.position.set(cam.x, tide, cam.z); return night;
     } };
 }
