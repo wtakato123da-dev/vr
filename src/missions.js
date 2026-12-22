@@ -73,6 +73,8 @@ export const SIDES = [
     { t: 'pick', text: '水門の鍵を拾う', here: 1, pts: [[0, 0]] }, { t: 'do', f: g => g.clearHeat() }, say('ミオ', '鍵は私が海に沈めておく。ありがとう、ナギ。…手、痛くない?')] },
 ];
 SIDES.push(
+  { id: 'under', name: '黒い招待状', at: { x: 224, z: 214 }, pay: 1200, l: '闘', steps: [
+    say('タツ', 'なあ、ナギ。第三埠頭の倉庫の地下に、金網の闘技場があるって知ってるか?'), say('タツ', '「底潮」。入るには、門番に力を見せなきゃならねえ。'), { t: 'go', x: 252, z: 222, r: 5, foot: 1, text: '倉庫の赤い扉へ行く' }, say('門番', '招待状? …そんな紙より、拳を見せな。'), { t: 'do', f: g => { for (const i of [-1, 1]) g.fight.add('goon', 252 + i * 3, 216, 0); } }, { t: 'beat', text: '門番の腕試し' }, say('門番', '合格だ。受付で名前を言いな。大会は、浅瀬の部からだ。'), say('タツ', '言い忘れてたが、おれも出てるからな。手加減なしだぜ!')] },
   { id: 'cup', name: '潮騒杯 三人抜き', at: { x: -311, z: 90 }, pay: 3000, l: '拳', steps: [
     say('ゴンゾウ', '潮騒ジム主催、浜の三人抜きだ。逃げ回ったら失格だぞ。'), say('ゴンゾウ', '一人目、はやぶさの拳!'), { t: 'do', f: g => g.fight.add('boxer', -311, 80, 0) }, { t: 'beat', text: '拳闘家を倒す' }, say('ゴンゾウ', '二人目、投げの鬼!'), { t: 'do', f: g => { g.player.hp = Math.min(100, g.player.hp + 40); g.fight.add('wrestler', g.player.x, g.player.z - 9, 0); } }, { t: 'beat', text: 'レスラーを倒す' },
     say('ゴンゾウ', '最後は、この俺だ。来い!'), { t: 'do', f: g => { g.player.hp = Math.min(100, g.player.hp + 40); g.fight.add('champ', g.player.x, g.player.z - 9, 0); } }, { t: 'beat', text: '王者ゴンゾウを倒す' }, say('ゴンゾウ', '見事だ…。その拳、鍛えればまだまだ伸びるぞ。')] },

@@ -8,7 +8,9 @@ import { body, TRACK, MAX } from './gym.js';
 import { COURSES } from './alps.js';
 import { MODES } from './range.js';
 import { CUPS } from './furn.js';
+import { TALES } from './dates.js';
 const $ = id => document.getElementById(id), keys = o => Object.keys(o || {}), len = (o, f = v => v) => Object.values(o || {}).filter(f).length;
+const TALEN = Object.values(TALES).reduce((a, t) => a + t.length, 0);
 export const GRADE = ['', '銅', '銀', '金'], METAL = ['', '#d08a55', '#cfd8dd', '#ffcf3a'];
 const best = (s, k) => s.tv?.best?.[k] || 0, medal = (s, g) => COURSES.filter(c => (s.snow?.[c.id]?.m ?? 9) <= g).length;
 // [id, 位, 名前, 条件, 目標, いまの値(save, 数えた記録), 秘密]
@@ -23,6 +25,7 @@ export const TROPHIES = [
     ['eye', 1, '運転席の景色', '一人称で5km運転する', 5, (s, c) => c.eye], ['touge', 2, '凪野峠の主', '峠を一周78秒以内で走る', 1, s => s.touge && s.touge <= 78 ? 1 : 0], ['tune', 3, '究極の一台', 'マイカーのエンジン、タイヤ、ブレーキ、補強、ニトロを最高にする', 12, s => { const m = s.car?.mods || {}; return ['eng', 'tire', 'brk', 'body', 'nos'].reduce((a, k) => a + (m[k] || 0), 0); }], ['evade', 2, '潮にまぎれて', '警戒4以上から警備隊をまく', 4, (s, c) => c.evade]]],
   ['腕っぷしと銃', [
     ['ko30', 1, 'こぶしで語る', '30人を倒す', 30, (s, c) => c.ko], ['ko150', 2, '埠頭の嵐', '150人を倒す', 150, (s, c) => c.ko], ['gym1', 1, '鍛えた体', '鍛錬をどれか一つ極める', MAX, s => Math.max(...keys(TRACK).map(k => body(s)[k]))], ['gym3', 3, '心技体', '三つの鍛錬をすべて極める', MAX * 3, s => keys(TRACK).reduce((a, k) => a + body(s)[k], 0)],
+    ['ring1', 1, 'はじめてのゴング', 'ジムか地下の試合で勝つ', 1, s => s.ring?.w], ['cup1', 2, '潮騒の新星', '勝ち抜き大会で優勝する', 1, s => ['box', 'wre', 'cage'].reduce((a, k) => a + (s.ring?.[k] || []).reduce((x, y) => x + y, 0), 0)], ['cup3', 3, '三冠王', '拳闘、プロレス、地下の頂上の大会をすべて制する', 3, s => ['box', 'wre', 'cage'].filter(k => s.ring?.[k]?.[2]).length],
     ['aim1', 1, '的のまん中', '射撃場で金メダルを取る', 1, s => keys(MODES).filter(k => (s.guns?.best?.[k] || 0) >= MODES[k].medal[2]).length], ['aim3', 3, '百発百中', '射撃場の三種目すべてで金メダル', 3, s => keys(MODES).filter(k => (s.guns?.best?.[k] || 0) >= MODES[k].medal[2]).length], ['guns', 2, '海の生きもの図鑑', '銃を6丁集める', 6, s => len(s.guns?.own)]]],
   ['空と雪と海', [
     ['craft', 2, '空の万能選手', '飛行機とヘリを5機種飛ばす', 5, (s, c) => len(c.craft)], ['alt', 1, '雲のとなり', '高さ250mまで上がる', 250, (s, c) => c.alt], ['para', 1, '風の便り', 'パラグライダーで500m飛ぶ', 500, s => s.fly],
@@ -31,6 +34,7 @@ export const TROPHIES = [
   ['街の暮らし', [
     ['ball5', 1, '浮き玉ひろい', '浮き玉を5個見つける', 5, s => len(s.floats, v => v !== undefined)], ['ball20', 3, '浮き玉名人', '浮き玉を20個すべて見つける', 20, s => len(s.floats, v => v !== undefined)], ['home', 1, 'わが家', '家を買う', 1, s => len(s.homes)], ['home6', 3, '港町の大家さん', '六つの家をすべて買う', 6, s => len(s.homes)], ['wear', 1, 'おしゃれ番長', '服と髪型を10点買う', 10, s => len(s.closet)],
     ['met', 1, '顔なじみ', '街の8人と知り合う', 8, s => len(s.folk, q => q.met)], ['pal', 2, '心の友', '誰かと親友か恋人になる', 75, s => Math.max(0, ...Object.values(s.folk || {}).map(q => q.pt || 0))],
+    ['photo', 1, '思い出アルバム', 'だれかとの写真を10枚撮る', 10, (s, c) => c.photo], ['tale', 2, '八人の物語', '街の8人の物語をすべて見届ける', TALEN, s => Object.values(s.folk || {}).reduce((a, q) => a + (q.ch || 0), 0)], ['wed', 3, '海の色の指輪', '恋人に誓いの指輪をわたす', 1, s => len(s.folk, q => q.dear > 1)],
     ['quiz', 2, '十の扉の先', 'クイズで¥10,000を持ち帰る', 10000, s => best(s, 'quiz')], ['chase', 2, '逃げきった!', '大追跡で3分間逃げきる', 3600, s => best(s, 'chase')], ['rush', 1, '止まらない大当たり', '遊技場で5連チャンする', 5, (s, c) => c.rush]]],
   ['秘密', [
     ['ride', 1, '乗りもの好き', '観覧車、コースター、電車、ゴンドラに乗る', 4, (s, c) => len(c.ride), 1], ['deep', 1, '海が道になる時', '干潮の運河の底を500m歩く', .5, (s, c) => c.deep, 1], ['rise', 1, '七転び八起き', '8回倒れて、8回起き上がる', 8, (s, c) => c.out, 1], ['cat', 2, '猫も家族', '家に猫と犬を迎える', 2, s => Math.max(0, ...Object.values(s.homes || {}).map(h => new Set(h?.pets || []).size)), 1], ['rich', 3, '港いちの金持ち', '所持金が¥100,000を超える', 100000, s => s.money, 1]]],
