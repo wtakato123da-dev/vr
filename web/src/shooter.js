@@ -1,6 +1,7 @@
 // 🔫 ガンアクション: a third-person shooter starring the loaded character.
 // Left stick moves, drag (or drag the fire button) to aim, waves of robot enemies.
 // All sizes are in "u" = the character's hip height / 0.9, so tiny and huge models both work.
+import { bdmg } from './boost.js';
 import * as THREE from 'three';
 import { stand, smooth } from './motions.js';
 import { sfx, unlockAudio, isMuted, setMuted } from './sfx.js';
@@ -2404,6 +2405,7 @@ export class Shooter {
       return;
     }
     dmg *= 1 - ARMORS[this.save.armor].cut;
+    dmg = bdmg(dmg, true);
     g.hp -= dmg;
     g.hurtT = 0.45;
     g.shake = Math.max(g.shake, 0.6);
@@ -2431,6 +2433,7 @@ export class Shooter {
 
   damageEnemy(e, dmg, point) {
     if (e.dead) return;
+    dmg = bdmg(dmg, false);
     e.hp -= dmg;
     e.flashT = 0.08;
     if (e.partner && e.hp > 0) {

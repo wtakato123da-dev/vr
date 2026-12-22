@@ -1,5 +1,6 @@
 // 👊 ベルトスクロール・アクション: walk right through the streets and beat up the gang, with a partner.
 // Side view with a depth band (x = along the street, z = depth). Sizes are in u = hip height / 0.9.
+import { bdmg } from './boost.js';
 import * as THREE from 'three';
 import { clone as skelClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { sfx, unlockAudio, isMuted, setMuted } from './sfx.js';
@@ -1805,6 +1806,7 @@ export class Brawler {
       g.lastHitT = g.t;
       return;
     }
+    dmg = bdmg(dmg, false);
     e.hp -= dmg;
     g.score += dmg * 10;
     if (e.isBoss && !e.phase2 && e.hp > 0 && e.hp < e.maxHp * 0.5) this.bossPhase2(e);
@@ -2752,6 +2754,7 @@ export class Brawler {
       f.grab.state = 'walk';
       f.grab = null;
     }
+    dmg = bdmg(dmg, true);
     f.hp -= dmg;
     f.act = null;
     f.t = 0;

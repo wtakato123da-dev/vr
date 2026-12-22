@@ -1,3 +1,4 @@
+import { BOOST, setBoost, bdmg } from './boost.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -2209,6 +2210,7 @@ function applyHit(i, hit, opts = {}) {
     }
     let dmg = hit.dmg;
     if (i === 1) dmg = Math.round(dmg * 0.85);
+    dmg = bdmg(dmg, di === 0);
     battle.hp[di] -= dmg;
     d.act = null;
     launch(d, 2.4);
@@ -2258,7 +2260,7 @@ function applyHit(i, hit, opts = {}) {
   if (f.combo >= 3) dmg *= Math.max(0.5, Math.pow(0.88, f.combo - 2)); // combo scaling
   if (d.air) dmg *= 0.8;
   if (i === 1) dmg *= 0.85; // CPU hits a bit softer
-  dmg = Math.max(1, Math.round(dmg));
+  dmg = bdmg(Math.max(1, Math.round(dmg)), di === 0);
   battle.hp[di] -= dmg;
   d.act = null;
   d.blocking = false;
@@ -4827,6 +4829,7 @@ if (bridge && bridge.onViewerReady) bridge.onViewerReady();
     // kind: kungfu | brawl | stealth | shooter | scene
     async start(kind, o = {}) {
       if (!vrm) return false;
+      setBoost(o.boost);
       E.kind = kind;
       E.win = false;
       E.ended = false;

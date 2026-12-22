@@ -1,6 +1,7 @@
 // 🕶️ 潜入アクション: sneak through a base without being seen.
 // Grid map, patrolling guards with vision cones, alert phases, crouch / wall press,
 // sleep chop from behind, tranquilizer gun, radar. Sizes are in u = hip height / 0.9.
+import { BOOST, bdmg } from './boost.js';
 import * as THREE from 'three';
 import { stand, smooth } from './motions.js';
 import { sfx, unlockAudio, isMuted, setMuted } from './sfx.js';
@@ -3227,7 +3228,7 @@ export class Stealth {
     const d = Math.hypot(to.x, to.z);
     const high = gd.obj.position.y > g.H * 0.8;
     const vk = DIFF_K.vision[g.diff.vision] || 1;
-    const range = (gd.state === 'alert' ? 10 : gd.state === 'sus' ? 8 : 7) * u * (g.crouch ? 0.65 : 1) * (high ? 1.8 : 1) * vk * (gd.T ? gd.T.vision : 1) * (g.phase === 'caution' ? 1.15 : 1);
+    const range = (gd.state === 'alert' ? 10 : gd.state === 'sus' ? 8 : 7) * u * (g.crouch ? 0.65 : 1) * (high ? 1.8 : 1) * vk * (gd.T ? gd.T.vision : 1) * (g.phase === 'caution' ? 1.15 : 1) * BOOST.sight;
     if (d > range) return 0;
     const ang = Math.abs(wrapAng(Math.atan2(to.x, to.z) - gd.yaw));
     const fov = (gd.state === 'alert' ? 1.2 : 0.73) * Math.min(1.15, Math.max(0.85, vk));
@@ -3643,6 +3644,7 @@ export class Stealth {
     if (g.over || g.clear) return;
     if (g.scope) this.exitScope();
     if (g.gear.has('armor')) dmg *= 0.6;
+    dmg = bdmg(dmg, true);
     g.hp -= dmg;
     if (g.hp > 0 && g.hp < 35 && g.gear.has('med') && !g.medUsed) {
       g.medUsed = true;
