@@ -8,7 +8,7 @@ import { sfx } from './audio.js';
 const $ = id => document.getElementById(id), city = (k, n) => [n || P[k].name, P[k].x, P[k].z];
 // [名前, x, z, 高さの手がかり]
 export const areas = () => [ // 服屋などは街を作ったあとで決まる
-  ['潮時シティ', [['潮見食堂', P.shokudo.x + 1, P.shokudo.z + 5], ['整備工場', P.garage.x + 2, P.garage.z + 9], city('gym'), city('wear', '服屋'), city('salon', '美容室'), ['パーラー満潮', P.parlor.x, P.parlor.z], ['潮風遊園地', 108, 254], ['第三埠頭', P.port.x, P.port.z], ['灯台の桟橋', PIER.x, 336], ['射撃場', P.range.x, P.range.z + 3], ['西浜の住宅地', -309, 160]]],
+  ['潮時シティ', [['潮見食堂', P.shokudo.x + 1, P.shokudo.z + 5], ['整備工場', P.garage.x + 2, P.garage.z + 9], city('gym'), city('wear', '服屋'), city('salon', '美容室'), ['パーラー満潮', P.parlor.x, P.parlor.z], ['潮風遊園地', 108, 254], ['第三埠頭', P.port.x, P.port.z], ['灯台の桟橋', PIER.x, 336], ['射撃場', P.range.x, P.range.z + 3], ['西浜の住宅地', -309, 160], ['潮テレビ', -312.5, -262]]],
   ['隣町・凪野', [['凪野駅', -98, STOPS[1].z, 60], ['凪野 直売所', -159, -730, 60], ['峠の茶屋', -52, -790, 60], ['岬口駅', -98, STOPS[2].z, 60]]],
   ['鳶ノ島', [['空港', 606, 24, 1], ['航空基地', 918, 160, 1]]],
   ['白嶺岳', STN.map(s => [s.n, s.x, 4, s.y])]];
@@ -16,7 +16,7 @@ export class Travel {
   constructor(g, io) { this.g = g; this.io = io; $('fast').onclick = () => this.show($('trav').hidden); }
   show(on) { $('trav').hidden = !on; $('map').hidden = $('mapt').hidden = $('maph').hidden = on; $('fast').textContent = on ? '地図にもどる' : 'ファストトラベル'; if (on) this.draw(); }
   // 行けないときは、その理由
-  get no() { const g = this.g, c = g.story.cur; if (g.level) return '警戒中は使えない。先に姿を隠そう'; if (c && !c.pal) return '仕事の途中は使えない'; if (g.air) return '着陸して、機体から降りると使える'; if (g.sport) return g.sport.kind === 'snow' ? '板を外すと使える' : '今していることを終えると使える'; if (g.ride || g.perch) return '降りると使える'; if (g.player.downT > 0) return '起き上がってから使える'; return ''; }
+  get no() { const g = this.g, c = g.story.cur; if (g.tv.show) return '番組の途中は使えない'; if (g.level) return '警戒中は使えない。先に姿を隠そう'; if (c && !c.pal) return '仕事の途中は使えない'; if (g.air) return '着陸して、機体から降りると使える'; if (g.sport) return g.sport.kind === 'snow' ? '板を外すと使える' : '今していることを終えると使える'; if (g.ride || g.perch) return '降りると使える'; if (g.player.downT > 0) return '起き上がってから使える'; return ''; }
   // いま特別に出す行き先: デートの目的地か、次の仕事
   get now() { const g = this.g, s = g.story, S = s.step; if (s.cur) return s.cur.pal && S?.pos && !S.car && !g.inside ? [['お出かけの目的地', ...S.pos]] : []; const n = g.guide.target || g.guide.next; return n && !n.way ? [[n.name, n.x, n.z]] : []; }
   draw() {
