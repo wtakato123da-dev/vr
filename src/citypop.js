@@ -1,0 +1,70 @@
+// オリジナルのシティ・ポップ 3 曲を、音源ファイルなしで一曲まるごと合成する (music-worker.js から裏で呼ぶ)
+// 旋律: 音階の度数。' 1オクターブ上、, 下、# b 半音、r 休み、:n は 16 分音符いくつ分か
+const S7 = [0, 0, 2, 4, 5, 7, 9, 11], TAU = Math.PI * 2, hz = n => 440 * 2 ** ((n - 69) / 12);
+const Q = { M: [4, 7, 11, 14], m: [3, 7, 10, 14], s: [5, 10, 14, 17], d: [4, 10, 14, 21], a: [4, 10, 15, 20] }; // maj9 m9 9sus4 13 7alt
+export const SONGS = [
+  { name: '潮風ハイウェイ', bpm: 112, key: 62, swing: .06, feel: 'funk', lead: 'reed', parts: {
+    A: ['5M 4m 2m 7s 5M 4a 9m 7m/0d', "r:4 3 5 6:3 5:3 3|2:3 3:5 r:8|r:4 1 3 5:3 3:3 2|1 2:6 r:8|r:4 3 5 6:3 1':3 6|7:6 #5:6 r:4|6:4 1':4 3':6 r|2':3 1':3 b7:4 r:6"],
+    B: ['2m 4m 5M 7s 2m 4m 5M 7s', "4 5 6:4 r 6 1':4|7:3 5:3 3:6 r:4|6 1' 3':4 r 3' 2':4|2':6 1' 2':4 r:4|4 5 6:4 r 6 1':4|7:3 5:3 3:6 r:4|6 1' 3':4 r 3' 5':4|5':6 4' 2':8"],
+    C: ['5M 7d 4m 9m 2m 7s 0M 7m/0d', "6 1' 3':4 2':3 1':3 2'|r 7 2':4 1':3 7:3 5|5 7 2':4 1':3 7:3 1'|r 6 1' 3' 5':6 r|4':3 3':3 2' 1':3 2':3 4'|3':3 2':3 1' 2':6 r|3':3 2':3 1' 5 6 1':4|r:4 5 6 1' 2' 3':4"],
+    I: ['5M 7d 4m 9m', "r:16|r:12 5 6|1':3 7:3 5:10|r:16"] }, form: 'I A B C C I' },
+  { name: '真夜中のベイサイド', bpm: 92, key: 63, swing: .16, feel: 'mellow', lead: 'flute', parts: {
+    A: ['2m 7d 0M 9a 2m 7d 0M 7m/0d', "r:4 6 1' 2':4 1':4|7:3 6:3 5:6 r:4|r:4 3 5 7:3 5:3 3|#1:4 3:4 5:4 r:4|r:4 6 1' 4':3 3':3 1'|2':3 1':3 7:6 r:4|3:3 5:3 7 2':4 7:4|1':6 b7:6 r:4"],
+    B: ['5M 5m 4m 9a 5M 5m 2m 7s', "1':6 7 6:4 5:4|b6:8 r 5 b6 1'|7:6 5 3:6 r|#1:4 3:4 5:4 6:4|1':6 2' 3':4 2':4|1':6 b6 1':4 b3':4|2':12 r:4|2':4 3':4 4':8"],
+    C: ['2m 7d 4m 9m 5M 7d 0M 9a', "4':6 3' 2':4 1':4|2':3 1':3 6:6 r 6|7:6 1' 2':4 5':4|3':10 r 2' 1'|6 1' 3':6 2' 1' 6|2':6 1' 7:4 6:4|5:3 7:3 2':10|r:8 #1':4 3':4"],
+    I: ['2m 7s 0M 9a', "r:16|r:8 5 6 7 2'|7:12 r:4|r:16"] }, form: 'I A A B C C I' },
+  { name: '真夏の水平線', bpm: 122, key: 57, swing: .03, feel: 'disco', lead: 'synth', parts: {
+    A: ['0M 9m 2m 7s 0M 9m 5M 7s', "r 3' r 3' 2' 1' 7 5|6:3 1':5 r:8|r 1' r 1' 7 6 5 4|5:3 6:5 r:8|r 3' r 3' 5' 3' 2' 1'|6:3 1':5 r:4 6 1'|3':6 2' 1':4 6:4|2':10 r:6"],
+    B: ['5M 4m 2m 0M 5M 4m 5M 7s', "6:4 1':4 3':3 1':5|2':3 7:3 5:6 r:4|4:4 6:4 1':3 6:5|7:3 5:3 3:6 r:4|6:4 1':4 3':3 5':5|2':3 7:3 5:6 r:4|1':4 3':4 4':4 6':4|5':12 r:4"],
+    C: ['5M 7d 9m 7m/0d 5M 7d 0M 0M', "5':3 3':3 1' 3':6 1'|2':3 3':3 5' 2':6 7|1':3 2':3 3' 5':6 6'|5':3 3':3 2' 1':6 r|5':3 3':3 1' 3':4 5':4|6':3 5':3 3' 2':6 r|3':3 2':3 1':10|r:4 5 6 1' 2' 3' 5'"],
+    I: ['5M 7d 9m 7s', "r:16|r:8 5 6 1' 2'|3':3 2':3 1':10|r:16"] }, form: 'I A B C A B C C' }];
+const roots = s => s.split('/').map(c => ({ r: parseInt(c), q: c.at(-1) }));
+export function parse(song) { // 曲を小節ごとの和音と音符に展開する
+  const bars = [], notes = []; for (const [pi, p] of song.form.split(' ').entries()) { const [ch, mel] = song.parts[p], C = ch.split(' '), M = mel.split('|'); C.forEach((c, i) => { const bar = bars.length; bars.push({ p, i, n: C.length, pi, ch: roots(c) }); let t = 0; for (const k of M[i].trim().split(/\s+/)) { const m = /^(r|[#b]?[1-7])([',]*)(?::(\d+))?$/.exec(k); if (!m) throw Error('旋律 ' + k); const len = +(m[3] || 2); if (m[1] !== 'r') { const d = +m[1].at(-1), a = m[1][0] === '#' ? 1 : m[1][0] === 'b' ? -1 : 0; notes.push({ bar, t, len, p, n: song.key + S7[d] + a + 12 * ((m[2].match(/'/g) || []).length - (m[2].match(/,/g) || []).length) }); } t += len; } if (t !== 16) throw Error(`${song.name} ${p}${i + 1}: ${t}`); }); }
+  return { bars, notes }; }
+export const chordTones = (song, c) => [c.r, ...Q[c.q].map(x => c.r + x)].map(x => (x + song.key) % 12);
+export function renderSong(idx, sr = 32000) {
+  const song = SONGS[idx], { bars, notes } = parse(song), s16 = 60 / song.bpm / 4, N = Math.round(bars.length * 16 * s16 * sr), L = new Float32Array(N), R = new Float32Array(N), V = new Float32Array(N), E = new Float32Array(N), cache = new Map(); let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, F = song.feel;
+  const at = (bar, q) => (bar * 16 + q + (Math.floor(q) & 1 ? song.swing : 0)) * s16, get = (k, f) => { let b = cache.get(k); if (!b) cache.set(k, b = f()); return b; };
+  const put = (b, t, g, pan = 0, rev = 0, del = 0) => { let i = Math.round(t * sr) % N; if (i < 0) i += N; const l = g * Math.cos((pan + 1) * .785), r = g * Math.sin((pan + 1) * .785); for (let k = 0; k < b.length; k++) { const v = b[k]; L[i] += v * l; R[i] += v * r; if (rev) V[i] += v * g * rev; if (del) E[i] += v * g * del; if (++i === N) i = 0; } };
+  const buf = (d, f) => { const n = Math.floor(d * sr), b = new Float32Array(n), rel = Math.min(n, sr * .012); for (let i = 0; i < n; i++) b[i] = f(i / sr, i) * Math.min(1, (n - i) / rel); return b; };
+  const saw = (f, ph = 0) => { const d = f / sr; let p = ph; return () => { p += d; if (p >= 1) p -= 1; let v = 2 * p - 1; if (p < d) { const x = p / d; v -= x + x - x * x - 1; } else if (p > 1 - d) { const x = (p - 1) / d; v -= x * x + x + x + 1; } return v; }; };
+  const svf = (q, out = 0) => { let lo = 0, bd = 0; return (x, fc) => { const f = 2 * Math.sin(Math.PI * Math.min(fc, sr * .16) / sr); lo += f * bd; const h = x - lo - q * bd; bd += f * h; return out ? out === 1 ? bd : h : lo; }; };
+  /* 楽器 */
+  const kick = () => get('k', () => { let p = 0; return buf(.32, t => { p += TAU * (54 + 95 * Math.exp(-t * 38)) / sr; return Math.sin(p) * Math.exp(-t * 9) + (t < .004 ? (rnd() - .5) * .8 : 0); }); });
+  const snare = v => get('s' + v, () => { const h = svf(.9, 2), b = svf(.7); return buf(.3, t => { const n = rnd() * 2 - 1, gate = t < .17 ? 1 : Math.exp(-(t - .17) * 70); return (Math.sin(TAU * 188 * t + 2.2 * Math.exp(-t * 60)) * Math.exp(-t * 22) * .7 + h(b(n, 7600), 900) * (Math.exp(-t * 26) * .7 +   .24) * .72 * gate) * (v ? 1 : .5); }); });
+  const clap = () => get('c', () => { const b = svf(.6, 1); return buf(.2, t => b(rnd() * 2 - 1, 1500) * (t < .03 ? Math.exp(-(t % .01) * 260) : Math.exp(-(t - .03) * 24))); });
+  const hat = o => get('h' + o, () => { const h = svf(1, 2), h2 = svf(1, 2); return buf(o ? .2 : .05, t => h2(h(rnd() * 2 - 1, 5000), 5000) * Math.exp(-t * (o ? 17 : 85)) * .26); });
+  const tom = f => get('t' + f, () => { let p = 0; return buf(.36, t => { p += TAU * f * (1 + .9 * Math.exp(-t * 22)) / sr; return Math.sin(p) * Math.exp(-t * 9) + (rnd() - .5) * .25 * Math.exp(-t * 30); }); });
+  const crash = () => get('cr', () => { const h = svf(1.1, 2); return buf(1.8, t => h(rnd() * 2 - 1, 4200) * Math.exp(-t * 2.6) * .3); });
+  const bass = (n, d, pop) => get(`b${n},${d.toFixed(3)},${pop}`, () => { const f = hz(n), o = saw(f), g = svf(.45); return buf(d, t => g(o() * .75 + Math.sin(TAU * f * t) * .75, (pop ? 500 : 260) + (pop ? 3600 : 1700) * Math.exp(-t * (pop ? 26 : 17))) * Math.min(1, t * 400) * Math.exp(-t * (pop ? 5 : 2.4)) + (t < .006 ? (rnd() - .5) * (pop ? .5 : .2) : 0)); });
+  const ep = (ns, d) => get(`e${ns},${d.toFixed(3)}`, () => { const w = ns.map(n => TAU * hz(n)); return buf(d, t => { let v = 0; for (const a of w) v += Math.sin(a * t + (1.25 * Math.exp(-t * 3.6) + .25) * Math.sin(a * t * 1.0007) + .32 * Math.exp(-t * 13) * Math.sin(a * 14 * t)); return v * Math.min(1, t * 300) * Math.exp(-t * 1.7) / 4; }); });
+  const strum = (ns, d, mute) => get(`g${ns},${d.toFixed(3)},${mute}`, () => { const n = Math.floor(d * sr), b = new Float32Array(n), hp = svf(.8, 2); ns.forEach((m, j) => { const p = Math.max(2, Math.round(sr / hz(m))), r = Float32Array.from({ length: p }, () => rnd() * 2 - 1), o = Math.floor(j * .0035 * sr), dc = mute ? .9 : .988; let k = 0; for (let i = o; i < n; i++) { const x = r[k], q = (k + 1) % p; r[k] = (x * .55 + r[q] * .45) * dc; k = q; b[i] += x; } }); for (let i = 0; i < n; i++) b[i] = hp(b[i], 420) * Math.min(1, (n - i) / (sr * .015)) * .3; return b; });
+  const ens = (ns, d, kind) => get(`${kind}${ns},${d.toFixed(3)}`, () => { const o = ns.flatMap(n => [-.09, .02, .1].map(x => saw(hz(n + x), rnd()))), f = svf(kind === 'br' ? .7 : 1.1); return buf(d, t => { let v = 0; for (const q of o) v += q(); return f(v / o.length, kind === 'br' ? 700 + 3400 * Math.exp(-t * 7) * Math.min(1, t * 60) : 1900) * (kind === 'br' ? Math.min(1, t * 90) * Math.exp(-t * 2.6) : Math.min(1, t * 5) * Math.min(1, (d - t) * 4)) * 1.6; }); });
+  const lead = (n, d, from) => { const f = hz(n), g = svf(.8), g2 = svf(1.2); let p = 0, p2 = 0; return buf(d, t => { const vib = 1 + Math.sin(TAU * 5.4 * t) * .006 * Math.min(1, Math.max(0, t - .18) * 5), fr = f * vib * (from ? 1 + (hz(from) / f - 1) * Math.exp(-t * 60) : 1 - .03 * Math.exp(-t * 45)); p += fr / sr; p2 += fr * 1.004 / sr; const a = p % 1, b = p2 % 1, env = Math.min(1, t * 45) * (.72 + .28 * Math.exp(-t * 5)) * Math.min(1, (d - t) * 22); if (song.lead === 'flute') return (Math.sin(TAU * p) + .28 * Math.sin(TAU * 2 * p) + .1 * Math.sin(TAU * 3 * p) + g((rnd() * 2 - 1) * .25, 2600) * .5) * env * .8; const sq = song.lead === 'reed' ? (a < .38 ? 1 : -.62) + (2 * b - 1) * .4 : (2 * a - 1) + (2 * b - 1) * .8; return g2(g(sq, 1500 + 2300 * Math.exp(-t * 9)), 4200) * env * .62; }); };
+  const bell = n => get('l' + n, () => { const w = TAU * hz(n); return buf(.9, t => Math.sin(w * t + 1.4 * Math.exp(-t * 9) * Math.sin(w * 3.5 * t)) * Math.exp(-t * 5)); });
+  /* 伴奏 */
+  let prev = null; const voice = (c, lo) => Q[c.q].map(x => { let n = song.key + c.r + x; while (n >= lo + 12) n -= 12; while (n < lo) n += 12; return n; }).sort((a, b) => a - b);
+  const BASS = { funk: [[0, 3, 0], [3, 1, 0], [4, 1.5, 12], [6, 2, 0], [8, 2, 0], [10, 1, 7], [11, 1.2, 12], [14, 1, 7], [15, 1, 10]], mellow: [[0, 5, 0], [6, 1.6, 0], [8, 3, 7], [11, 1, 12], [14, 1.6, 7]], disco: [0, 2, 4, 6, 8, 10, 12, 14].map(q => [q, 1.5, q % 4 ? 12 : 0]) }[F];
+  const CUT = { funk: [[2, 1], [3, 0], [5, 0], [6, 1], [7, 0], [10, 1], [11, 0], [13, 0], [14, 1]], mellow: [[4, 1], [7, 0], [12, 1], [15, 0]], disco: [[0, 0], [2, 1], [3, 1], [6, 1], [7, 0], [8, 0], [10, 1], [11, 1], [14, 1], [15, 0]] }[F];
+  bars.forEach((b, i) => {
+    const half = q => b.ch[b.ch.length > 1 && q >= 8 ? 1 : 0], big = b.p === 'C', quiet = b.p === 'I' && b.pi === 0 && b.i < 2, last = b.i === b.n - 1, r0 = c => { let n = song.key + c.r; while (n > 47) n -= 12; while (n < 33) n += 12; return n; };
+    // ドラム
+    const K = F === 'disco' ? [0, 4, 8, 12] : F === 'mellow' ? [0, 7, 10] : big ? [0, 3, 8, 10] : [0, 6, 8, 11]; for (const q of K) put(kick(), at(i, q), .7); if (!quiet) for (const q of [4, 12]) { if (last && q === 12) continue; put(snare(1), at(i, q), .56, .04, .34); if (F !== 'mellow') put(clap(), at(i, q), .3, -.1, .3); } if (F === 'funk' && !quiet) put(snare(0), at(i, 15), .16, .04, .1);
+    for (let q = 0; q < 16; q++) { const open = F === 'disco' ? q % 4 === 2 : q === 14 && b.i % 2; if (F === 'mellow' && q % 2) { if (q % 8 !== 7) continue; } put(hat(open ? 1 : 0), at(i, q), (q % 4 === 0 ? .2 : q % 2 ? .1 : .16) * (open ? 1.2 : 1), .25); }
+    if (last) [[12, 190], [13, 190], [14, 140], [15, 100]].forEach(([q, f], k) => put(tom(f), at(i, q), .46, -.5 + k * .33, .25)); if (b.i === 0 && (big || b.pi === 0)) put(crash(), at(i, 0), .3, -.3, .3);
+    // ベース: 小節の終わりは次の根音へ半音で寄る
+    const nx = r0(bars[(i + 1) % bars.length].ch[0]); for (const [q, d, o] of BASS) { const c = half(q), n = q >= 14 && !last ? nx + (F === 'disco' ? 12 : nx > r0(c) ? -1 : 1) : r0(c) + (o === 7 && c.q === 'a' ? 6 : o); put(bass(n, d * s16 * .95, o > 6 ? 1 : 0), at(i, q), o > 6 ? .34 : .46); }
+    // 和音
+    for (const [k, c] of b.ch.entries()) { const o = k * 8, len = 16 / b.ch.length, v = voice(c, 58), hi = voice(c, 65), e = (q, d, g) => q < len && put(ep(v, Math.min(d, len - q) * s16), at(i, o + q), g * 1.35, Math.sin(i * 2 + q) * .55, .2, .06);
+      if (F === 'mellow') { e(0, 7, .5); e(7, 3, .3); e(10, 6, .4); } else if (F === 'funk') { e(0, 3, .42); e(3, 3, .34); e(6, 6, .44); e(12, 4, .3); } else { e(0, 2, .36); e(3, 3, .4); e(6, 4, .4); e(11, 4, .36); }
+      if (!quiet) for (const [q, a] of CUT) if (q >= o && q < o + len) put(strum(hi.slice(1), (a ? 1.5 : .6) * s16, a ? 0 : 1), at(i, q), a ? .5 : .28, -.7, .1); if (big || b.p === 'B') { const w = ens(big ? hi.map(n => n + 12).slice(0, 3) : v, len * s16, 'st'); put(w, at(i, o), big ? .26 : .22, .85, .4); put(w, at(i, o) + .013, big ? .26 : .22, -.85, .2); }
+      if (big && F !== 'mellow' && b.i % 2) for (const [q, d] of [[6, 1], [8, 2.5]]) if (q < len) put(ens(hi, d * s16, 'br'), at(i, o + q), .36, .5, .3); }
+    if (big && b.i % 4 === 3) voice(b.ch[0], 77).forEach((n, k) => put(bell(n), at(i, 8 + k * 2), .09, .5 - k * .3, .4, .3)); });
+  notes.forEach((n, k) => { const p = notes[k - 1], leg = p && p.bar * 16 + p.t + p.len === n.bar * 16 + n.t; put(lead(n.n, (n.len * .94) * s16, leg ? p.n : 0), at(n.bar, n.t), n.p === 'C' ? .43 : .37, 0, .22, .3); if (n.p === 'C' && F !== 'mellow') put(get('u' + n.n + ',' + n.len, () => lead(n.n - 12, n.len * .94 * s16)), at(n.bar, n.t) + .008, .1, .4, .2); });
+  // やまびこ、残響、仕上げ。曲の頭と終わりがつながるよう一周ぶん先に回しておく
+  { const D = Math.round(s16 * 3 * sr), l = new Float32Array(D), W = Math.min(N, D * 8); let k = 0; for (let i = N - W; i < N * 2; i++) { const j = i % N, v = l[k]; l[k] = E[j] + v * .36; if (i >= N) { (Math.floor(i / D) & 1 ? L : R)[j] += v * .8; V[j] += v * .15; } if (++k === D) k = 0; } }
+  for (const [O, sp] of [[L, 0], [R, 23]]) { const C = [1557, 1617, 1491, 1422].map(d => ({ b: new Float32Array(Math.round((d + sp) * sr / 44100)), k: 0, f: 0 })), P = [225, 556].map(d => ({ b: new Float32Array(Math.round((d + sp) * sr / 44100)), k: 0 })), W = Math.min(N, sr * 2); for (let i = N - W; i < N * 2; i++) { const j = i % N, x = V[j] * .11; let y = 0; for (const c of C) { const v = c.b[c.k]; c.f = v * .72 + c.f * .28; c.b[c.k] = x + c.f * .83; if (++c.k === c.b.length) c.k = 0; y += v; } for (const a of P) { const v = a.b[a.k], z = y + v * .5; a.b[a.k] = z; y = v - z * .5; if (++a.k === a.b.length) a.k = 0; } if (i >= N) O[j] += y; } }
+  for (const O of [L, R]) { let lp = 0, x1 = 0, y1 = 0; for (let i = 0; i < N; i++) { const x = O[i]; y1 = x - x1 + .992 * y1; x1 = x; lp += (y1 - lp) * .35; O[i] = Math.tanh((y1 + (y1 - lp) * .35) * .95) * .8; } }
+  return { L, R, sr, sec: N / sr };
+}

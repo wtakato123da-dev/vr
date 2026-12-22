@@ -1,13 +1,24 @@
 // 効果音とラジオ。音源ファイルは使わず、すべてその場で合成する
 let A, out, eng, engG, engF, skid, skidG, sir, sirG, waveG, radG, windG;
-export const STATIONS = [
-  { name: 'ラジオ切', bpm: 0 },
-  { name: 'FM潮風 86.4', bpm: 92, root: 57, wave: 'triangle', prog: [[0, 7, 10, 15], [-4, 3, 8, 15], [-2, 5, 9, 14], [-5, 2, 7, 12]], mel: [12, 15, 17, 19, 22, 24], dens: .38 },
-  { name: '深夜運河 77.1', bpm: 118, root: 50, wave: 'sawtooth', prog: [[0, 7, 12, 14], [0, 7, 12, 15], [3, 10, 15, 17], [-2, 5, 10, 14]], mel: [12, 14, 17, 19, 21, 24], dens: .5 },
-  { name: '下町ビート 90.9', bpm: 104, root: 55, wave: 'square', prog: [[0, 4, 7, 11], [5, 9, 12, 16], [2, 5, 9, 12], [7, 11, 14, 17]], mel: [12, 14, 16, 19, 21, 23], dens: .6 },
-];
+import { SONGS } from './citypop.js';
+import * as my from './mymusic.js';
+export const STATIONS = [{ name: 'ラジオ切' }, ...SONGS.map(s => ({ name: s.name, on: 1 })), { name: 'マイ・ミュージック', on: 1, my: 1 }], MINE = STATIONS.length - 1;
 const RUSH = { bpm: 148, root: 57, wave: 'sawtooth', prog: [[0, 7, 12, 16], [-3, 4, 9, 12], [5, 12, 17, 21], [7, 14, 19, 23]], mel: [12, 14, 16, 19, 21, 24, 26, 28], dens: .85 };
-export const audio = { on: false, station: 1, muted: false, rush: false };
+const CFG = 'shiodoki-music', cfg = (() => { try { return JSON.parse(localStorage.getItem(CFG)) || {}; } catch { return {}; } })();
+export const audio = { on: false, station: clampSt(cfg.station ?? 1), vol: Math.min(1, Math.max(0, cfg.vol ?? .7)), shuffle: !!cfg.shuffle, muted: false, rush: false };
+function clampSt(v) { return v >= 0 && v < STATIONS.length ? v | 0 : 1; }
+export const saveMusic = () => { try { localStorage.setItem(CFG, JSON.stringify({ station: audio.station, vol: audio.vol, shuffle: audio.shuffle })); } catch {} };
+// 曲は裏の作業場で一曲分を合成し、輪にして流す。持っておくのは流している一曲だけ
+let worker, songG, mineG, src, cur = -1, want = -1;
+function made(r) { if (r.i !== want || !A) return; const b = A.createBuffer(2, r.L.length, r.sr); b.copyToChannel(r.L, 0); b.copyToChannel(r.R, 1); src?.stop(); src = A.createBufferSource(); src.buffer = b; src.loop = true; src.connect(songG); src.start(A.currentTime + .05); cur = r.i; console.info('shiodoki:song=' + r.i); }
+function here(i) { import('./citypop.js').then(m => made({ i, ...m.renderSong(i) })); }
+function compose(i) { if (want === i) return; want = i; if (cur !== i) { src?.stop(); src = null; cur = -1; } try { if (!worker) { worker = new Worker(new URL('./music-worker.js', import.meta.url), { type: 'module' }); worker.onmessage = e => made(e.data); worker.onerror = () => { worker = { postMessage: here }; here(want); }; } worker.postMessage(i); } catch { worker = { postMessage: here }; here(i); } }
+export const songReady = () => cur === audio.station - 1;
+export const stationName = () => { const s = STATIONS[audio.station]; return s.my ? my.nowPlaying() || s.name : s.name; };
+export function tune(i) { audio.station = clampSt(i); saveMusic(); if (STATIONS[audio.station].my) my.play(); }
+// 次へ・前へ: 自分の曲を流しているときは曲送り、ラジオなら次の曲
+export function skip(d) { if (STATIONS[audio.station].my && my.list.length > 1) return my.skip(d, audio.shuffle); let i = audio.station; do i = (i + d + STATIONS.length) % STATIONS.length; while (!STATIONS[i].on || STATIONS[i].my && !my.list.length); tune(i); }
+export function radioNext() { let i = (audio.station + 1) % STATIONS.length; if (STATIONS[i].my && !my.list.length) i = 0; tune(i); }
 let noise, next = 0, step = 0, mel = 2;
 export function startAudio() {
   if (A) { A.resume(); return; } const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
@@ -16,11 +27,11 @@ export function startAudio() {
   const G = v => { const g = A.createGain(); g.gain.value = v; return g; }, F = (t, f, q = 1) => { const x = A.createBiquadFilter(); x.type = t; x.frequency.value = f; x.Q.value = q; return x; }, L = () => { const s = A.createBufferSource(); s.buffer = noise; s.loop = true; s.start(); return s; };
   engF = F('lowpass', 500, 2); engG = G(0); eng = [1, .5, 1.505].map((m, i) => { const o = A.createOscillator(); o.type = i ? 'square' : 'sawtooth'; o.frequency.value = 40 * m; const g = G(i ? .3 : .5); o.connect(g).connect(engF); o.start(); return [o, m]; }); engF.connect(engG).connect(out);
   skidG = G(0); skid = F('bandpass', 1500, 5); L().connect(skid).connect(skidG).connect(out);
-  sir = A.createOscillator(); sir.type = 'triangle'; sirG = G(0); sir.connect(sirG).connect(out); sir.start(); waveG = G(.03); L().connect(F('lowpass', 420, .6)).connect(waveG).connect(out); windG = G(0); L().connect(F('bandpass', 900, .5)).connect(windG).connect(out); radG = G(.32); radG.connect(out); audio.on = true;
+  sir = A.createOscillator(); sir.type = 'triangle'; sirG = G(0); sir.connect(sirG).connect(out); sir.start(); waveG = G(.03); L().connect(F('lowpass', 420, .6)).connect(waveG).connect(out); windG = G(0); L().connect(F('bandpass', 900, .5)).connect(windG).connect(out); radG = G(0); radG.connect(out); songG = G(0); songG.connect(out); mineG = G(0); mineG.connect(out); my.attach(A, mineG, () => audio.shuffle); audio.on = true;
 }
 export function wind(v) { if (A && windG) windG.gain.setTargetAtTime(v * v * .5, A.currentTime, .12); }
 export function mute(v) { audio.muted = v; if (A) out.gain.setTargetAtTime(v ? 0 : .6, A.currentTime, .05); }
-export const suspend = v => { if (A) v ? A.suspend() : A.resume(); };
+export const suspend = v => { my.sleep(v); if (A) v ? A.suspend() : A.resume(); };
 function tone(f, t, d, v, type = 'triangle', to = out, f2) { const o = A.createOscillator(), g = A.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .012); g.gain.exponentialRampToValueAtTime(.0008, t + d); o.connect(g).connect(to); o.start(t); o.stop(t + d + .02); }
 function hiss(t, d, v, f, type = 'highpass', to = out) { const s = A.createBufferSource(), g = A.createGain(), b = A.createBiquadFilter(); s.buffer = noise; b.type = type; b.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0008, t + d); s.connect(b).connect(g).connect(to); s.start(t, Math.random()); s.stop(t + d); }
 export function sfx(k, v = 1) {
@@ -43,7 +54,8 @@ export function audioFrame(car, siren, tideNear, shop = 0) {
   if (!A || A.state !== 'running') return; const t = A.currentTime, set = (p, v, k = .06) => p.setTargetAtTime(v, t, k);
   if (car && car.hp > 0) { const s = Math.abs(car.vf || 0), g = car.type.max / 4.2, r = .35 + (s % g) / g * .65, f = (car.type.two ? 62 : 38) * (1 + r * 1.9) * (s < 1 ? .62 : 1); for (const [o, m] of eng) set(o.frequency, f * m); set(engF.frequency, 260 + r * 700 + Math.abs(car.ctl.throttle) * 500); set(engG.gain, .1 + Math.abs(car.ctl.throttle) * .06); set(skidG.gain, car.air <= 0 && !car.type.boat ? Math.min(.2, Math.max(0, car.slip - 3.5) * .03) : 0); } else { set(engG.gain, 0); set(skidG.gain, 0); }
   set(sir.frequency, 700 + Math.sin(t * 5) * 210, .02); set(sirG.gain, siren * .07, .2); set(waveG.gain, .02 + tideNear * .14, .3);
-  const S = audio.rush ? RUSH : STATIONS[audio.station]; if (audio.rush) shop = .2; set(radG.gain, S.bpm ? car ? .3 : shop : 0, .15); if (!S.bpm) return; const sp = 60 / S.bpm / 4; if (next < t) next = t + .05;
+  // 音楽: ラッシュ中だけは専用の曲にゆずる
+  const st = STATIONS[audio.station], lv = audio.rush ? 0 : (car ? 1 : shop) * audio.vol; if (st.on && !st.my) compose(audio.station - 1); set(songG.gain, st.on && !st.my ? lv * .8 : 0, .2); set(mineG.gain, st.my ? lv : 0, .2); my.hold(!st.my || audio.rush); set(radG.gain, audio.rush ? .2 : 0, .15); if (!audio.rush) return; const S = RUSH, sp = 60 / S.bpm / 4; if (next < t) next = t + .05;
   while (next < t + .15) { const b = step % 16, ch = S.prog[(step >> 4) % 4], T = next + (b % 2 ? sp * .16 : 0);
     if (b % 8 === 0 || b === 10) tone(110, T, .22, .7, 'sine', radG, 42); if (b % 8 === 4) hiss(T, .16, .32, 1700, 'highpass', radG); if (b % 2 === 0) hiss(T, .04, .1, 7500, 'highpass', radG);
     if ([0, 3, 6, 8, 11, 14].includes(b)) tone(mid(S.root - 12 + ch[0]), T, sp * 2.2, .34, 'triangle', radG); if (b === 0 || b === 6 || b === 12) ch.forEach(n => tone(mid(S.root + n), T, sp * 5, .055, S.wave, radG));

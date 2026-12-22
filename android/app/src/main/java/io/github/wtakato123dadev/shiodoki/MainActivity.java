@@ -1,12 +1,16 @@
 package io.github.wtakato123dadev.shiodoki;
 
 import android.annotation.SuppressLint;
+import android.content.ClipData;
 import android.content.Intent;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.WindowManager;
 import android.webkit.RenderProcessGoneDetail;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -15,6 +19,8 @@ import android.webkit.WebViewClient;
 
 import androidx.activity.ComponentActivity;
 import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
@@ -24,6 +30,24 @@ import androidx.webkit.WebViewAssetLoader;
 public class MainActivity extends ComponentActivity {
     private static final String HOST = "appassets.androidplatform.net";
     private WebView web;
+    private ValueCallback<Uri[]> picking;
+    // 音楽ファイル選び: 端末標準のファイル選択を開く。読めるのは選ばれたファイルだけで、権限はいらない
+    private final ActivityResultLauncher<Intent> picker = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(), r -> picked(r.getData()));
+
+    private void picked(Intent data) {
+        if (picking == null) return;
+        Uri[] out = null;
+        ClipData many = data == null ? null : data.getClipData();
+        if (many != null) {
+            out = new Uri[many.getItemCount()];
+            for (int i = 0; i < out.length; i++) out[i] = many.getItemAt(i).getUri();
+        } else if (data != null && data.getData() != null) {
+            out = new Uri[] { data.getData() };
+        }
+        picking.onReceiveValue(out);
+        picking = null;
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -71,6 +95,18 @@ public class MainActivity extends ComponentActivity {
             @Override
             public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
                 recreate(); // メモリ不足で描画側が落ちたら開き直す (進行は自動保存済み)
+                return true;
+            }
+        });
+
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> done, FileChooserParams p) {
+                if (picking != null) picking.onReceiveValue(null);
+                picking = done;
+                Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("audio/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                try { picker.launch(i); } catch (RuntimeException e) { picking = null; return false; }
                 return true;
             }
         });

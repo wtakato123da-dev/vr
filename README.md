@@ -41,7 +41,8 @@ npm start        # http://localhost:8080 (Node.js だけで動く。インスト
 - `src/park.js` 遊園地 (観覧車・大潮コースター・花火)。線路の検査は `node tests/coaster.mjs`
 - `src/missions.js` 物語 5 話と配達の副業。`MISSIONS` に手順を足すと話を増やせる
 - `src/main.js` 操作、カメラ、警備隊、毎フレームの処理
-- `src/ui.js` / `src/audio.js` 画面表示 / 合成音とラジオ
+- `src/ui.js` / `src/audio.js` 画面表示 / 効果音とラジオ
+- `src/citypop.js` オリジナル曲3つ(楽譜と音源の合成) / `src/music-worker.js` 裏での合成 / `src/mymusic.js` 自分の音楽ファイル / `src/jukebox.js` 音楽の画面
 - `vendor/` Three.js r180 (MIT)、`fonts/` Dela Gothic One・Zen Kaku Gothic New (OFL、使う文字だけ。`scripts/fonts.sh` で作り直す)
 
 街・車・人物・音はすべてコードで生成しています。
