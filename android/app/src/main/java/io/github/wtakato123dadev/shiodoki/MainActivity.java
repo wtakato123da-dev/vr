@@ -1,0 +1,108 @@
+package io.github.wtakato123dadev.shiodoki;
+
+import android.annotation.SuppressLint;
+import android.content.Intent;
+import android.graphics.Color;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.WindowManager;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+import androidx.activity.ComponentActivity;
+import androidx.activity.OnBackPressedCallback;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
+import androidx.webkit.WebViewAssetLoader;
+
+/** 同梱したゲーム本体を全画面の WebView で動かす。通信はしない。 */
+public class MainActivity extends ComponentActivity {
+    private static final String HOST = "appassets.androidplatform.net";
+    private WebView web;
+
+    @SuppressLint("SetJavaScriptEnabled")
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            getWindow().getAttributes().layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        }
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+
+        web = new WebView(this);
+        web.setBackgroundColor(Color.parseColor("#1B5A66"));
+        web.setOverScrollMode(WebView.OVER_SCROLL_NEVER);
+        web.setHapticFeedbackEnabled(false);
+        web.setOnLongClickListener(v -> true);
+        setContentView(web);
+        hideBars();
+
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true); // セーブデータ
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setTextZoom(100); // 端末の文字サイズ設定で画面が崩れないように
+
+        WebViewAssetLoader assets = new WebViewAssetLoader.Builder().setDomain(HOST)
+                .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this)).build();
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                return assets.shouldInterceptRequest(r.getUrl());
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                if (HOST.equals(r.getUrl().getHost())) return false;
+                try { startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl())); } catch (RuntimeException ignored) { }
+                return true;
+            }
+
+            @Override
+            public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
+                recreate(); // メモリ不足で描画側が落ちたら開き直す (進行は自動保存済み)
+                return true;
+            }
+        });
+
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                web.evaluateJavascript("window.appBack ? appBack() : 'exit'", r -> {
+                    if ("\"exit\"".equals(r)) finish();
+                });
+            }
+        });
+        web.loadUrl("https://" + HOST + "/assets/game/index.html");
+    }
+
+    private void hideBars() {
+        WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), web);
+        c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        c.hide(WindowInsetsCompat.Type.systemBars());
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean focus) {
+        super.onWindowFocusChanged(focus);
+        if (focus) hideBars();
+    }
+
+    @Override
+    protected void onResume() { super.onResume(); web.onResume(); }
+
+    @Override
+    protected void onPause() { web.onPause(); super.onPause(); }
+
+    @Override
+    protected void onDestroy() { web.destroy(); super.onDestroy(); }
+}

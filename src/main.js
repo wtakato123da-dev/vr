@@ -46,7 +46,7 @@ const wave = new T.Mesh(new T.SphereGeometry(1, 24, 12, 0, 6.3, 0, 1.6).rotateX(
 
 /* ---------- 出来事 ---------- */
 const loud = c => clamp(1 - Math.hypot(c.x - player.x, c.z - player.z) / 60, 0, 1);
-g.crash = (c, v, down) => { sfx('crash', clamp(v / 16, .15, 1) * loud(c)); if (v > 6) { c.hp -= (v - 5) * (c === player.car ? 1.05 : 1.5) * (down ? .6 : 1); for (let i = 0; i < 6; i++) puff(c.x + Math.sin(c.h) * 1.6, c.y + .7, c.z + Math.cos(c.h) * 1.6, { s: 7, up: 3, g: 9, r: .09, grow: -.05, life: .6, c: '#ffb43a' }); if (c === player.car) { shake = Math.min(.6, v * .025); if (v > 17) hurt((v - 16) * 1.3); } } };
+g.crash = (c, v, down) => { sfx('crash', clamp(v / 16, .15, 1) * loud(c)); if (v > 6) { c.hp -= (v - 5) * (c === player.car ? 1.05 : 1.5) * (down ? .6 : 1); for (let i = 0; i < 6; i++) puff(c.x + Math.sin(c.h) * 1.6, c.y + .7, c.z + Math.cos(c.h) * 1.6, { s: 7, up: 3, g: 9, r: .09, grow: -.05, life: .6, c: '#ffb43a' }); if (c === player.car) { shake = Math.min(.6, v * .025); buzz(Math.min(90, v * 5)); if (v > 17) hurt((v - 16) * 1.3); } } };
 g.bump = (a, b, v) => { const mine = a === player.car ? b : b === player.car ? a : null; g.crash(a, v * .8); if (v > 6) b.hp -= (v - 5) * 1.2; if (mine) { if (mine.mode === 'cop') g.crime(.5); else if (v > 5) g.crime(.18); if (mine.wasDriven && v > 9) g.honk(mine); } };
 g.honk = c => { if (loud(c) > .3) sfx('horn', .5); };
 g.land = (c, air) => { if (c !== player.car) return; for (let i = 0; i < 8; i++) puff(c.x, c.y + .2, c.z, { s: 6, up: .8 }); if (air > .95) { const pay = Math.round(air * air * 45); g.money(pay); ui.toast(`大ジャンプ ${air.toFixed(1)}秒  +¥${pay}`); } };
@@ -76,6 +76,7 @@ function guards(dt) {
 const keys = {}, look = { x: 0, y: 0, idle: 9 }, stick = { x: 0, y: 0, id: null }, hit = {}; let camMode = 0;
 const inp = () => { let x = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + stick.x, y = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - stick.y, jump = keys.Space, run = keys.ShiftLeft || keys.ShiftRight || Math.hypot(stick.x, stick.y) > .92;
   for (const p of navigator.getGamepads?.() || []) if (p?.connected && p.axes.length > 1) { const d = v => Math.abs(v) < .16 ? 0 : v; x += d(p.axes[0]); y -= d(p.axes[1]); if (player.car) y += (p.buttons[7]?.value || 0) - (p.buttons[6]?.value || 0); look.x += d(p.axes[2] || 0) * 14; look.y += d(p.axes[3] || 0) * 9; if (d(p.axes[2] || 0)) look.idle = 0; jump ||= p.buttons[0]?.pressed; run ||= p.buttons[1]?.pressed; [[3, act], [2, pulse], [9, pause], [8, openMap]].forEach(([b, f]) => { const v = p.buttons[b]?.pressed; if (v && !hit[b]) f(); hit[b] = v; }); break; }
+  if (stick.id !== null && player.car) { x = Math.sign(x) * Math.abs(x) ** 1.4 * 1.15; y *= 1.9; } // 指で曲がりながらでも速度が落ちないように
   return { x: clamp(x, -1, 1), y: clamp(y, -1, 1), jump, run }; };
 const press = { KeyE: () => act(), KeyF: () => pulse(), KeyM: () => openMap(), KeyC: () => camMode = (camMode + 1) % 3, KeyR: () => radio(), KeyH: () => player.car && sfx('horn'), Escape: () => $('mapbox').hidden ? pause() : openMap(), KeyP: () => pause() };
 addEventListener('keydown', e => { if (e.target.closest?.('button') && (e.code === 'Space' || e.code === 'Enter')) { if (g.state === 'play') e.preventDefault(); else return; } if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); if (e.ctrlKey || e.metaKey || e.repeat) return; keys[e.code] = true; if (g.state !== 'title') press[e.code]?.(); });
@@ -94,7 +95,10 @@ function openMap() { if (g.state === 'map') { g.state = 'play'; $('mapbox').hidd
 function pause() { if (g.state === 'pause') { g.state = 'play'; $('pause').hidden = true; suspend(false); } else if (g.state === 'play') { g.state = 'pause'; $('pause').hidden = false; document.exitPointerLock?.(); suspend(true); g.store(); } }
 $('resume').onclick = pause; $('mapx').onclick = openMap; $('snd').onclick = () => { mute(!audio.muted); $('snd').textContent = audio.muted ? '音を出す' : '音を消す'; };
 $('home').onclick = () => { g.clearHeat(); story.fail('仕事を放り出した'); leave(true); Object.assign(player, { x: PLACES.shokudo.x + 1, z: PLACES.shokudo.z + 5, y: .12, vy: 0 }); pause(); };
-document.addEventListener('visibilitychange', () => { if (document.hidden && g.state === 'play') pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (g.state === 'play') pause(); else if (g.state !== 'title') g.store(); suspend(true); } else if (g.state !== 'pause') suspend(false); });
+// Android アプリの「戻る」: 地図を閉じる → 休憩 → アプリを閉じる
+window.appBack = () => { if (g.state === 'map') openMap(); else if (g.state === 'play') pause(); else if (g.state !== 'out') { if (g.state === 'pause') g.store(); return 'exit'; } return ''; };
+const buzz = ms => { if (touch) try { navigator.vibrate?.(ms); } catch {} };
 
 /* ---------- 乗り降りと行動 ---------- */
 const nearCar = () => { let b = null, bd = 3.4; for (const c of g.cars) { const d = Math.hypot(c.x - player.x, c.z - player.z) - c.type.L * .3; if (d < bd && Math.abs(c.y - player.y) < 2.2 && c.hp > 0 && c.mode !== 'rival') { bd = d; b = c; } } return b; };
@@ -182,7 +186,7 @@ let last = 0, uiT = 0; function step(dt) {
   let s = 0; if (g.level) for (const c of g.cars) if (c.mode === 'cop') s = Math.max(s, loud(c)); if (g.state !== 'title') audioFrame(g.state === 'play' ? player.car : null, s, clamp(1 - Math.abs(shoreDist(player.x, player.z) - 20) / 60, 0, 1));
 }
 function loop(t) { requestAnimationFrame(loop); const raw = (t - last) / 1000; last = t; const dt = clamp(raw, .001, .066); if (g.manual) return; step(dt); if (g.state === 'pause') return; draw(dt); if (g.state !== 'title') ui.frame(g); if (raw < .2) { slow = raw > .026 ? slow + 1 : Math.max(0, slow - 1); if (slow > 70 && ratio > .8) { ratio = Math.max(.75, ratio * .8); slow = 0; resize(); } } }
-function begin(isNew) { if (isNew) { Object.assign(save, fresh()); g.hour = 15.6; story.i = 0; g.store(); } startAudio(); g.state = 'play'; $('title').hidden = true; $('hud').hidden = false; document.body.classList.add('playing'); for (const c of [...g.cars]) fleet.remove(c); g.peds.length = 0; populate(0, true); ui.toast(touch ? '左で移動、右をなぞって見回す' : 'WASDで移動、マウスで見回す'); $('view').focus(); popT = 0; }
+function begin(isNew) { if (isNew) { Object.assign(save, fresh()); g.hour = 15.6; story.i = 0; g.store(); } startAudio(); g.state = 'play'; $('title').hidden = true; $('hud').hidden = false; document.body.classList.add('playing'); for (const c of [...g.cars]) fleet.remove(c); g.peds.length = 0; populate(0, true); console.info('shiodoki:play'); ui.toast(touch ? '左で移動、右をなぞって見回す' : 'WASDで移動、マウスで見回す'); $('view').focus(); popT = 0; }
 $('go').onclick = () => begin(!(save.mission || save.floats.length)); $('anew').hidden = !(save.mission || save.floats.length); $('anew').onclick = () => begin(true); if (!$('anew').hidden) $('go').textContent = '続きから';
 player.x = 0; player.z = 190; populate(0, true); player.x = PLACES.shokudo.x + 1; player.z = PLACES.shokudo.z + 5; popT = 1e9; $('load').hidden = true; $('btns').hidden = false; $('go').focus();
-Object.assign(g, { step, draw, keys, enter, leave, begin, pulse, act, cam, T, frame: () => ui.frame(g), info: renderer.info, setRatio: v => { ratio = v; resize(); }, resetPop: () => popT = 0 }); window.__game = g; requestAnimationFrame(loop);
+Object.assign(g, { step, draw, keys, enter, leave, begin, pulse, act, cam, T, frame: () => ui.frame(g), info: renderer.info, setRatio: v => { ratio = v; resize(); }, resetPop: () => popT = 0 }); window.__game = g; requestAnimationFrame(loop); console.info('shiodoki:ready');

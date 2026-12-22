@@ -21,6 +21,12 @@ npm start        # http://localhost:8080 (Node.js だけで動く。インスト
 
 ゲームパッドにも対応。進み具合はブラウザに自動保存されます。
 
+## Android アプリ
+
+[リリースページ](https://github.com/wtakato123da-dev/vr/releases/tag/shiodoki-apk) の `shiodoki-city.apk` をスマホで開いて入れます (初回は「提供元不明のアプリ」の許可が必要)。通信なしで遊べます。
+
+`android/` は同じゲーム本体を包む薄い WebView アプリです。ゲームを直して push すると、GitHub Actions がビルドし、エミュレーターで起動を確かめてからリリースを更新します。署名鍵は個人配布用に同梱しています。ストアに出すときは公開しない鍵に替えてください。
+
 ## 中身
 
 - `src/world.js` 街の生成、地形の高さ、当たり判定、海と空
@@ -28,9 +34,9 @@ npm start        # http://localhost:8080 (Node.js だけで動く。インスト
 - `src/missions.js` 物語 5 話と配達の副業。`MISSIONS` に手順を足すと話を増やせる
 - `src/main.js` 操作、カメラ、警備隊、毎フレームの処理
 - `src/ui.js` / `src/audio.js` 画面表示 / 合成音とラジオ
-- `vendor/` Three.js r180 (MIT)
+- `vendor/` Three.js r180 (MIT)、`fonts/` Dela Gothic One・Zen Kaku Gothic New (OFL、使う文字だけ。`scripts/fonts.sh` で作り直す)
 
-街・車・人物・音はすべてコードで生成しており、外部素材は使っていません。
+街・車・人物・音はすべてコードで生成しています。
 
 ## テスト
 
