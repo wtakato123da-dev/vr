@@ -19,6 +19,7 @@ npm start        # http://localhost:8080 (Node.js だけで動く。インスト
 | 格闘 (車では衝撃波) | F / クリック | 攻撃 |
 | 飛行機: 出力 上げる・下げる / 機首と旋回 / 機銃 / ミサイル / 視点 | Space・Shift / WASD (S で上昇) / クリック / Q / C | 出力▲・▼ / 左の丸 / 機銃 / 追尾弾 / 視点 |
 | ヘリ: 上昇・下降 / 移動 | Space・Shift / WASD | 上昇・下降 / 左の丸 |
+| スキー・スノーボード: 曲がる・前傾・止まる / ためて跳ぶ / 雪玉・グラブ | WASD / Space を離す / クリック・F | 左の丸 / ためて跳ぶ / 雪玉・つかむ |
 | 銃の持ち替え / 構える / 撃つ / 込め直し | Q / 右クリック・Z / 左クリック・F / R | 武器 / 構える / 撃つ / 残弾の表示 |
 | ニトロ (改造車) | Shift | ニトロ |
 | マイカーを呼ぶ | G | 休憩画面のボタン |
@@ -40,6 +41,8 @@ npm start        # http://localhost:8080 (Node.js だけで動く。インスト
 - `src/parlor.js` / `src/arcade.js` 遊技場の台の中身 / 画面 (液晶の場面は `src/lcd.js`) (出玉率は `node tests/parlor.mjs`)
 - `src/fight.js` 格闘と敵の動き / `src/tune.js` 車の改造とマイカー
 - `src/island.js` 東の島 (大橋、空港、航空基地) / `src/air.js` 飛行機とヘリの形と操縦、武装、敵機 / `src/sorties.js` 空の依頼の舞台
+- `src/alps.js` 西の沖の雪山「白嶺岳」の地形、四つのコース、ゴンドラ、ふもとの村 / `src/slope.js` 滑りと跳び技、記録、ほかの滑走者 / `src/snowjobs.js` 雪の依頼
+- `src/guide.js` 次の仕事と目的地の案内
 - `src/guns.js` 武器と身につける品、照準、弾の行き先、撃ってくる敵 / `src/range.js` 射撃場と装備画面 / `src/hits.js` 銃の依頼の舞台 / `src/beasts.js` イノシシと大グマ
 - `src/inaka.js` 隣町「凪野」の地形・道・道なりに走る AI / `src/village.js` その景色・駅・電車・踏切・住人
 - `src/gym.js` ジムの鍛錬と技の成長 / `src/outdoor.js` 釣り・ダイビング・パラグライダー

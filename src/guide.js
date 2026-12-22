@@ -1,0 +1,18 @@
+// 行き先の案内: 次の仕事か、仕事の目的地を画面に浮かべ、離れていれば光の柱も立てる
+import * as T from '../vendor/three.module.min.js';
+import { clamp, heightAt } from './world.js';
+import { MISSIONS, Story } from './missions.js';
+const $ = id => document.getElementById(id), V = new T.Vector3();
+export class Guide {
+  constructor(g, scene) {
+    this.g = g; const m = this.beam = new T.Mesh(new T.CylinderGeometry(1, 1, 1, 16, 1, true).translate(0, .5, 0), new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, fog: false, uniforms: { c: { value: new T.Color('#ffd23f') }, a: { value: .5 } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform vec3 c;uniform float a;varying vec2 u;void main(){gl_FragColor=vec4(c,a*pow(1.-u.y,1.4));\n#include <colorspace_fragment>\n}' })); m.frustumCulled = false; m.renderOrder = 3; m.visible = false; scene.add(m);
+    const b = $('guideb'), t = () => b.textContent = `行き先の案内: ${g.save.noguide ? '切' : '入'}`; b.onclick = () => { g.save.noguide = g.save.noguide ? 0 : 1; t(); g.route(); g.store(); }; t(); }
+  // 次に受ける仕事。物語が先、終わったらまだの仕事を近い順に
+  get next() { const g = this.g, S = g.story, M = MISSIONS[S.i]; if (S.cur || g.save.noguide) return null; if (M) return { x: M.at.x, z: M.at.z, name: `次の話「${M.name}」` }; const p = g.at(), d = g.save.side || {}; let b = null, bd = 1e9; for (const s of Story.sides) { if (d[s.id]) continue; const D = Math.hypot(s.at.x - p.x, s.at.z - p.z); if (D < bd) { bd = D; b = s; } } return b && { x: b.at.x, z: b.at.z, name: `仕事「${b.name}」` }; }
+  get target() { const g = this.g, m = g.story.markers.find(m => m.goal); if (g.story.cur) return m && !g.save.noguide ? { x: m.x, z: m.z, name: '目的地', go: 1 } : null; if (g.way) return { x: g.way[0], z: g.way[1], name: '印の場所', way: 1 }; return this.next; }
+  frame(cam) {
+    const g = this.g, e = $('guide'), show = g.state === 'play' && !g.inside && !g.perch && g.sport?.kind !== 'dive' && g.sport?.kind !== 'fish' && !(g.air && g.wings.stage) && g.ride?.kind !== 'gondola' && (!g.sport || g.story.cur || g.way), t = show ? this.target : null, p = g.player, D = t ? Math.hypot(t.x - p.x, t.z - p.z) : 0; this.beam.visible = false; if (!t || D < 9) { e.hidden = true; return; }
+    const y = Math.max(heightAt(t.x, t.z, 400), g.tide), c = t.way ? '#ff5fa2' : t.go ? '#ffd23f' : '#ff8a5c'; if (D > 22 && !(t.go && g.sport)) { const r = clamp(D * .006, .7, 5); this.beam.visible = true; this.beam.position.set(t.x, y, t.z); this.beam.scale.set(r, clamp(D * .3, 26, 220), r); this.beam.material.uniforms.c.value.set(c); this.beam.material.uniforms.a.value = clamp((D - 22) / 60, .1, .5); }
+    V.set(t.x, y + 3.4 + Math.min(16, D * .03), t.z).project(cam); let x = V.x, q = -V.y; const back = V.z > 1; if (back) { x = -x; q = 1; } const W = innerWidth, H = innerHeight, X = W < 700 ? .74 : document.body.classList.contains('touch') && H < 520 ? .52 : .82, T0 = -.5, B0 = .3, off = back || Math.abs(x) > X || q < T0 || q > B0; if (off) { if (back) x = Math.sign(x || 1) * Math.max(Math.abs(x), .35); x = clamp(x, -X, X); q = clamp(q, Math.abs(x) > .45 ? -.22 : T0, B0); }
+    e.hidden = false; e.style.transform = `translate(${(x * .5 + .5) * W}px,${(q * .5 + .5) * H}px)`; e.style.setProperty('--gc', c); const side = off && Math.abs(x) > .7 * X ? x < 0 ? 'l' : 'r' : back ? 'd' : ''; if (e.dataset.s !== side) e.dataset.s = side; const n = D > 950 ? (D / 1000).toFixed(1) + 'km' : Math.round(D / (D > 60 ? 10 : 1)) * (D > 60 ? 10 : 1) + 'm'; if (this.n !== n) $('guided').textContent = this.n = n; if (this.nm !== t.name) { this.nm = t.name; $('guiden').textContent = t.go ? '' : t.name; } }
+}

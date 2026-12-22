@@ -30,12 +30,15 @@ export const ramps = [
 ];
 export const INDOOR = 2000; // これより東は店の中
 export const ISL = { x0: 560, x1: 1200, z0: -290, z1: 290 }; // 東の沖の島 (island.js)
-export const shoreDist = (x, z) => { if (x > INDOOR) return 0; const c = Math.hypot(Math.max(Math.abs(x) - EDGE, 0), Math.max(Math.abs(z) - EDGE, 0)); return x > 430 ? Math.min(c, Math.hypot(Math.max(ISL.x0 - x, x - ISL.x1, 0), Math.max(ISL.z0 - z, z - ISL.z1, 0))) : c; };
-export const hook = { h: null, car: null, tune: null, rims: null, air: null }; // 隣町 (inaka.js) が地形と路面をつなぐ
+export const SNOW = { x0: -1780, x1: -580, z0: -460, z1: 460 }; // 西の沖の雪山 (alps.js)
+const boxDist = (x, z, r) => Math.hypot(Math.max(r.x0 - x, x - r.x1, 0), Math.max(r.z0 - z, z - r.z1, 0));
+export const shoreDist = (x, z) => { if (x > INDOOR) return 0; const c = Math.hypot(Math.max(Math.abs(x) - EDGE, 0), Math.max(Math.abs(z) - EDGE, 0)); return x > 430 ? Math.min(c, boxDist(x, z, ISL)) : x < -430 ? Math.min(c, boxDist(x, z, SNOW)) : c; };
+export const hook = { h: null, car: null, tune: null, rims: null, air: null, snow: null }; // 隣町 (inaka.js) が地形と路面をつなぐ
 export function heightAt(x, z, y = 0) {
   if (x > INDOOR) return 0;
   if (z < -EDGE && hook.h) { const v = hook.h(x, z, y); if (v !== null) return v; }
   if (x > 300 && hook.air) { const v = hook.air(x, z, y); if (v !== null) return v; }
+  if (x < -300 && hook.snow) { const v = hook.snow(x, z, y); if (v !== null) return v; }
   if (y > 5) { let r = -99; for (const s of near(x, z)) if (s.roof && s.y1 > r && x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1 && y > s.y1 - 1.6) r = s.y1; if (r > -99) return r; } // 屋上
   for (const d of decks) if (x > d.x0 && x < d.x1 && z > d.z0 && z < d.z1 && y > d.y - 1.6) return d.y;
   const s = shoreDist(x, z);
@@ -470,7 +473,7 @@ export function buildSky(scene, low) {
     vertexShader: 'varying vec3 w;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
     fragmentShader: `uniform vec3 top,hor,sun,sunC;uniform float night,time,tide;varying vec3 w;${noise}
     float wv(vec2 p){return fb(p*.16+time*vec2(.09,.05))*1.3+fb(p*.5-time*vec2(.12,.17))*.5;}
-    void main(){vec2 e=max(abs(w.xz)-${EDGE}.,0.);float s=length(e);float g=-min(s/60.,1.)*7.;if(w.x>430.){vec2 i=max(max(vec2(560.,-290.)-w.xz,w.xz-vec2(1200.,290.)),0.);float q=length(i);if(q<=0.)discard;g=max(g,-min(q/60.,1.)*7.);}bool can=w.x>${CANAL.x0}.&&w.x<${CANAL.x1}.;if(can)g=min(g,-4.);
+    void main(){vec2 e=max(abs(w.xz)-${EDGE}.,0.);float s=length(e);float g=-min(s/60.,1.)*7.;if(w.x>430.){vec2 i=max(max(vec2(560.,-290.)-w.xz,w.xz-vec2(1200.,290.)),0.);float q=length(i);if(q<=0.)discard;g=max(g,-min(q/60.,1.)*7.);}if(w.x<-430.){vec2 i=max(max(vec2(-1780.,-460.)-w.xz,w.xz-vec2(-580.,460.)),0.);float q=length(i);if(q<=0.)discard;g=max(g,-min(q/60.,1.)*7.);}bool can=w.x>${CANAL.x0}.&&w.x<${CANAL.x1}.;if(can)g=min(g,-4.);
     if(s<=0.&&!can)discard;float dep=tide-g;if(dep<=0.)discard;
     vec3 V=cameraPosition-w;float D=length(V);V/=D;float k=1./(1.+D*.012);float a=wv(w.xz),b=wv(w.xz+vec2(.6,0.)),c=wv(w.xz+vec2(0.,.6));
     vec3 n=normalize(vec3((a-b)*k*1.1,1.,(a-c)*k*1.1));float f=.04+.96*pow(1.-max(dot(n,V),0.),4.);vec3 r=reflect(-V,n);
@@ -492,6 +495,6 @@ export function buildSky(scene, low) {
       const l = f.copy(dir); l.y = Math.max(l.y, .16); l.normalize();
       sun.color.copy(U.sunC.value); sun.intensity = lerp(a[4], b[4], t) * clamp(Math.abs(e + .04) * 12, .15, 1); hemi.intensity = lerp(a[5], b[5], t); hemi.color.copy(U.hor.value).lerp(U.top.value, .25).lerp(_c.set('#fff'), .3);
       const q = R * 2 / sun.shadow.mapSize.x * 4, fx = Math.round(focus.x / q) * q, fz = Math.round(focus.z / q) * q; const fy = Math.round(Math.max(0, focus.y || 0) / 4) * 4; sun.target.position.set(fx, fy, fz); sun.position.set(fx + l.x * 200, fy + l.y * 200, fz + l.z * 200);
-      scene.fog.color.copy(U.hor.value); dome.position.set(cam.x, 0, cam.z); sea.position.set(cam.x, tide, cam.z); return night;
+      scene.fog.color.copy(U.hor.value); dome.position.set(cam.x, Math.max(0, cam.y - 20), cam.z); sea.position.set(cam.x, tide, cam.z); return night;
     } };
 }
