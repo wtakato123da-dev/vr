@@ -28,7 +28,7 @@ viewer() {
   [ -f viewer.apk ] || { echo "viewer.apk なし"; return 1; }; adb install -r viewer.apk; adb push tests/box.vrm /data/local/tmp/box.vrm; adb shell chmod 644 /data/local/tmp/box.vrm
   adb shell am start -W -n $VID/com.example.vrmviewer.MainActivity -a android.intent.action.VIEW -d file:///data/local/tmp/box.vrm; sleep 25; adb exec-out screencap -p > check/2e-viewer.png
   adb shell am start -n $ID/.MainActivity; sleep 6; N=$(grep -c vrm=ok check/log.txt); adb shell input tap $(pos mkView); sleep 9; adb exec-out screencap -p > check/2f-list.png; adb shell uiautomator dump /sdcard/ui.xml; adb shell cat /sdcard/ui.xml | grep -o 'text="[^"]\+"' | head
-  adb shell cat /sdcard/ui.xml > check/ui.xml; XY=$(python3 -c "import re;s=open('check/ui.xml').read();b=[tuple(map(int,m)) for m in re.findall(r'<node [^>]*?clickable=.true.[^>]*?bounds=.\[(\d+),(\d+)\]\[(\d+),(\d+)\]',s)];b=[q for q in b if q[1]>250 and 60<q[3]-q[1]<900];print((b[0][0]+b[0][2])//2,(b[0][1]+b[0][3])//2) if b else None" | grep -v None) || { grep -o '<node [^>]*>' check/ui.xml | cut -c1-260 | tail -12; return 1; }
+  XY="280 390" # 一覧の最初の一枚 (Viewer は縦画面 1080x2400)
   adb shell input tap $XY; for _ in $(seq 12); do sleep 3; log; [ $(grep -c vrm=ok check/log.txt) -gt $N ] && { sleep 3; adb exec-out screencap -p > check/2g-linked.png; return 0; }; done; return 1; }
 music() {
   python3 -c "import wave,math,struct;w=wave.open('shiodokitest.wav','wb');w.setparams((1,2,22050,0,'NONE',''));w.writeframes(b''.join(struct.pack('<h',int(6000*math.sin(i/8))) for i in range(220500)))"

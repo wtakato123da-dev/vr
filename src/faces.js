@@ -31,7 +31,8 @@ export function faceMat(P) {
 export const faceGeo = () => new T.SphereGeometry(.1575, 20, 16, Math.PI / 2 - .95, 1.9, Math.PI / 2 - .75, 1.5).scale(.95, 1.12, 1).translate(0, .16, 0);
 const OPEN = [1, 0, 0, 0, 1, 0, 1, 0, 1, 1, 1, 0, 0, 0, 0, 0];
 // 指定がなければ、していることから決める
+let seed = 7; const rnd = () => (seed = seed * 48271 % 2147483647) / 2147483647; // 描くかどうかで、遊びの乱数がずれないように
 export function mood(a, t) {
-  let k = a.face; if (a.vil && k === undefined && !a.ko && !(a.down > .3)) return a.rest > 0 ? 5 : 12; if (k === undefined || k === null) { const p = a.pose, m = a.mode; k = a.ko || a.down > .6 ? FACE.ko : a.down || p === 'stagger' || p === 'limp' || m === 'hurt' || m === 'fly' || m === 'held' ? FACE.ouch : m === 'flee' ? FACE.wow : m === 'brawl' || m === 'chase' || a.foe2 || p === 'fists' || /^(punch|kick|hook|upper|drop|wind|swing|throw)/.test(p) ? FACE.angry : p === 'gun' || p === 'aim' ? FACE.focus : p === 'wave' ? FACE.happy : p === 'air' ? FACE.wow : p === 'ski' || p === 'board' ? FACE.smile : 0; if (!k) { a.fs ??= Math.random(); if (a.fs < .3) k = FACE.smile; } }
-  a.fb ??= Math.random() * 9; return OPEN[k] && (t + a.fb) % 3.7 < .13 ? FACE.blink : k;
+  let k = a.face; if (a.vil && k === undefined && !a.ko && !(a.down > .3)) return a.rest > 0 ? 5 : 12; if (k === undefined || k === null) { const p = a.pose, m = a.mode; k = a.ko || a.down > .6 ? FACE.ko : a.down || p === 'stagger' || p === 'limp' || m === 'hurt' || m === 'fly' || m === 'held' ? FACE.ouch : m === 'flee' ? FACE.wow : m === 'brawl' || m === 'chase' || a.foe2 || p === 'fists' || /^(punch|kick|hook|upper|drop|wind|swing|throw)/.test(p) ? FACE.angry : p === 'gun' || p === 'aim' ? FACE.focus : p === 'wave' ? FACE.happy : p === 'air' ? FACE.wow : p === 'ski' || p === 'board' ? FACE.smile : 0; if (!k) { a.fs ??= rnd(); if (a.fs < .3) k = FACE.smile; } }
+  a.fb ??= rnd() * 9; return OPEN[k] && (t + a.fb) % 3.7 < .13 ? FACE.blink : k;
 }
