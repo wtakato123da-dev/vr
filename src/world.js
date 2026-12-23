@@ -1,4 +1,5 @@
 // 街の生成: 地形の高さ、道路、建物、小物、当たり判定、海と空
+import { sift } from './sieve.js';
 import * as T from '../vendor/three.module.min.js';
 
 export const N = 8, P = 72, HALF = N * P / 2, EDGE = HALF + 18;
@@ -427,7 +428,7 @@ export function buildWorld(scene, low) {
   const sigPole = inst(sb.build(), std(), signals.length), sigLight = inst(new T.CylinderGeometry(.19, .19, .42, 14).rotateX(Math.PI / 2).translate(0, 0, -.05), new T.MeshBasicMaterial(), signals.length, false);
   signals.forEach((s, i) => { // 進行方向 d に向かう車と向き合う (+z 面を -d へ)
     q4.setFromAxisAngle(up, Math.atan2(-s.dx, -s.dz)); m4.compose(v3.set(s.x, .1, s.z), q4, s3.setScalar(1)); sigPole.setMatrixAt(i, m4); sigLight.setMatrixAt(i, m4.multiply(new T.Matrix4().makeTranslation(4.75, 5.25, 0))); sigLight.setColorAt(i, col.set('#f00')); });
-  sigPole.material.side = T.DoubleSide;
+  sigPole.material.side = T.DoubleSide; [trunk, leaf, lampPole, bulb, pool, sigPole, sigLight].forEach(sift);
   // 観覧車の輪
   const wb = new Builder(); wb.geo(new T.TorusGeometry(19, .3, 6, 48), '#f3ead8', 0, 0, -1.4); wb.geo(new T.TorusGeometry(19, .3, 6, 48), '#f3ead8', 0, 0, 1.4);
   for (let q = 0; q < 12; q++) { const t = q / 12 * 6.283; wb.geo(new T.BoxGeometry(.18, 19, .18).translate(0, 9.5, 0).rotateZ(t), '#e8743a'); pick([1, 2, 3]); }

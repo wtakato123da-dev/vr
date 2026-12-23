@@ -55,6 +55,7 @@ npm start        # http://localhost:8080 (Node.js だけで動く。インスト
 - `src/faces.js` 顔と表情
 - `src/roke.js` テレビ局の依頼 (旅番組のロケ、替え玉出演)
 - `src/estate.js` 西浜の住宅地、タワー、邸宅の外観 / `src/home.js` 家の購入、室内、模様替えと増改築 / `src/furn.js` 家具の形と値段
+- `src/sieve.js` 並んだ同じ形 (木、街灯、信号) と人のうち、見える分だけを描く
 - `src/maker.js` キャラメイク (名前、体つき、顔、髪) / `src/vrm.js` VRM モデルの読みこみ、保存、姿勢と表情の写し。モデルは端末の IndexedDB にだけ置く
 - `src/dress.js` 服と髪型の品ぞろえ、着替えの画面 / `src/folk.js` 友人と恋人、会話、贈り物、お出かけ
 - `src/guns.js` 武器と身につける品、照準、弾の行き先、撃ってくる敵 / `src/range.js` 射撃場と装備画面 / `src/hits.js` 銃の依頼の舞台 / `src/beasts.js` イノシシと大グマ
