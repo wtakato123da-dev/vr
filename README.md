@@ -47,7 +47,7 @@ npm start        # http://localhost:8080 (Node.js だけで動く。インスト
 - `src/actors.js` 車種、人物、車の物理、交通 AI
 - `src/interiors.js` 店の中 12 種類。用事は `main.js` の `SERVICE`
 - `src/parlor.js` / `src/arcade.js` 遊技場の台の中身 / 画面 (液晶の場面は `src/lcd.js`) (出玉率は `node tests/parlor.mjs`)
-- `src/fight.js` 格闘と敵の動き / `src/tune.js` 車の改造とマイカー (車庫は八台まで)
+- `src/fight.js` 格闘と敵の動き / `src/tune.js` 車の改造とマイカー (車庫は八台まで) / `src/showroom.js` 豪邸のガレージ (車庫の車を並べて眺める)
 - `src/island.js` 東の島 (大橋、空港、航空基地) / `src/air.js` 飛行機とヘリの形と操縦、武装、敵機 / `src/sorties.js` 空の依頼の舞台
 - `src/flock.js` 新しい十機種 (曲技機、グライダー、熱気球、垂直離着陸機、飛行艇、超音速機、ステルス機、輸送機、大型ヘリ、背負いロケット) の形と動き、風と上昇気流、落とし物とつり荷 / `src/skyjobs.js` 「翼の章」の仕事と飛行クラブの種目、できばえの採点 / `src/skyclub.js` 飛行クラブの受付 (階級、日誌、図鑑) / `src/skytale.js` 「父の航路」の場面
 - `src/alps.js` 西の沖の雪山「白嶺岳」の地形、四つのコース、ゴンドラ、ふもとの村 / `src/slope.js` 滑りと跳び技、記録、ほかの滑走者 / `src/snowjobs.js` 雪の依頼 / `src/snowcup.js` 雪の大会 (スロープスタイル、ビッグエア、雪合戦レース、技くらべ)
