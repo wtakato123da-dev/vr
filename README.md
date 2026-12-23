@@ -50,7 +50,7 @@ npm start        # http://localhost:8080 (Node.js だけで動く。インスト
 - `src/guide.js` 次の仕事と目的地の案内
 - `src/travel.js` ファストトラベルの行き先と移動
 - `src/tv.js` テレビ局の番組 (クイズ、大追跡、玉合戦、ランキング)、`src/tvset.js` 建物とセット、`src/quizbook.js` クイズの問題
-- `src/trophy.js` トロフィー七十八個と、集めた数でもらえる宝
+- `src/trophy.js` トロフィー八十個と、集めた数でもらえる宝
 - `src/cockpit.js` 一人称の視点 (車内と操縦席の模型、後ろが映る鏡)
 - `src/faces.js` 顔と表情
 - `src/roke.js` テレビ局の依頼 (旅番組のロケ、替え玉出演)
@@ -63,7 +63,9 @@ npm start        # http://localhost:8080 (Node.js だけで動く。インスト
 - `src/gym.js` ジムの鍛錬と技の成長 / `src/outdoor.js` 釣り・ダイビング・パラグライダー
 - `src/wreck.js` 沈没船「千潮丸」(船内の当たり判定、宝、サメ) / `src/camp.js` 黒鉄島 / `src/tanks.js` 戦車 / `src/battles.js` 戦車の依頼 / `src/ship.js` 貨物船と銀行
 - `src/fighters.js` 選手と大会の一覧 / `src/bout.js` 試合の土台 / `src/boxing.js` 拳闘 / `src/wrestle.js` プロレス / `src/career.js` プロボクサーの練習、減量、ランキング / `src/arena.js` 地下格闘技場、申込、トーナメント表
-- `src/dates.js` デートの台本、途中のできごと、八人の物語、服の好み
+- `src/dates.js` デートの台本、途中のできごと、九人の物語、服の好み
+- `src/heart.js` ヒロイン四人の人物帳、出会いの事件、その人だけのハプニング、悩みを聴く「心の声」
+- `src/ally.js` 共闘のしくみ (ハチとトモシビ)。連作「相棒と灯」の台本は `src/missions.js` の末尾と `src/scenes.js`
 - `src/park.js` 遊園地 (観覧車・大潮コースター・花火)。線路の検査は `node tests/coaster.mjs`
 - `src/missions.js` 物語 20 話 (第13話の終章は結末が二つ、14話からは第四部「黒い潮」) と配達の副業。`MISSIONS` に手順を足すと話を増やせる
 - `src/scenes.js` 名場面の台本と敵の主要人物の姿 / `src/cinema.js` 場面を流す仕組み (カメラ、字幕、演技) / `src/villains.js` ボス戦の技と予告、運河の水門

@@ -8,7 +8,7 @@ const $ = id => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new T.
 const dirX = a => Math.sin(a), dirZ = a => Math.cos(a), RAIN = 420;
 export class Cinema {
   constructor(g, scene, io, indoor) {
-    this.g = g; this.io = io; this.indoor = indoor; this.on = null; this.force = false; this.actors = []; this.a = V(); this.b = V(); this.p = V(); this.q = V();
+    this.g = g; this.scene = scene; this.io = io; this.indoor = indoor; this.on = null; this.force = false; this.actors = []; this.a = V(); this.b = V(); this.p = V(); this.q = V();
     const P = new Float32Array(RAIN * 12); for (let i = 0; i < RAIN; i++) { const x = Math.random() * 18 - 9, y = Math.random() * 9, z = Math.random() * 18 - 9; for (const k of [0, 1]) P.set([x, y + k * 9, z, x + .04, y + k * 9 + .55, z], i * 12 + k * 6); }
     const G = new T.BufferGeometry(); G.setAttribute('position', new T.BufferAttribute(P, 3)); this.rain = new T.LineSegments(G, new T.LineBasicMaterial({ color: '#bcd4e2', transparent: true, opacity: .42 })); this.rain.visible = false; this.rain.frustumCulled = false; scene.add(this.rain);
     const tap = e => { e.preventDefault(); this.tap(); }; $('cine').addEventListener('pointerdown', tap); $('cineX').addEventListener('pointerdown', e => e.stopPropagation()); $('cineX').onclick = () => this.skip();
