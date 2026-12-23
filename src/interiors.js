@@ -19,7 +19,7 @@ export function buildRooms(scene) {
     const X = roomX(id), B = new Builder(), L = new Builder(), Q = new Builder(), G = new Builder(), people = [], machines = [], spots = [], [floor, wall, waist, top] = STYLE[id];
     const b = (x0, y0, z0, x1, y1, z1, c, t = B) => t.box(X + x0, y0, z0, X + x1, y1, z1, c), geo = (g, c, x, y, z, t = B) => t.geo(g, c, X + x, y, z), solid = (x0, z0, x1, z1, h = 9) => addSolid(X + x0, z0, X + x1, z1, -1, h);
     const cyl = (r, h, c, x, y, z, t = B, r2 = r) => geo(new T.CylinderGeometry(r2, r, h, 16), c, x, y + h / 2, z, t);
-    const person = (x, z, h, pose = '', y = 0, look = LOOKS.ped()) => { const p = { x: X + x, z, y, h, pose, look, v: 0, ph: 0, ph2: R() * 6, scale: .95 + R() * .1 }; people.push(p); return p; };
+    const person = (x, z, h, pose = '', y = 0, look = LOOKS.ped()) => { const p = { tn: 1, x: X + x, z, y, h, pose, look, v: 0, ph: 0, ph2: R() * 6, scale: .95 + R() * .1 }; people.push(p); return p; };
     // 床・壁・天井
     for (let q = -W; q < W; q++) for (let r = -D; r < D; r++) B.flat(X + q, r, X + q + 1, r + 1, 0, new T.Color(floor).multiplyScalar((q + r) & 1 ? .9 : 1));
     b(-W, H, -D, W, H + .1, D, id === 7 ? '#2a1a38' : '#e6dcc8', L);
