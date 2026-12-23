@@ -37,7 +37,7 @@ export const LV = [0, 15, 45, 75, 100];
 const rank = (f, s) => s.dear > 1 ? '伴侶' : s.dear ? '恋人' : s.pt >= 75 ? f.love ? '両思いかも' : '親友' : s.pt >= 45 ? f.love ? 'いい感じ' : '仲良し' : s.pt >= 15 ? '友だち' : s.met ? '顔見知り' : 'まだ会っていない';
 export class Folk {
   constructor(g, io) {
-    this.g = g; this.io = io; this.list = Object.entries(FOLK).map(([id, f]) => { const [x, z, h] = f.spot(); return { id, f, x, z, h, h0: h, y: null, look: { ...figure({ sk: '#eebf97', ac: '#d8432f', gc: '#f0ead8', hat: 'none', shoe: 'snk', ...f.o }), ...(id === 'yuki' ? { hat: '#f0ead8' } : {}) }, v: 0, ph: 0, ph2: Math.random() * 6, pose: 'stand', scale: f.big || .97 }; }); this.pal = null; this.cv = $('chatF').getContext('2d');
+    this.g = g; this.io = io; this.list = Object.entries(FOLK).map(([id, f]) => { const [x, z, h] = f.spot(); return { id, f, x, z, h, h0: h, y: null, look: { ch: id, ...figure({ sk: '#eebf97', ac: '#d8432f', gc: '#f0ead8', hat: 'none', shoe: 'snk', ...f.o }), ...(id === 'yuki' ? { hat: '#f0ead8' } : {}) }, v: 0, ph: 0, ph2: Math.random() * 6, pose: 'stand', scale: f.big || .97 }; }); this.pal = null; this.cv = $('chatF').getContext('2d');
     $('folkX').onclick = () => this.shut(); $('folkb').onclick = () => { $('pause').hidden = true; g.state = 'folk'; $('folk').hidden = false; this.page(); $('folkX').focus(); }; }
   s(id) { return (this.g.save.folk ||= {})[id] ||= { pt: 0, met: 0, t: -99, gt: -99, dt: -99 }; }
   // 次に聞ける物語

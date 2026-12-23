@@ -29,6 +29,7 @@ import androidx.webkit.WebViewAssetLoader;
 /** 同梱したゲーム本体を全画面の WebView で動かす。通信はしない。 */
 public class MainActivity extends ComponentActivity {
     private static final String HOST = "appassets.androidplatform.net";
+    private static final String VIEWER = "io.github.wtakato123dadev.vrmviewer";
     private WebView web;
     private ValueCallback<Uri[]> picking;
     // ファイル選び (音楽、VRM モデル): 端末標準のファイル選択を開く。読めるのは選ばれたファイルだけで、権限はいらない
@@ -106,6 +107,17 @@ public class MainActivity extends ComponentActivity {
                 picking = done;
                 // 音楽は audio/*、VRM モデルは決まった種類がないのですべてのファイルから選ぶ
                 String[] kinds = p.getAcceptTypes();
+                // VRM Viewer (同じ作者の別アプリ) の一覧から選ぶ。結果は読み取り許可つきの content:// で返る
+                if (kinds != null && kinds.length > 0 && "application/x-vrm-viewer".equals(kinds[0])) {
+                    try {
+                        picker.launch(new Intent(VIEWER + ".PICK_VRM").setPackage(VIEWER));
+                    } catch (RuntimeException e) {
+                        picking = null;
+                        done.onReceiveValue(null);
+                        web.evaluateJavascript("window.noViewer && noViewer()", null);
+                    }
+                    return true;
+                }
                 boolean audio = kinds != null && kinds.length > 0 && kinds[0] != null && kinds[0].startsWith("audio");
                 Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE)
                         .setType(audio ? "audio/*" : "*/*")

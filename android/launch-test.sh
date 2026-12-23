@@ -22,6 +22,14 @@ pick_file() { # 端末のファイル選択から、名前 $1 のものを押す
 vrm() {
   adb push tests/box.vrm /sdcard/Download/shiodokibox.vrm >/dev/null; adb shell content call --uri content://media --method scan_volume --arg external_primary >/dev/null || true; sleep 3
   wait_for at-mkGo 10 || return 1; adb shell input tap $(pos mkGo); wait_for at-mkVrm 10 || return 1; sleep 2; adb shell input tap $(pos mkVrm); pick_file shiodokibox 2b-vrm-picker || return 1; wait_for vrm=ok 20 || return 1; sleep 3; adb exec-out screencap -p > check/2c-vrm.png; }
+# VRM Viewer の一覧から選ぶ (viewer.apk があるときだけ。結果は記録だけ)
+viewer() {
+  VID=io.github.wtakato123dadev.vrmviewer; adb shell input tap $(pos mkView); sleep 3; log; adb exec-out screencap -p > check/2d-noviewer.png; adb shell dumpsys window | grep mCurrentFocus
+  [ -f viewer.apk ] || { echo "viewer.apk なし"; return 1; }; adb install -r viewer.apk; adb push tests/box.vrm /data/local/tmp/box.vrm; adb shell chmod 644 /data/local/tmp/box.vrm
+  adb shell am start -W -n $VID/com.example.vrmviewer.MainActivity -a android.intent.action.VIEW -d file:///data/local/tmp/box.vrm; sleep 25; adb exec-out screencap -p > check/2e-viewer.png
+  adb shell am start -n $ID/.MainActivity; sleep 6; N=$(grep -c vrm=ok check/log.txt); adb shell input tap $(pos mkView); sleep 9; adb exec-out screencap -p > check/2f-list.png; adb shell uiautomator dump /sdcard/ui.xml; adb shell cat /sdcard/ui.xml | grep -o 'text="[^"]\+"' | head
+  adb shell cat /sdcard/ui.xml > check/ui.xml; XY=$(python3 -c "import re;s=open('check/ui.xml').read();b=[tuple(map(int,m)) for m in re.findall(r'class=\"android.widget.Button\"[^>]*?bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]',s)];b=[q for q in b if q[3]-q[1]>200];print((b[0][0]+b[0][2])//2,(b[0][1]+b[0][3])//2) if b else None" | grep -v None) || return 1
+  adb shell input tap $XY; for _ in $(seq 12); do sleep 3; log; [ $(grep -c vrm=ok check/log.txt) -gt $N ] && { sleep 3; adb exec-out screencap -p > check/2g-linked.png; return 0; }; done; return 1; }
 music() {
   python3 -c "import wave,math,struct;w=wave.open('shiodokitest.wav','wb');w.setparams((1,2,22050,0,'NONE',''));w.writeframes(b''.join(struct.pack('<h',int(6000*math.sin(i/8))) for i in range(220500)))"
   adb push shiodokitest.wav /sdcard/Download/ >/dev/null; adb shell content call --uri content://media --method scan_volume --arg external_primary >/dev/null || true; sleep 3
@@ -29,6 +37,8 @@ music() {
   pick_file shiodokitest 5-picker || return 1; wait_for mine=playing 15 || return 1; sleep 3; adb exec-out screencap -p > check/6-mine.png; }
 sleep 12; adb exec-out screencap -p > check/2-play.png
 vrm && echo "VRM モデル: OK" || echo "VRM モデル: 確認できず"
+viewer && echo "VRM Viewer 連携: OK" || { echo "VRM Viewer 連携: 確認できず"; adb exec-out screencap -p > check/2h-viewer-ng.png; }
+adb shell am start -n $ID/.MainActivity; sleep 3
 # 戻るで キャラメイク → 幕開け → 休憩 と進む。休憩でもう一度押すとアプリが閉じるので、着いたら止める
 P=; for i in 1 2 3 4 5 6 7 8; do adb shell input keyevent KEYCODE_BACK; sleep 7; adb exec-out screencap -p > check/3-back$i.png; log; tail -n 400 check/log.txt | grep -o 'shiodoki:back=[a-z]*' | tail -1 | grep -q pause && P=1 && break; done; [ $P ] || give_up pause
 adb exec-out screencap -p > check/3-pause.png

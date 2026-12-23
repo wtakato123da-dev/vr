@@ -233,10 +233,11 @@ export const LOOKS = {
   guard: () => ({ skin: pick(SKIN), hair: pick(HAIR), top: '#f4f4f0', bot: '#37424a', shoe: '#23282b', hat: '#ef6c2f', eye: '#241c1a' }),
   ped: () => { const hair = pick(HAIR); return { skin: pick(SKIN), hair, top: pick(TOP), bot: pick(BOT), shoe: pick(['#23282b', '#f0ead8', '#8f4a37']), eye: '#241c1a', bun: Math.random() < .35 ? hair : null, hat: Math.random() < .18 ? pick(TOP) : null, bag: Math.random() < .15 ? pick(TOP) : null }; },
 };
+LOOKS.boss = { ...LOOKS.ped(), top: '#d8432f', bag: null, ch: 'client' };
 // 体つき bld: [背, 横幅, 手足, 頭, 顔の幅, 顔の長さ, 鼻]
 const FM = new T.Matrix4(), FV = new T.Vector3();
 function fit(m, k, B) { if (!B) return m; const at = AT[k]; FM.copy(m); if (at === 'head') { FM.scale(FV.set(B[3] * B[4], B[3] * B[5], B[3])); if (k === 'nose' && B[6] !== 1) { const s = B[6]; FM.multiply(NM.makeTranslation(0, .118 * (1 - s), .15 * (1 - s))).scale(FV.set(s, s, s)); } } else if (at === 'spine' || at === 'body') FM.scale(FV.set(B[1], 1, .5 + B[1] * .5)); else FM.scale(FV.set(B[2], 1, B[2])); return FM; }
-const NM = new T.Matrix4();
+const NM = new T.Matrix4(), ARMS = new Set(['cane', 'blade', 'knife', 'hammer']);
 export class Crowd {
   constructor(scene) { this.m = {}; const mat = new T.MeshStandardMaterial({ roughness: .75, side: T.DoubleSide }); for (const k in PARTS) { const o = new T.InstancedMesh(PARTS[k][0], k === 'eyes' ? faceMat() : mat, HCAP * PARTS[k][1]); o.castShadow = k !== 'eyes' && k !== 'nose'; o.frustumCulled = false; o.count = 0; this.m[k] = o; scene.add(o); } this.cell = new T.InstancedBufferAttribute(new Float32Array(HCAP), 1); this.cell.setUsage(T.DynamicDrawUsage); PARTS.eyes[0].setAttribute('cell', this.cell);
     this.scene = scene; this.vrm = null; const G = faceGeo(), M = this.mine = new T.InstancedMesh(G, faceMat(), 4); this.cell2 = new T.InstancedBufferAttribute(new Float32Array(4), 1); this.cell2.setUsage(T.DynamicDrawUsage); G.setAttribute('cell', this.cell2); M.frustumCulled = false; M.count = 0; M.visible = false; scene.add(M); }
@@ -244,7 +245,7 @@ export class Crowd {
   face(o) { const k = JSON.stringify(o); if (k === this.fk) return; this.fk = k; this.mine.material.userData.draw(o); }
   // h: {x,y,z,h,look,pose,ph(歩行位相),v,down,scale}
   render(list) {
-    const n = Math.min(list.length, HCAP), USED = {}, now = performance.now() / 1000; let mine = 0; this.vrm?.begin();
+    const n = Math.min(list.length, HCAP), USED = {}, now = performance.now() / 1000; let mine = 0; this.vrm?.begin(); this.cast?.begin();
     for (let i = 0; i < n; i++) {
       const a = list[i], run = clamp((a.v || 0) / 6, 0, 1), sw = Math.sin(a.ph || 0) * (a.v > .2 ? lerp(.35, .95, run) : 0); J.root.position.set(a.x, a.y, a.z); J.root.rotation.set(0, a.h, a.roll || 0); if (a.flip) { const t = a.tilt || 0, r = a.roll || 0; J.root.rotation.x = t; PV.set(0, .9, 0).applyEuler(J.root.rotation); J.root.position.set(a.x - PV.x, a.y + .9 - PV.y, a.z - PV.z); } const B = a.look.bld, W = B ? B[1] : 1; J.root.scale.setScalar((a.scale || 1) * (B ? B[0] : 1)); J.ua0.position.x = .255 * W; J.ua1.position.x = -.255 * W; J.ul0.position.x = .1 * W; J.ul1.position.x = -.1 * W; J.body.position.y = .86 + Math.abs(Math.cos(a.ph || 0)) * .05 * run; J.body.rotation.set(run * .16, 0, 0); J.spine.rotation.set(0, sw * .2, 0); J.head.rotation.set(-run * .1, -sw * .15, 0);
       for (const s of [0, 1]) { const k = s ? -1 : 1, w = sw * k; J['ul' + s].rotation.set(-w, 0, 0); J['ll' + s].rotation.set(a.v > .2 ? Math.max(0, w * 1.1 + .25) * (.4 + run) + run * .2 : 0, 0, 0); J['ua' + s].rotation.set(w * .9, 0, k * .1); J['la' + s].rotation.set(-.15 - run * 1.2, 0, 0); }
@@ -279,11 +280,11 @@ export class Crowd {
       else if (STAGE[a.pose]) STAGE[a.pose](J, a, Math.sin(clamp((a.at || 0) * 1.2, 0, 1) * 3.14), clamp(a.at || 0, 0, 1));
       if (a.low) { J.body.position.y -= .2; J.body.rotation.x += .3; for (const s of [0, 1]) { J['ul' + s].rotation.x -= .55; J['ll' + s].rotation.x += .75; } }
       if (a.down) { J.body.position.y = lerp(.86, .2, a.down); J.body.rotation.x = -1.5 * a.down; for (const s of [0, 1]) { J['ua' + s].rotation.set(-.4, 0, (s ? -1 : 1) * 1.2 * a.down); J['ul' + s].rotation.x = -.3; J['ll' + s].rotation.x = .5; } }
-      const cell = mood(a, now), Z = a.look.vrm && this.vrm?.on; if (Z) J.root.scale.setScalar(a.scale || 1); this.cell.setX(i, cell); J.root.updateMatrixWorld(true); const V = Z && this.vrm.pose(a, J, cell), hold = (m, s) => V ? this.vrm.hold(m, s, J) : m.copy(J['la' + s].matrixWorld); if (a.gk) hold(a.hand ||= new T.Matrix4(), 1); if (a.gl) for (const s of [0, 1]) hold(a['gl' + s] ||= new T.Matrix4(), s);
-      if (V) { for (const k in PARTS) { const w = k === 'bag' && a.look.bag && !a.fp && this.vrm.o.bag; if (w) { USED.bag = 1; this.m.bag.setMatrixAt(i, J.spine.matrixWorld); this.m.bag.setColorAt(i, col.set(a.look.bag)); } else for (let s = 0; s < PARTS[k][1]; s++) this.m[k].setMatrixAt(i * PARTS[k][1] + s, ZERO); } continue; }
+      const cell = mood(a, now), Z = a.look.vrm ? this.vrm?.on && this.vrm : a.look.ch && this.cast?.get(a); if (Z) J.root.scale.setScalar(a.scale || 1); this.cell.setX(i, cell); J.root.updateMatrixWorld(true); const V = Z && Z.pose(a, J, cell), hold = (m, s) => V ? Z.hold(m, s, J) : m.copy(J['la' + s].matrixWorld); if (a.gk) hold(a.hand ||= new T.Matrix4(), 1); if (a.gl) for (const s of [0, 1]) hold(a['gl' + s] ||= new T.Matrix4(), s);
+      if (V) { for (const k in PARTS) { const w = k === 'bag' && a.look.bag && !a.fp && Z.o.bag; if (ARMS.has(k) && a.look[k]) { USED[k] = 1; this.m[k].setMatrixAt(i, hold(FM, 1)); this.m[k].setColorAt(i, col.set(a.look[k])); } else if (w) { USED.bag = 1; this.m.bag.setMatrixAt(i, J.spine.matrixWorld); this.m.bag.setColorAt(i, col.set(a.look.bag)); } else for (let s = 0; s < PARTS[k][1]; s++) this.m[k].setMatrixAt(i * PARTS[k][1] + s, ZERO); } continue; }
       for (const k in PARTS) { const q = PARTS[k][2]; let c = a.look[q] || (q === 'sleeve' ? a.look.skin : q === 'lleg' ? a.look.bot : null); if (c && a.fp && (AT[k] === 'head' || k === 'scarf' || k === 'hood')) c = null; if (k === 'eyes' && c && a.look.fc && mine < 4) { this.mine.setMatrixAt(mine, fit(J.head.matrixWorld, k, B)); this.cell2.setX(mine++, cell); c = null; } if (c) USED[k] = 1; if (PARTS[k][1] === 1) { this.m[k].setMatrixAt(i, c ? fit(J[AT[k]].matrixWorld, k, B) : ZERO); if (c) this.m[k].setColorAt(i, col.set(k === 'eyes' ? '#fff' : c)); } else for (const s of [0, 1]) { this.m[k].setMatrixAt(i * 2 + s, fit(J[AT[k] + s].matrixWorld, k, B)); this.m[k].setColorAt(i * 2 + s, col.set(c)); } }
     }
-    this.vrm?.end(); this.mine.count = mine; this.mine.visible = mine > 0; if (mine) { this.mine.instanceMatrix.needsUpdate = true; this.cell2.needsUpdate = true; }
+    this.vrm?.end(); this.cast?.end(); this.mine.count = mine; this.mine.visible = mine > 0; if (mine) { this.mine.instanceMatrix.needsUpdate = true; this.cell2.needsUpdate = true; }
     this.cell.needsUpdate = true; for (const k in PARTS) { const o = this.m[k]; o.visible = !!USED[k]; if (!USED[k]) continue; o.count = n * PARTS[k][1]; o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true; }
   }
 }

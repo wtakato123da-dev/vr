@@ -27,6 +27,11 @@ jobs:
           "$BT/apksigner" verify --print-certs shiodoki-city.apk
           "$BT/aapt2" dump badging shiodoki-city.apk | head -12
           unzip -l shiodoki-city.apk | grep assets/game
+      - name: VRM Viewer も用意 (連携の試験用。無くても続ける)
+        continue-on-error: true
+        run: |
+          git fetch --depth 1 origin ccr-74695ca1-f5rzuw && git worktree add ../viewer FETCH_HEAD
+          cd ../viewer && chmod +x gradlew && ./gradlew --no-daemon assembleRelease && cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/viewer.apk"
       - name: エミュレーターを速くする
         run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: 実際に起動してみる
