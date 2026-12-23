@@ -28,6 +28,12 @@ export const ring = own([[-60, 3, -1400], [40, 4, -1432], [150, 7, -1486], [258,
 export const spur = own([[-60, 3, -1346], [-60, 3, -1400], [-50, 4, -1480], [-34, 4, -1560], [-30, 4, -1640], [-42, 5, -1740], [-74, 8, -1840], [-104, 8, -1930], [-126, 7, -2020], [-108, 6, -2090], [-118, 6, -2140], [-150, 6, -2166]], false, 30);
 export const gateRoad = own([[232, 17, -2196], [230, 18, -2240], [230, 18, -2312]], false, 22);
 const ROADS = [ring, spur, gateRoad];
+// 道のない所を走る競技の線。s1 は砂丘をならして、うねりと跳躍のある走路にする
+export const STAGES = {
+  s1: lane([[42, 4, -1652], [66, 4, -1652], [96, 9, -1646], [130, 19, -1622], [166, 11, -1596], [204, 21, -1598], [236, 13, -1628], [226, 23, -1668], [190, 13, -1690], [152, 21, -1684], [122, 12, -1710], [134, 20, -1746], [172, 11, -1756], [210, 22, -1744], [246, 12, -1764], [256, 19, -1802], [226, 11, -1832], [188, 20, -1822], [150, 10, -1806], [112, 19, -1822], [92, 10, -1858], [118, 19, -1892], [156, 11, -1886], [190, 19, -1868], [224, 11, -1888], [246, 8, -1926]], false),
+  s3: lane([[-300, 5, -2227], [-350, 5, -2238], [-410, 4, -2290], [-470, 3, -2350], [-540, 2.5, -2424], [-620, 2.5, -2436], [-700, 2.6, -2390], [-706, 3, -2320], [-640, 3, -2290], [-570, 3, -2310], [-500, 3, -2300], [-480, 4, -2256], [-520, 5, -2214], [-590, 7, -2176], [-640, 9.4, -2090], [-672, 11, -2042]], false),
+  oasis: lane([[20, 4, -1652], [-12, 4, -1651], [-60, 4, -1650], [-104, 4, -1650], [-117, 4, -1636], [-113, 4, -1622], [-97, 4, -1606], [-95, 4, -1570], [-93, 4, -1546], [-74, 4, -1531], [-40, 4, -1528], [2, 4, -1538], [26, 4, -1560], [44, 4, -1590], [57, 4, -1614], [54, 4, -1640], [40, 4, -1651]], true) };
+export const stageAt = (x, z, m) => Object.values(STAGES).some(r => r.some(s => Math.abs(s.x - x) < m && Math.abs(s.z - z) < m && Math.hypot(s.x - x, s.z - z) < m));
 /* ---------- 橋 ---------- */
 export const BR = { x: -60, w: 6.6, z0: -1352, z1: -1047 }, deckY = z => { const t = clamp((BR.z1 - z) / (BR.z1 - BR.z0), 0, 1); return lerp(10, 3, t * t * (3 - 2 * t)) + 4 * Math.sin(Math.PI * t) ** 2; };
 const inland = hook.h, onBridge = (x, z) => Math.abs(x - BR.x) < BR.w && z > BR.z0 && z < BR.z1;
@@ -46,7 +52,9 @@ function natural(x, z) {
 {
   const wy = new Float32Array(NX * NZ), ww = new Float32Array(NX * NZ), hy = new Float32Array(NX * NZ);
   DS.forEach((s, gi) => { const B = s.B, sn = Math.sin(s.h), cs = Math.cos(s.h); for (let j = Math.max(0, Math.ceil((s.z - B - SAND.z0) / C)); j <= Math.min(NZ - 1, (s.z + B - SAND.z0) / C); j++) for (let i = Math.max(0, Math.ceil((s.x - B - SAND.x0) / C)); i <= Math.min(NX - 1, (s.x + B - SAND.x0) / C); i++) { const dx = SAND.x0 + i * C - s.x, dz = SAND.z0 + j * C - s.z, d = Math.hypot(dx, dz), k = j * NX + i; if (d > B) continue; const y = s.y + s.g * clamp(dx * sn + dz * cs, -2, 2), w = 1 / (d * d * d + 1); wy[k] += y * w; ww[k] += w; if (d < DIST[k]) { DIST[k] = d; hy[k] = y; NEAR[k] = gi; } } });
+  const sd = new Float32Array(NX * NZ).fill(99), sy = new Float32Array(NX * NZ); for (const s of STAGES.s1) for (let j = Math.ceil((s.z - 24 - SAND.z0) / C); j <= (s.z + 24 - SAND.z0) / C; j++) for (let i = Math.ceil((s.x - 24 - SAND.x0) / C); i <= (s.x + 24 - SAND.x0) / C; i++) { const dx = SAND.x0 + i * C - s.x, dz = SAND.z0 + j * C - s.z, d = Math.hypot(dx, dz), k = j * NX + i; if (d < sd[k]) { sd[k] = d; sy[k] = s.y + s.g * clamp(dx * Math.sin(s.h) + dz * Math.cos(s.h), -2, 2); } }
   for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const x = SAND.x0 + i * C, z = SAND.z0 + j * C, k = j * NX + i; let h = natural(x, z); for (const [a, b, r, y, w] of FLAT) { const d = Math.hypot(x - a, z - b); if (d < r + w) h = lerp(y, h, ss(r, r + w, d)); } { const d = Math.max(KEEP.x0 - x, x - KEEP.x1, KEEP.z0 - z, z - KEEP.z1); if (d < 40) h = lerp(KEEP.y, h, ss(4, 40, d)); }
+    if (sd[k] < 24) h = lerp(h, sy[k], 1 - ss(8, 24, sd[k]));
     if (ww[k]) h = lerp(h, lerp(hy[k], wy[k] / ww[k], ss(6, 12, DIST[k])), 1 - ss(8, DS[NEAR[k]].B, DIST[k])); { const d = Math.hypot(x - LAKE.x, z - LAKE.z); if (d < LAKE.r + 8) h -= .75 * (1 - ss(LAKE.r - 6, LAKE.r + 2, d)); } H[k] = h; }
 }
 export const grid = (x, z) => { const u = clamp((x - SAND.x0) / C, 0, NX - 1.001), v = clamp((z - SAND.z0) / C, 0, NZ - 1.001), i = u | 0, j = v | 0, f = u - i, k = v - j, o = j * NX + i; return (H[o] * (1 - f) + H[o + 1] * f) * (1 - k) + (H[o + NX] * (1 - f) + H[o + NX + 1] * f) * k; };
