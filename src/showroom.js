@@ -9,8 +9,8 @@ import { sfx } from './audio.js';
 const $ = id => document.getElementById(id), PI = Math.PI, W = 14, D = 9.5, H = 5, HOUSE = 16, NAME = 'しおさいガレージ';
 export const HALL = 20;
 const SAY = {
-  compact: '小さくて、狭い路地も坂もへっちゃら。買い出しの相棒', sedan: '潮時でいちばん見かける、落ち着いた一台', taxi: '屋根の灯りに、街じゅうの行き先が詰まっている', sport: '低く、長く、赤く。朝の海沿いで回したくなる', truck: '荷台の傷は働きもののしるし。魚も家具もどんと来い',
-  guard: '警備隊の払い下げ、ということにしておこう', limo: '幌のない黒塗り。乗っているだけで話が通る', rally: '砂も泥も置いてきぼり。目玉は四つ', buggy: '骨組みと、エンジンと、風。砂丘の人気者', gt: '港の直線で、いちばん先に消える影', scooter: 'おかもち一つで、街の裏道をぜんぶ知っている' };
+  compact: '小さくて、狭い路地も坂もへっちゃら。買い出しの相棒', sedan: '潮時でいちばん見かける、落ち着いた一台', taxi: '屋根の灯りに、街じゅうの行き先が詰まっている', sport: '低く、長く、とがった一台。朝の海沿いで回したくなる', truck: '荷台の傷は働きもののしるし。魚も家具もどんと来い',
+  guard: '警備隊の払い下げ、ということにしておこう', limo: '幌のない、長い一台。乗っているだけで話が通る', rally: '砂も泥も置いてきぼり。目玉は四つ', buggy: '骨組みと、エンジンと、風。砂丘の人気者', gt: '港の直線で、いちばん先に消える影', scooter: 'おかもち一つで、街の裏道をぜんぶ知っている' };
 const el = (t, c, x, ...k) => { const e = document.createElement(t); if (c) e.className = c; if (x) e.textContent = x; e.append(...k.filter(Boolean)); return e; };
 export class Showroom {
   constructor(g, scene, io, indoor) {
@@ -60,7 +60,7 @@ export class Showroom {
     const floor = new T.Mesh(new T.PlaneGeometry(W * 2, D * 2).rotateX(-PI / 2), this.gloss = new T.MeshStandardMaterial({ color: '#2a4249', transparent: true, opacity: .8, roughness: .48, metalness: .2 })); floor.position.set(X, 0, 0); floor.receiveShadow = true; floor.renderOrder = 1; G.add(floor); }
   /* ---------- 車を並べる ---------- */
   set() {
-    const g = this.g, L = g.tune.cars, X = this.X; this.sig = this.key(); if (!L[this.on]) this.on = g.save.gi || 0; for (const s of this.solids) dropSolid(s); this.solids = []; this.cars = [];
+    const g = this.g, L = g.tune.cars, X = this.X; this.sig = this.key(); g.tune.neon.renderOrder = g.fleet.glow.renderOrder = 4; if (!L[this.on]) this.on = g.save.gi || 0; for (const s of this.solids) dropSolid(s); this.solids = []; this.cars = [];
     L.forEach((q, i) => { const t = TYPES[q.type]; if (!t || i >= GMAX) return; const b = this.bay(i), up = i === this.on, c = { type: t, i, x: X + (up ? 0 : b.x), y: 0, z: up ? 0 : b.z, h: up ? this.a : b.h, pitch: 0, roll: 0, lean: 0, spin: i * 1.3, steer: up ? -.5 : 0, hp: 100, col: q.col, mode: 'parked', mods: { ...mods(), ...q.mods }, mine: 1, tl: 0 }; this.cars.push(c); const r = up ? 1.5 : t.W / 2 + .06; for (const f of up ? [0] : [-.36, 0, .36]) { const x = c.x + Math.sin(c.h) * t.L * f, z = c.z + Math.cos(c.h) * t.L * f; this.solids.push(addSolid(x - r, z - r, x + r, z + r, -1, 1.3)); } if (up) this.solids.push(addSolid(X - 2.1, -.9, X + 2.1, .9, -1, 1.3), addSolid(X - .9, -2.1, X + .9, 2.1, -1, 1.3)); });
     this.plates.forEach((p, i) => { const q = L[i], t = q && TYPES[q.type], up = i === this.on && t, s = t ? t.name + (up ? '|' : '') + (i === (g.save.gi || 0) ? '*' : '') : ''; if (p.was === s + '.') return; p.was = s + '.'; const c = p.cv.getContext('2d'); c.clearRect(0, 0, 512, 128); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = t ? '#f8efda' : '#f8efda66'; c.font = `58px ${FONT}`; c.fillText(t ? t.name : '空き', 256, up || s.endsWith('*') ? 40 : 64, 500); if (up || s.endsWith('*')) { c.fillStyle = '#ffd23f'; c.font = `34px ${FONT}`; c.fillText(up ? '中央の台に展示中' : 'いま使う車', 256, 98, 500); } p.t.needsUpdate = true; }); }
   key() { const s = this.g.save; return this.g.tune.cars.map(q => q.type + q.col).join() + '/' + s.gi; }
