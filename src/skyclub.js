@@ -25,7 +25,7 @@ export class SkyClub {
   get points() { const s = this.s; return Object.keys(EVENTS).reduce((a, k) => a + medalOf(k, s.best[k]), 0) + TALE.filter(k => this.g.save.side?.[k]).length; }
   get rank() { const p = this.points; return RANKS.filter(r => p >= r[0]).length - 1; }
   prompt(p) { return !this.g.air && Math.hypot(CLUB.x + 1.4 - p.x, CLUB.z - p.z) < 2.6 ? ['飛行クラブの受付', () => this.open()] : null; }
-  open() { const g = this.g; if (g.story.cur) return g.ui.toast('仕事の途中だ。終わってからにしよう'); if (g.level) return g.ui.toast('警戒が解けてからにしよう'); this.promote(); document.exitPointerLock?.(); this.page(); $('cupX').focus(); }
+  open() { const g = this.g; if (g.story.cur) return g.ui.toast('仕事の途中だ。終わってからにしよう'); if (g.level) return g.ui.toast('警戒が解けてからにしよう'); this.promote(); this.k = 'ev'; document.exitPointerLock?.(); this.page(); $('cupX').focus(); }
   show(L) { this.on = 1; this.g.state = 'cup'; $('cup').hidden = false; $('cupC').hidden = true; $('cupT').textContent = '飛行クラブ'; $('cupX').textContent = '戻る'; $('cupL').replaceChildren(...L); $('cup').scrollTop = 0; }
   back() { this.on = 0; $('cup').hidden = true; this.g.state = 'play'; $('view').focus(); this.g.store(); }
   abort() { if (this.on) { this.on = 0; $('cup').hidden = true; } }
