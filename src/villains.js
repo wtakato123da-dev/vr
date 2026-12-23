@@ -63,7 +63,7 @@ export class Villains {
 }
 const face = (q, to, dt, k = 12) => { q.h += angDiff(to, q.h) * (1 - Math.exp(-k * dt)); };
 // 技。予告 (印) → 当たり → すき。true で終わり
-const MOVES = {
+export const MOVES = {
   // 掌底: 踏みこんで、空気ごと押しとばす
   palm(W, q, m, dt, d, to) { const T1 = q.next ? .42 : .58; if (!m.on) { m.on = 1; m.h = q.h = to; m.len = Math.max(1.6, Math.min(W.reach(q, to, 6), d + .6)); W.ring(q.x + S(to) * m.len, q.z + K(to) * m.len, 1.9, T1, { col: '#ffb43a' }); sfx('whoosh', .8); } q.v = 0; q.pose = m.t < T1 ? 'cast' : 'punch1'; q.at = m.t < T1 ? .2 : clamp((m.t - T1) / .2, 0, 1); if (m.t > T1) { m.pass = 1; if (!m.hit) { m.hit = 1; const x = q.x + S(m.h) * m.len, z = q.z + K(m.h) * m.len; q.x += S(m.h) * (m.len - .9); q.z += K(m.h) * (m.len - .9); W.dust(x, q.y, z, 1.6); W.ring(x, z, 2.6, .3, { wave: 1, col: '#ffe2a0' }); if (Math.hypot(W.g.player.x - x, W.g.player.z - z) < 2) W.strike({ x: q.x, z: q.z }, 16); } } m.rest = q.next?.length ? 0 : 1.1; return m.t > T1 + .3; },
   // 灯台の光: 自分を中心に光の帯が回る。跳んでかわす

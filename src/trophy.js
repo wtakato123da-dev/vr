@@ -1,4 +1,4 @@
-// トロフィー: 七十八の記録と、集めた数でもらえる宝
+// トロフィー: たくさんの記録と、集めた数でもらえる宝
 import { sfx } from './audio.js';
 import { MISSIONS, SIDES } from './missions.js';
 import { FISH } from './outdoor.js';
@@ -34,6 +34,9 @@ export const TROPHIES = [
     ['aim1', 1, '的のまん中', '射撃場で金メダルを取る', 1, s => keys(MODES).filter(k => (s.guns?.best?.[k] || 0) >= MODES[k].medal[2]).length], ['aim3', 3, '百発百中', '射撃場の三種目すべてで金メダル', 3, s => keys(MODES).filter(k => (s.guns?.best?.[k] || 0) >= MODES[k].medal[2]).length], ['guns', 2, '海の生きもの図鑑', '銃を6丁集める', 6, s => len(s.guns?.own)]]],
   ['軍と守り', [
     ['tankin', 1, '鉄のカメに乗る', '戦車を動かす', 1, (s, c) => len(c.tankin)], ['tank20', 2, '鉄のカメの主', '戦車や武装車を20台止める', 20, (s, c) => c.tank], ['crush', 1, 'ぺしゃんこ', '戦車で車を5台踏みつぶす', 5, (s, c) => c.crush], ['peace', 3, '灰谷の守り人', '灰谷の村を守りきる', 1, s => s.side?.camp3], ['bank', 2, '街の保安官', '銀行の金を、一枚も抜かずに返す', 1, (s, c) => c.honest], ['cargo', 2, '黒潮丸 制圧', '貨物船の荷を押さえる', 1, s => s.side?.ship]]],
+  ['砂漠とレース', [
+    ['dune', 3, '海の帰る日', '砂の章「乾いた海の心臓」を最後まで見届ける', 1, s => s.side?.dune8 ? 1 : 0], ['posts', 2, '三つの青い旗', '砂漠の拠点を三つとも取り返す', 3, s => len(s.posts)], ['vshaku', 2, 'ひとくちの水', '首領シャクドウに勝つ', 1, (s, c) => c.vil?.shaku, 1], ['ruin', 2, '石のボールより速く', '潮の神殿に挑み、金メダルで脱出する', 4, (s, c) => c.ruin], ['tab', 2, '砂に海を聴く人', '神殿の石板を8枚すべて読む', 8, s => len(s.ruin?.tab)], ['cart', 1, '坑夫王', 'トロッコの四台レースで一位になる', 1, (s, c) => len(c.cart)], ['cart2', 2, '鈴の音をこえて', 'トロッコのタイムアタックで金メダル', 1, (s, c) => len(c.cart2)],
+    ['race6', 1, '勝ちぐせ', '対戦レースで、6つのコースの一位になる', 6, s => Object.values(s.race?.pos || {}).filter(p => p === 1).length], ['duel', 2, '好敵手たち', '一騎打ちで5人に勝つ', 5, s => len(s.race?.duel)], ['cups', 3, '砂漠と街の王者', 'レースの杯を三つ優勝する', 3, s => Object.values(s.race?.cup || {}).filter(p => p === 1).length]]],
   ['空と雪と海', [
     ['loot4', 1, '沈没船の探検家', '千潮丸の宝を4つ持ち帰る', 4, s => HAUL.filter(h => s.loot?.[h.id]).length], ['loot12', 3, '千潮丸の宝守', '千潮丸の宝を12すべて集める', 12, s => HAUL.filter(h => s.loot?.[h.id]).length],
     ['craft', 2, '空の万能選手', '飛行機とヘリを5機種飛ばす', 5, (s, c) => len(c.craft)], ['craft16', 3, '空の図鑑 完成', '16の機体をすべて飛ばす', 16, (s, c) => len(c.craft)], ['stunt5', 1, '空のおてんば', '曲技を5種類きめる', 5, (s, c) => len(c.stunt)], ['mach', 1, '音の壁のむこう', '飛行機で音より速く飛ぶ', 1, (s, c) => c.mach], ['hang', 1, '空飛ぶ車屋さん', 'ヘリで車を3台つり上げる', 3, (s, c) => c.hang], ['wings', 3, '父の航路', '「翼の章」を最後まで見届ける', 1, s => s.side?.sky10 ? 1 : 0], ['club', 3, '空の達人', '飛行クラブの種目すべてで金メダル', 8, s => golds(s)],

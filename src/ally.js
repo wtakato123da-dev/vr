@@ -1,9 +1,10 @@
 // 共闘: となりで戦ってくれる人。敵は主人公だけでなく、この人たちもねらう
+import { Vector3 } from '../vendor/three.module.min.js';
 import { heightAt, pushOut } from './world.js';
 import { angDiff } from './actors.js';
 import { CAST } from './scenes.js';
 import { sfx } from './audio.js';
-const S = Math.sin, K = Math.cos;
+const S = Math.sin, K = Math.cos, V3 = (x, y, z) => new Vector3(x, y, z);
 // d 威力 / sp 走る速さ / gap 打つ間 / leap 遠い敵へ跳ぶ / trip ころぶ割合 / tough 倒れない
 export const ALLY = {
   hachi: { d: 11, sp: 5.6, gap: 1.05, trip: .22, hp: 70, rice: 16, talk: ['相棒には、指一本ふれさせねえ!', 'いてて…! でも、まかせろ!', '見たか、いまの! 見てなかった!? もう一回!'], fell: ['うおっ、石が! 石があったんだって!', 'だ、だいじょうぶ! 地面が近かっただけ!'] },
@@ -27,6 +28,7 @@ export class Allies {
       const t = a.t, X = t ? t.x : p.x - S(p.h + i * 1.4 - .7) * 2.2, Z = t ? t.z : p.z - K(p.h + i * 1.4 - .7) * 2.2, dx = X - a.x, dz = Z - a.z, d = Math.hypot(dx, dz); if (Math.hypot(p.x - a.x, p.z - a.z) > 34 || Math.abs(p.y - a.y) > 4) { a.x = p.x - S(p.h) * 2; a.z = p.z - K(p.h) * 2; a.y = heightAt(a.x, a.z, p.y + .5); this.puff(a); return; }
       if (d > .2) a.h += angDiff(Math.atan2(dx, dz), a.h) * (1 - Math.exp(-10 * dt));
       if (t && a.leap && d > 6 && a.cd <= 0) { const e = d - 1.3, x = a.x + dx / d * e, z = a.z + dz / d * e, y = heightAt(x, z, t.y + .5); if (Math.abs(y - t.y) < .6 && !pushOut({ x, z }, .3, y, {})) { a.air = { t: 0, x: a.x, z: a.z, y: a.y, X: x, Z: z, Y: y }; sfx('whoosh'); return; } }
+      if (a.gun && t && d < 27) { a.lt = (a.lt || 0) - dt; if (a.lt < 0) { a.lt = .3; const G = g.guns, o = V3(a.x, a.y + 1.4, a.z), v = V3(t.x - a.x, t.y + 1.1 - a.y - 1.4, t.z - a.z), l = v.length(); v.divideScalar(l); a.los = G.wall(o, v, l)[0] >= l - .6; } if (a.los) { a.v *= Math.exp(-8 * dt); a.gk = 'smg'; a.pose = 'gun'; a.aimP = Math.atan2(t.y - a.y, d); a.y = heightAt(a.x, a.z, a.y + .4); if (a.cd <= 0) { a.cd = a.gap * (.8 + Math.random() * .6); const u = { x: a.x + dx / d * .7, y: a.y + 1.38, z: a.z + dz / d * .7 }, ok = Math.random() < .75 - d * .012, n = () => (Math.random() - .5) * 1.6; g.guns.seg(u, ok ? { x: t.x, y: t.y + 1.1, z: t.z } : { x: t.x + n(), y: t.y + 1.2 + n(), z: t.z + n() }, '#9fe0ff', .07, .022); if (Math.random() < .6) sfx('shot', 1); if (ok && !t.vil) g.fight.hit(t, a.d, dx / d, dz / d, 1); } return; } }
       const stop = t ? 1.45 : .5, w = d > stop ? Math.min(a.sp, (d - stop) * 5 + .8) : 0; a.v += (w - a.v) * (1 - Math.exp(-9 * dt)); if (a.v < .1) a.v = 0;
       if (a.v) { const ox = a.x, oz = a.z; a.x += S(a.h) * a.v * dt; a.z += K(a.h) * a.v * dt; pushOut(a, .3, a.y, {}); if (heightAt(a.x, a.z, a.y + .4) < a.y - 2.5) { a.x = ox; a.z = oz; } a.ph += a.v * dt * 2.2; } const f = heightAt(a.x, a.z, a.y + .4); a.y = f > a.y ? Math.min(f, a.y + 6 * dt) : Math.max(f, a.y - 9 * dt);
       if (t && d < 1.9 && a.cd <= 0 && Math.abs(t.y - a.y) < 1.2) { a.cd = a.gap * (.8 + Math.random() * .5); a.n = (a.n || 0) + 1; const big = a.n % 3 === 0; a.big = big; a.sw = .32; if (a.trip && Math.random() < a.trip) { a.dn = 1.7; a.sw = 0; this.say(a, a.fell); sfx('kick', .6); return; } g.fight.hit(t, a.d * (big ? 1.7 : 1), S(a.h), K(a.h), big ? 6 : 2, big && !t.vil); }

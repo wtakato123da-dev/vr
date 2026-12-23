@@ -6,8 +6,8 @@ import { sfx } from './audio.js';
 import { LOOK } from './scenes.js';
 import { RX } from './ruin.js';
 const at = i => loop[((START + i) % loop.length + loop.length) % loop.length], rest = p => { p.v = p.vx = p.vz = p.vy = 0; p.pose = ''; p.downT = p.down = 0; };
-const still = (g, r = 999) => { g.quiet = true; const p = g.player; for (const c of [...g.cars]) if (c.mode === 'traffic' && Math.hypot(c.x - p.x, c.z - p.z) < r) g.fleet.remove(c); };
-const thug = (g, x, z, o) => { const q = g.fight.add(o?.kind || 'goon', x, z, 0, { mode: 'brawl', gun: 'pistol', gk: 'pistol', ...o }); if (q.gun === 'smg') q.gk = 'smg'; return q; };
+export const still = (g, r = 999) => { g.quiet = true; const p = g.player; for (const c of [...g.cars]) if (c.mode === 'traffic' && Math.hypot(c.x - p.x, c.z - p.z) < r) g.fleet.remove(c); };
+export const thug = (g, x, z, o) => { const q = g.fight.add(o?.kind || 'goon', x, z, 0, { mode: 'brawl', gun: 'pistol', gk: 'pistol', ...o }); if (q.gun === 'smg') q.gk = 'smg'; return q; };
 /* ---------- 埠頭の銃撃戦 ---------- */
 const WAVES = [
   { t: '見張りを片づけろ', L: [[262, 206], [274, 197], [246, 172], [234, 207]] },
@@ -38,11 +38,11 @@ const A = (u, z, o) => [RX + u, z, o], ALTAR = [
   { t: '遺跡荒らしの隊長だ', L: [A(0, -306, { kind: 'boss', name: '隊長サソリ手', gun: 'smg', hpMax: 260, burst: 7, dmg: 6, slow: 1 }), A(-13, -310), A(13, -310), A(5, -313, { gun: 'smg' })] }];
 export const scorp = q => q.kind === 'boss' ? { top: '#5a1f1a', bot: '#3a2a22', hat: '#c9a56c', sash: '#e8a53a' } : { top: '#9a4a2c', bot: '#5a4636', hat: '#c9a56c', hair: '#c9a56c', sash: '#5a1f1a', bag: null, bun: null };
 // 波ごとに相手が出る撃ち合い
-const waves = (W, cx, cz, R, hint, dress, prep) => ({
+export const waves = (W, cx, cz, R, hint, dress, prep) => ({
   start(g, G, s) { still(g, 160); s.i = -1; s.w = 0; s.gap = .8; prep?.(g, G, s); },
   tick(g, G, s, dt) { const F = g.fight.foes(), p = g.player; if (Math.hypot(p.x - cx, p.z - cz) > R) return '戦場から離れた'; if (!F.length) { if ((s.gap -= dt) > 0) return [W[s.i]?.t || '来るぞ…', '']; s.gap = 1.6; if (++s.i >= W.length) return true; s.w = s.i; const w = W[s.i]; if (s.i) { p.hp = Math.min(100, p.hp + 50); g.ui.banner(w.t, `第${s.i + 1}波`); sfx('alert'); } for (const [x, z, o] of w.L) { const q = thug(g, x, z, o); q.y = heightAt(x, z, 4); if (dress) q.look = { ...q.look, ...dress(q) }; } g.fight.rouse(); } const q = g.fight.foes().sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; return [W[Math.max(0, s.i)].t, `残り ${g.fight.foes().length}人${hint ? ` ・ ${hint}` : ''}`, q && Math.hypot(q.x - p.x, q.z - p.z) > 22 ? [q.x, q.z] : null]; },
   end(g, G) { G.barrels.length = 0; } });
-const drums = (G, L, y = 1) => { for (const [x, z] of L) G.barrels.push({ x, z, y: heightAt(x, z, y), r: .55, up: .5, hp: 20, drum: 1 }); };
+export const drums = (G, L, y = 1) => { for (const [x, z] of L) G.barrels.push({ x, z, y: heightAt(x, z, y), r: .55, up: .5, hp: 20, drum: 1 }); };
 /* ---------- 観覧車 ---------- */
 const seat = (g, i, s) => { const c = g.park.cab(i); return { x: c.x, y: c.y - 2.62, z: c.z + s * .74, h: s > 0 ? Math.PI : 0 }; };
 /* ---------- 峠の車 ---------- */
