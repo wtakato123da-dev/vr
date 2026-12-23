@@ -128,7 +128,8 @@ export function stepCar(c, dt, g) {
   const sd = shoreDist(c.x, c.z); if (c.z < -EDGE - 60 && c.x < 430) { const k = 1.5 * dt; c.vx += (Math.max(0, -390 - c.x) - Math.max(0, c.x - 360)) * k; c.vz += (Math.max(0, -1120 - c.z)) * k; } else if (sd > 150) { const k = (sd - 150) * 1.5 * dt; c.vx -= Math.sign(c.x) * k * (Math.abs(c.x) > EDGE ? 1 : 0); c.vz -= Math.sign(c.z) * k * (Math.abs(c.z) > EDGE ? 1 : 0); }
   // 上下
   const gr = heightAt(c.x, c.z, c.y - under), base = floating ? Math.max(gr, g.tide - .12 + Math.sin(g.time * 2 + c.x) * .06) : gr;
-  if (c.air <= 0) { const dy = base - c.y; if (dy < -.32 || (c.vy > 2.2 && dy < .02)) c.air = .001; else { c.vy = floating || t.boat ? 0 : clamp(dy / dt, -9, 12); c.y = base; } }
+  if (c.air <= 0) { const dy = base - c.y; if (dy < -.32 || (c.vy > 2.2 && dy < .02)) c.air = .001; else { // 坂をのぼり続けた車だけが飛ぶ。縁石のような一段は、車輪が乗りこえて終わり
+    c.up = dy > .004 ? (c.up || 0) + dt : 0; if (dy > .06 && c.up <= dt * 1.01 && !floating) { g.kerb?.(c, sp); if (sp > 3) { c.vx *= .985; c.vz *= .985; } } c.vy = floating || t.boat ? 0 : dy > 0 && c.up < .07 ? 0 : clamp(dy / dt, -9, 12); c.y = base; } }
   if (c.air > 0) { c.air += dt; c.vy -= 15 * dt; c.y += c.vy * dt; if (c.y <= base) { c.y = base; if (c.vy < -9) g.crash?.(c, -c.vy * .9, true); g.land?.(c, c.air); c.air = 0; c.vy = 0; } }
   // 建物・小物
   let hit = 0; for (const k of [.3, -.3]) {

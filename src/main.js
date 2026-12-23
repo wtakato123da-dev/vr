@@ -91,6 +91,7 @@ const wave = new T.Mesh(new T.SphereGeometry(1, 24, 12, 0, 6.3, 0, 1.6).rotateX(
 /* ---------- 出来事 ---------- */
 const loud = c => clamp(1 - Math.hypot(c.x - player.x, c.z - player.z) / 60, 0, 1);
 g.crash = (c, v, down) => { sfx('crash', clamp(v / 16, .15, 1) * loud(c)); if (v > 6) { c.hp -= (v - 5) / (c.type.armor || 1) * (c === player.car ? 1.05 : 1.5) * (1 - (c.mods?.body || 0) * .22) * (down ? .6 : 1); for (let i = 0; i < 6; i++) puff(c.x + Math.sin(c.h) * 1.6, c.y + .7, c.z + Math.cos(c.h) * 1.6, { s: 7, up: 3, g: 9, r: .09, grow: -.05, life: .6, c: '#ffb43a' }); if (c === player.car) { shake = Math.min(.6, v * .025); buzz(Math.min(90, v * 5)); if (v > 17) hurt((v - 16) * 1.3); } } };
+g.kerb = (c, v) => { if (c !== player.car || v < 3) return; sfx('land', Math.min(.35, v * .02)); shake = Math.max(shake, Math.min(.12, v * .006)); };
 g.bump = (a, b, v) => { const mine = a === player.car ? b : b === player.car ? a : null; g.crash(a, v * .8); if (v > 6) b.hp -= (v - 5) * 1.2 / (b.type.armor || 1); if (mine && mine.mode !== 'foe') { if (mine.mode === 'cop') g.crime(.5); else if (v > 5) g.crime(.18); if (mine.wasDriven && v > 9) g.honk(mine); } };
 g.honk = c => { if (loud(c) > .3) sfx('horn', .5); };
 g.land = (c, air) => { if (c !== player.car) return; trophy.max('jump', air); for (let i = 0; i < 8; i++) puff(c.x, c.y + .2, c.z, { s: 6, up: .8 }); if (air > .95) { const pay = Math.round(air * air * 45); g.money(pay); ui.toast(`大ジャンプ ${air.toFixed(1)}秒  +¥${pay}`); } };
@@ -230,11 +231,20 @@ function walk(dt, u) {
   const f = heightAt(p.x, p.z, p.y), fl = p.swim ? Math.max(f, g.tide - 1.25) : f, onG = p.y <= fl + .06; if (onG && u.jump && !p.jumped && !p.swim && p.downT <= 0) { p.vy = guns.has('kaze') ? 8.8 : 6.4; p.jumped = true; } if (!u.jump) p.jumped = false; p.vy -= 18 * dt; if (p.vy < -2.6 && !p.swim && mirror.o.top === 'hagoromo') p.vy = -2.6; p.y += p.vy * dt; if (p.y < fl) { if (p.vy < -13 && !guns.has('kaze')) { hurt((-p.vy - 12) * 5); } p.y = fl; p.vy = 0; } else if (p.vy < 0 && p.y - fl < .3 && onG) p.y = fl;
   if (!p.wasSwim && p.swim) { sfx('splash'); for (let i = 0; i < 12; i++) puff(p.x, g.tide, p.z, { s: 5, up: 3, g: 9, r: .1, c: '#e8ffff' }); } p.wasSwim = p.swim; p.ph += (p.swim ? 5 : p.v * (p.v > 5.5 ? 1.75 : 2.2)) * dt; p.at = p.act ? p.act.t / p.act.m.len : 0; p.pose = g.shot ? 'wave' : p.swim ? 'swim' : p.act ? p.act.k : p.guardT > 0 ? 'stagger' : p.v < 1 && fight.hot > 0 ? 'fists' : p.y > fl + .35 ? 'air' : p.aim > 0 ? 'aim' : '';
 }
+// 電柱: 遅ければ止められ、速ければへし折って勢いを失う。端で当たると、当たった側へ車が振られる
+function poles(c) {
+  const t = c.type, mine = c === player.car, A = t.L / 2 + .14, B = t.W / 2 + .14, sn = Math.sin(c.h), cs = Math.cos(c.h);
+  for (const l of world.lamps) { const dx = l.x - c.x, dz = l.z - c.z; if (l.fall || Math.abs(dx) > 5 || Math.abs(dz) > 5) continue; const a = dx * sn + dz * cs, b = dx * cs - dz * sn, pa = A - Math.abs(a), pb = B - Math.abs(b); if (pa <= 0 || pb <= 0) continue;
+    let vf = c.vx * sn + c.vz * cs, vl = c.vx * cs - c.vz * sn; const ka = Math.sign(a) || 1, kb = Math.sign(b) || 1, side = pb < pa * .5 && Math.abs(vl) > Math.abs(vf) * .3 || pb < .12, v = side ? vl * kb : vf * ka, need = (mine ? 8.5 : 4) / Math.sqrt(t.mass);
+    if (v > need) { const lose = Math.min(v * .45, 5.5 / t.mass); world.knockLamp(l, c.vx, c.vz); if (side) vl -= lose * kb; else { vf -= lose * ka; c.h += b / B * ka * Math.min(.16, v * .006 / t.mass); } g.crash(c, Math.min(15, 4 + v * .45)); }
+    else if (mine) { if (side) { c.x -= cs * pb * kb; c.z += sn * pb * kb; if (v > 0) vl = -vl * .1; vf *= .99; } else { c.x -= sn * pa * ka; c.z -= cs * pa * ka; if (v > 0) { vf = -vf * .16; c.h += b / B * ka * Math.min(.08, v * .008); } } if (v > 1.2) g.crash(c, v); }
+    else continue; c.vx = vf * sn + vl * cs; c.vz = vf * cs - vl * sn; return; }
+}
 function interactions(dt) {
   const p = player, all = g.peds;
-  for (const c of g.cars) { const s = Math.hypot(c.vx, c.vz); if (s < 3.5) continue; const fx = Math.sin(c.h), fz = Math.cos(c.h), over = o => { const dx = o.x - c.x, dz = o.z - c.z; return Math.abs(dx * fx + dz * fz) < c.type.L / 2 + .3 && Math.abs(dx * fz - dz * fx) < c.type.W / 2 + .3 && Math.abs(o.y - c.y) < 1.4; };
+  for (const c of g.cars) { const s = Math.hypot(c.vx, c.vz); if (s > .2 && c.y > -.5 && c.y < 2 && !c.type.boat) poles(c); if (s < 3.5) continue; const fx = Math.sin(c.h), fz = Math.cos(c.h), over = o => { const dx = o.x - c.x, dz = o.z - c.z; return Math.abs(dx * fx + dz * fz) < c.type.L / 2 + .3 && Math.abs(dx * fz - dz * fx) < c.type.W / 2 + .3 && Math.abs(o.y - c.y) < 1.4; };
     for (const q of all) if (q.mode !== 'fly' && !q.ko && !(q.vil && q.carT > g.time) && over(q)) { if (q.foe) { if (q.vil) { q.carT = g.time + 1.2; villains.hurt(q, Math.min(40, s * 2)); } else q.hp -= s * 3; if (q.hp <= 0) q.ko = 1; } knock(q, c.vx * .8, c.vz * .8); sfx('hit', loud(c)); if (c === p.car) { c.vx *= .94; c.vz *= .94; if (!q.foe) g.crime(q.guard ? .7 : .75); } } if (!p.car && !g.air && !g.perch && !g.ride && p.downT <= 0 && over(p)) { p.downT = 1.9; p.vx = c.vx * .7; p.vz = c.vz * .7; p.vy = 4; sfx('hit'); hurt(s * 1.5); }
-    if (s > 5 && c.y > -.5) for (const l of world.lamps) if (!l.fall && Math.abs(l.x - c.x) < 3 && Math.abs(l.z - c.z) < 3 && Math.hypot(l.x - c.x - fx * c.type.L * .35, l.z - c.z - fz * c.type.L * .35) < c.type.W * .62 && world.knockLamp(l, c.vx, c.vz)) { c.vx *= .86; c.vz *= .86; g.crash(c, 6.5); } }
+  }
 }
 let popT = 0; const want = low ? { car: 13, park: 7, ped: 18 } : { car: 22, park: 11, ped: 34 };
 function populate(dt, first) {
