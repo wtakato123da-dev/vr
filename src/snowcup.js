@@ -57,7 +57,7 @@ export class SnowCup {
     this.clerk = DESK.map((d, i) => ({ x: d.x - Math.sin(d.h) * .95, z: d.z - Math.cos(d.h) * .95, y: surf(d.x - Math.sin(d.h) * .95, d.z - Math.cos(d.h) * .95), h: d.h, v: 0, ph: 0, ph2: 0, pose: 'wave', look: { ...LOOKS.ped(), top: i ? '#8a5ad8' : '#e2452c', hat: '#ffd23f', bag: null } })); }
   get rec() { const r = this.g.save.scup ||= {}; for (const k in MODES) r[k] ||= [0, 0, 0]; r.beat ||= {}; return r; }
   get g3() { const r = this.rec; return Math.max(...Object.keys(MODES).map(k => r[k][1] ? 2 : r[k][0] ? 1 : 0)); }
-  near(p) { return DESK.some(d => Math.hypot(d.x + Math.sin(d.h) * 1.4 - p.x, d.z + Math.cos(d.h) * 1.4 - p.z) < 3); }
+  near(p) { return DESK.some(d => Math.hypot(d.x + Math.sin(d.h) * 1.4 - p.x, d.z + Math.cos(d.h) * 1.4 - p.z) < 3.6); }
   prompt(p) { return this.near(p) ? ['雪の大会に申し込む', () => this.open()] : null; }
   open() { const g = this.g; if (g.story.cur) return g.ui.toast('仕事の途中だ。終わってからにしよう'); if (g.level) return g.ui.toast('警戒が解けてからにしよう'); const p = g.player; this.home = { x: p.x, z: p.z, h: p.h }; this.c = null; document.exitPointerLock?.(); this.menu(); $('cupX').focus(); }
   show(title, x, L) { this.on = 1; this.g.state = 'cup'; $('cup').hidden = false; $('cupC').hidden = true; $('cupT').textContent = title; $('cupX').textContent = x; $('cupL').replaceChildren(...L); $('cup').scrollTop = 0; }
