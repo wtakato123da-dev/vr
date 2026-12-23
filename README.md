@@ -46,11 +46,11 @@ npm start        # http://localhost:8080 (Node.js だけで動く。インスト
 - `src/parlor.js` / `src/arcade.js` 遊技場の台の中身 / 画面 (液晶の場面は `src/lcd.js`) (出玉率は `node tests/parlor.mjs`)
 - `src/fight.js` 格闘と敵の動き / `src/tune.js` 車の改造とマイカー
 - `src/island.js` 東の島 (大橋、空港、航空基地) / `src/air.js` 飛行機とヘリの形と操縦、武装、敵機 / `src/sorties.js` 空の依頼の舞台
-- `src/alps.js` 西の沖の雪山「白嶺岳」の地形、四つのコース、ゴンドラ、ふもとの村 / `src/slope.js` 滑りと跳び技、記録、ほかの滑走者 / `src/snowjobs.js` 雪の依頼
+- `src/alps.js` 西の沖の雪山「白嶺岳」の地形、四つのコース、ゴンドラ、ふもとの村 / `src/slope.js` 滑りと跳び技、記録、ほかの滑走者 / `src/snowjobs.js` 雪の依頼 / `src/snowcup.js` 雪の大会 (スロープスタイル、ビッグエア、雪合戦レース、技くらべ)
 - `src/guide.js` 次の仕事と目的地の案内
 - `src/travel.js` ファストトラベルの行き先と移動
 - `src/tv.js` テレビ局の番組 (クイズ、大追跡、玉合戦、ランキング)、`src/tvset.js` 建物とセット、`src/quizbook.js` クイズの問題
-- `src/trophy.js` トロフィー八十個と、集めた数でもらえる宝
+- `src/trophy.js` トロフィー八十二個と、集めた数でもらえる宝
 - `src/cockpit.js` 一人称の視点 (車内と操縦席の模型、後ろが映る鏡)
 - `src/faces.js` 顔と表情
 - `src/roke.js` テレビ局の依頼 (旅番組のロケ、替え玉出演)

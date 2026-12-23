@@ -39,6 +39,7 @@ export const WEAR = {
   beanie: { name: 'ポンポンの毛糸帽', does: '雪山の技の点が二割ふえる', from: '「はじめての雪」' },
   wax: { name: '名人のワックス', does: '板が水色になり、よく滑る', from: '「旗門の夕べ」' },
   thunder: { name: '雷神の板', does: '金色の板。急な曲がりでも横すべりしない', from: '「雷神の壁」' },
+  lunar: { name: '月面王者の板', does: '紫の板。空中で速く回り、着地のぶれを吸いこむ', from: '「月面グランプリ」' },
   spring: { name: '月面ブーツ', does: '雪の上のジャンプが高くなる', from: '「月夜の大跳躍」' },
   patrol: { name: '雪山救助隊の腕章', does: '転んでも早く起き上がれる', from: '「吹雪の三人」' },
   gale: { name: '追い風のウェア', does: '前傾で滑ると、さらに速い', from: '「白い波」' },
@@ -83,6 +84,7 @@ export class Guns {
   cap(k = this.eq) { return Math.round(GUNS[k].mag * (this.has('mag') ? 1.5 : 1)); }
   get armed() { const g = this.g, p = g.player; return !!this.eq && !g.air && g.state === 'play' && !g.inside && !g.sport && !p.swim && !p.climb && !(p.downT > 0) && (!p.car || GUNS[this.eq].car && !p.car.type.tank) && g.ride?.kind !== 'train'; }
   give(k) { const b = this.bag; if (GUNS[k]) { if (b.own.includes(k)) return false; b.own.push(k); } else { if (b.wear.includes(k)) return false; b.wear.push(k); b.on.push(k); this.dress(); } this.g.store(); return true; }
+  wearName(k) { return (GUNS[k] || WEAR[k]).name; }
   reward(k, wait = 4200) { if (!this.give(k)) return; const w = GUNS[k] || WEAR[k]; setTimeout(() => { this.g.ui.banner(w.name, `特別報酬 ・ ${w.does || w.kind}`); sfx('rush'); }, wait); }
   dress() { this.g.mirror?.base(); const L = LOOKS.player, h = k => this.has(k); L.vest = h('vest') ? '#2f3a48' : null; if (h('shades')) L.shades = '#15181d'; if (h('scarf')) L.scarf = '#e2452c'; if (h('bear')) L.ears = '#4a3226'; if (h('kaze')) L.shoe = '#ffcf3a'; if (h('crown')) { L.crown = '#ffcf3a'; L.hat = L.ears = null; } if (this.g.disguise) Object.assign(L, this.g.disguise); }
   equip(k, quiet) { this.eq = k; this.aiming = false; this.rel = 0; this.zoom = 0; this.cd = .15; if (k) this.ammo[k] ??= this.cap(k); if (!quiet) { sfx('ui'); this.g.ui.toast(k ? `${GUNS[k].kind}「${GUNS[k].name}」` : '素手'); } }

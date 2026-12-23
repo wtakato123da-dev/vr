@@ -14,6 +14,7 @@ import { SCENES } from './scenes.js';
 const $ = id => document.getElementById(id), keys = o => Object.keys(o || {}), len = (o, f = v => v) => Object.values(o || {}).filter(f).length;
 const TALEN = Object.values(TALES).reduce((a, t) => a + t.length, 0);
 export const GRADE = ['', '銅', '銀', '金'], METAL = ['', '#d08a55', '#cfd8dd', '#ffcf3a'];
+const snowWins = s => ['slope', 'big', 'snow'].reduce((a, k) => a + (s.scup?.[k] || []).reduce((x, y) => x + y, 0), 0);
 const best = (s, k) => s.tv?.best?.[k] || 0, medal = (s, g) => COURSES.filter(c => (s.snow?.[c.id]?.m ?? 9) <= g).length;
 // [id, 位, 名前, 条件, 目標, いまの値(save, 数えた記録), 秘密]
 export const TROPHIES = [
@@ -34,7 +35,7 @@ export const TROPHIES = [
   ['空と雪と海', [
     ['loot4', 1, '沈没船の探検家', '千潮丸の宝を4つ持ち帰る', 4, s => HAUL.filter(h => s.loot?.[h.id]).length], ['loot12', 3, '千潮丸の宝守', '千潮丸の宝を12すべて集める', 12, s => HAUL.filter(h => s.loot?.[h.id]).length],
     ['craft', 2, '空の万能選手', '飛行機とヘリを5機種飛ばす', 5, (s, c) => len(c.craft)], ['alt', 1, '雲のとなり', '高さ250mまで上がる', 250, (s, c) => c.alt], ['para', 1, '風の便り', 'パラグライダーで500m飛ぶ', 500, s => s.fly],
-    ['snow1', 1, 'はじめてのメダル', '雪山のどれかのコースで銅以上', 1, s => medal(s, 2)], ['snow4', 3, '白嶺岳の王者', '雪山の全コースで金メダル', COURSES.length, s => medal(s, 0)], ['trick', 2, '月までとどけ', '雪山の一回の技で800点', 800, s => s.snow?.trick],
+    ['snow1', 1, 'はじめてのメダル', '雪山のどれかのコースで銅以上', 1, s => medal(s, 2)], ['snow4', 3, '白嶺岳の王者', '雪山の全コースで金メダル', COURSES.length, s => medal(s, 0)], ['trick', 2, '月までとどけ', '雪山の一回の技で800点', 800, s => s.snow?.trick], ['scup1', 2, '表彰台のまんなか', '雪の大会で優勝する', 1, s => snowWins(s)], ['scup3', 3, '白銀の三冠王', 'スロープスタイル、ビッグエア、雪合戦レースの最上位をすべて制する', 3, s => ['slope', 'big', 'snow'].filter(k => s.scup?.[k]?.[2]).length],
     ['fish6', 1, '釣り日和', '魚を6種類釣る', 6, s => FISH.filter(f => s.fish?.[f.id]).length], ['fish12', 3, '魚の図鑑 完成', '魚を12種類すべて釣る', 12, s => FISH.filter(f => s.fish?.[f.id]).length], ['dive', 2, '海の底の宝', '一度の潜水で¥800分を拾う', 800, s => s.dive]]],
   ['黒い潮', [
     ['vgen', 1, '大槌を止めた', '若頭ゲンブに勝つ', 1, (s, c) => c.vil?.genbu], ['vumi', 2, '海ほたるの夜明け', '殺し屋ウミホタルに勝つ', 1, (s, c) => c.vil?.umi], ['vaka', 2, '赤錆を洗う波', '総帥アカガネに勝つ', 1, (s, c) => c.vil?.akagane], ['vmiz', 3, '黒い潮が引いた朝', '組長ミズチに勝ち、第四部を終える', 20, s => s.mission],

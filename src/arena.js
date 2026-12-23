@@ -55,7 +55,7 @@ export class Arena {
   prompt() { const g = this.g, p = g.player, R = this.pit, d = (x, z) => Math.hypot(x - p.x, z - p.z); if (this.live) return this.live.ph === 'fight' && !this.live.sure && d(R.x, PIT.r) < 1.6 ? ['金網を開けて棄権する', () => { this.live.sure = 1; this.lost('棄権'); }] : null; if (d(R.x, R.D - .5) < 1.3) return ['地上へ戻る', () => this.io.through(() => g.goOut())]; if (d(...R.counter) < 2.2) return ['大会に申し込む', () => this.open(['cage'])]; return null; }
   open(modes, k = modes[0]) { const g = this.g; if (g.story.cur) return g.ui.toast('仕事の途中だ。終わってからにしよう'); if (g.level) return g.ui.toast('警戒が解けてからにしよう'); this.modes = modes; this.k = k; g.state = 'cup'; $('cup').hidden = false; document.exitPointerLock?.(); this.menu(); $('cupX').focus(); }
   shut() { $('cup').hidden = true; this.g.state = 'play'; this.g.store(); $('view').focus(); }
-  back() { if (this.pro.on) return this.pro.back(); if (this.cup && !this.cup.over) { if (!this.cup.sure) { this.cup.sure = 1; $('cupX').textContent = '本当に棄権する?'; return; } this.g.ui.toast('大会を棄権した'); } this.cup = null; this.shut(); }
+  back() { if (this.g.slope?.cup.on) return this.g.slope.cup.back(); if (this.pro.on) return this.pro.back(); if (this.cup && !this.cup.over) { if (!this.cup.sure) { this.cup.sure = 1; $('cupX').textContent = '本当に棄権する?'; return; } this.g.ui.toast('大会を棄権した'); } this.cup = null; this.shut(); }
   // 相手を選べるのは、出られる大会の位まで
   rank(k) { const r = this.rec[k]; return r[1] ? 2 : r[0] ? 1 : 0; }
   menu() {
