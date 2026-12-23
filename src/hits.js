@@ -3,6 +3,7 @@ import { heightAt, clamp, line as L } from './world.js';
 import { LOOKS } from './actors.js';
 import { loop, START } from './inaka.js';
 import { sfx } from './audio.js';
+import { LOOK } from './scenes.js';
 const at = i => loop[((START + i) % loop.length + loop.length) % loop.length], rest = p => { p.v = p.vx = p.vz = p.vy = 0; p.pose = ''; p.downT = p.down = 0; };
 const still = (g, r = 999) => { g.quiet = true; const p = g.player; for (const c of [...g.cars]) if (c.mode === 'traffic' && Math.hypot(c.x - p.x, c.z - p.z) < r) g.fleet.remove(c); };
 const thug = (g, x, z, o) => { const q = g.fight.add(o?.kind || 'goon', x, z, 0, { mode: 'brawl', gun: 'pistol', gk: 'pistol', ...o }); if (q.gun === 'smg') q.gk = 'smg'; return q; };
@@ -16,7 +17,12 @@ const HOLD = [
   { t: '岸壁の見張りを倒せ', L: [[299, 122], [300, 170], [302, 114]] },
   { t: 'タラップを上がって甲板へ', L: [[325, 130], [332, 146], [336, 141], [331, 160, { gun: 'smg' }]] },
   { t: '船首の組員を片づけろ', L: [[326, 168], [336, 164], [331, 178, { gun: 'smg' }], [325, 184], [337, 186]] },
-  { t: '若頭ゲンブのおでましだ', L: [[330, 114, { kind: 'boss', name: 'ゲンブ', gun: 'smg', hpMax: 330, burst: 8, dmg: 6, slow: .95 }], [325, 113, { gun: 'smg' }], [336, 113], [331, 122]] }];
+  { t: '若頭ゲンブのおでましだ', L: [[330, 114, { kind: 'boss', name: 'ゲンブ', title: '黒潮組 若頭', vip: 1, mus: 'battle', scale: 1.24, look: { ...LOOK.genbu, hammer: null }, gun: 'smg', hpMax: 330, burst: 8, dmg: 6, slow: .95 }], [325, 113, { gun: 'smg' }], [336, 113], [331, 122]] }];
+/* ---------- 黒い潮: 組長の近衛 ---------- */
+const GUARDS = [
+  { t: '岸壁の近衛を退ける', L: [[299, 122], [300, 170], [303, 132, { gun: 'smg' }]] },
+  { t: 'タラップを上がって甲板へ', L: [[325, 130], [332, 146], [336, 141], [331, 158, { gun: 'smg' }], [326, 150]] },
+  { t: '船首への道をひらく', L: [[326, 168], [336, 166, { gun: 'smg' }], [331, 178, { gun: 'smg' }], [325, 184], [337, 186], [331, 188]] }];
 /* ---------- 銀行の前 ---------- */
 const ROB = [
   { t: '覆面の強盗を止めろ', L: [[88, -222], [98, -223], [104, -214], [80, -213]] },
@@ -45,6 +51,7 @@ export const STAGES = {
     tick(g, G, s, dt) { const F = g.fight.foes(), p = g.player; if (Math.hypot(p.x - 250, p.z - 180) > 120) return '戦場から離れた'; if (!F.length) { if ((s.gap -= dt) > 0) return [WAVES[s.i]?.t || '来るぞ…', '']; s.gap = 1.6; if (++s.i >= WAVES.length) return true; s.w = s.i; const w = WAVES[s.i]; if (s.i) { p.hp = Math.min(100, p.hp + 45); g.ui.banner(w.t, `第${s.i + 1}波`); sfx('alert'); } for (const [x, z, o] of w.L) thug(g, x, z, o); g.fight.rouse(); } const q = F.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; return [WAVES[Math.max(0, s.i)].t, `残り ${g.fight.foes().length}人 ・ 赤い樽は爆発する`, q && Math.hypot(q.x - p.x, q.z - p.z) > 24 ? [q.x, q.z] : null]; },
     end(g, G) { G.barrels.length = 0; } },
   ship: waves(HOLD, 318, 148, 110, '赤い樽は爆発する', null, (g, G) => drums(G, [[298, 134], [303, 158], [326, 138], [333, 130], [332, 158], [326, 178], [337, 180], [326.5, 116], [333, 115.5]], 4)),
+  deck: waves(GUARDS, 318, 148, 110, '船首に、組長がいる', q => ({ top: '#1a1c24', bot: '#14151b', sleeve: '#1a1c24', shades: '#0c0d10', sash: '#a8283a' }), (g, G) => drums(G, [[298, 134], [303, 158], [326, 138], [333, 130], [332, 158], [326, 178]], 4)),
   bank: waves(ROB, 92, -218, 90, '車の陰に隠れよう', q => q.kind === 'boss' ? {} : { top: '#2b2f36', hat: '#23262e', hair: '#23262e', bot: '#3a3f46' }, g => { g.gangCar = null; for (const [t, x, z, h, c] of [['truck', 100, -219.5, 1.5, '#23262e'], ['sedan', 84, -219, 1.7, '#6a6f76'], ['compact', 108, -212, 1.2, '#d8b04a'], ['guard', 76, -211, .5]]) g.vehicle(t, x, z, h, c ? { col: c } : {}); }),
   haidani: waves(HAIDANI, 1012, -930, 130, '土のうの陰から撃つ', q => ({ top: q.kind === 'boss' ? '#7a1f22' : '#8a5a3a', bot: '#4a4038', hat: '#a03a2c' }), (g, G) => { drums(G, [[1032, -932], [986, -926], [1070, -936], [962, -932]]); const p = g.player; g.leave(true); Object.assign(p, { x: 1012, z: -940, y: 0, h: 0 }); g.camYaw = 1.2; }),
   /* 高いクレーンから、荷を届けるミオを守る */

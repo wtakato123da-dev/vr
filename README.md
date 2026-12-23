@@ -23,6 +23,7 @@ npm start        # http://localhost:8080 (Node.js だけで動く。インスト
 | 沈没船: 泳ぐ / 浮上 / 宝の方向とサメよけ | WASD (見ている向きへ) / Space / F | 左の丸 / 浮上 / 探す |
 | スキー・スノーボード: 曲がる・前傾・止まる / ためて跳ぶ / 雪玉・グラブ | WASD / Space を離す / クリック・F | 左の丸 / ためて跳ぶ / 雪玉・つかむ |
 | 銃の持ち替え / 構える / 撃つ / 込め直し | Q / 右クリック・Z / 左クリック・F / R | 武器 / 構える / 撃つ / 残弾の表示 |
+| 名場面: 次の台詞 / とばす | Space・クリック / Esc | 画面を押す / とばす |
 | ニトロ (改造車) | Shift | ニトロ |
 | マイカーを呼ぶ | G | 休憩画面のボタン |
 | 地図・視点・ラジオ・警笛・休憩 | M・C・R・H・P | 地図・休憩 |
@@ -47,7 +48,7 @@ npm start        # http://localhost:8080 (Node.js だけで動く。インスト
 - `src/guide.js` 次の仕事と目的地の案内
 - `src/travel.js` ファストトラベルの行き先と移動
 - `src/tv.js` テレビ局の番組 (クイズ、大追跡、玉合戦、ランキング)、`src/tvset.js` 建物とセット、`src/quizbook.js` クイズの問題
-- `src/trophy.js` トロフィー七十個と、集めた数でもらえる宝
+- `src/trophy.js` トロフィー七十八個と、集めた数でもらえる宝
 - `src/cockpit.js` 一人称の視点 (車内と操縦席の模型、後ろが映る鏡)
 - `src/faces.js` 顔と表情
 - `src/roke.js` テレビ局の依頼 (旅番組のロケ、替え玉出演)
@@ -60,7 +61,8 @@ npm start        # http://localhost:8080 (Node.js だけで動く。インスト
 - `src/fighters.js` 選手と大会の一覧 / `src/bout.js` 試合の土台 / `src/boxing.js` 拳闘 / `src/wrestle.js` プロレス / `src/career.js` プロボクサーの練習、減量、ランキング / `src/arena.js` 地下格闘技場、申込、トーナメント表
 - `src/dates.js` デートの台本、途中のできごと、八人の物語、服の好み
 - `src/park.js` 遊園地 (観覧車・大潮コースター・花火)。線路の検査は `node tests/coaster.mjs`
-- `src/missions.js` 物語 13 話 (終章は結末が二つ) と配達の副業。`MISSIONS` に手順を足すと話を増やせる
+- `src/missions.js` 物語 20 話 (第13話の終章は結末が二つ、14話からは第四部「黒い潮」) と配達の副業。`MISSIONS` に手順を足すと話を増やせる
+- `src/scenes.js` 名場面の台本と敵の主要人物の姿 / `src/cinema.js` 場面を流す仕組み (カメラ、字幕、演技) / `src/villains.js` ボス戦の技と予告、運河の水門
 - `src/oldtown.js` 沈んだ町「旧潮時」の地形と家並み、満ちてくる海、碑文、住人
 - `src/main.js` 操作、カメラ、警備隊、毎フレームの処理
 - `src/ui.js` / `src/audio.js` 画面表示 / 効果音とラジオ

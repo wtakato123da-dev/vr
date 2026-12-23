@@ -1,4 +1,4 @@
-// トロフィー: 五十の記録と、集めた数でもらえる宝
+// トロフィー: 七十八の記録と、集めた数でもらえる宝
 import { sfx } from './audio.js';
 import { MISSIONS, SIDES } from './missions.js';
 import { FISH } from './outdoor.js';
@@ -10,6 +10,7 @@ import { MODES } from './range.js';
 import { CUPS } from './furn.js';
 import { TALES } from './dates.js';
 import { HAUL } from './wreck.js';
+import { SCENES } from './scenes.js';
 const $ = id => document.getElementById(id), keys = o => Object.keys(o || {}), len = (o, f = v => v) => Object.values(o || {}).filter(f).length;
 const TALEN = Object.values(TALES).reduce((a, t) => a + t.length, 0);
 export const GRADE = ['', '銅', '銀', '金'], METAL = ['', '#d08a55', '#cfd8dd', '#ffcf3a'];
@@ -35,6 +36,9 @@ export const TROPHIES = [
     ['craft', 2, '空の万能選手', '飛行機とヘリを5機種飛ばす', 5, (s, c) => len(c.craft)], ['alt', 1, '雲のとなり', '高さ250mまで上がる', 250, (s, c) => c.alt], ['para', 1, '風の便り', 'パラグライダーで500m飛ぶ', 500, s => s.fly],
     ['snow1', 1, 'はじめてのメダル', '雪山のどれかのコースで銅以上', 1, s => medal(s, 2)], ['snow4', 3, '白嶺岳の王者', '雪山の全コースで金メダル', COURSES.length, s => medal(s, 0)], ['trick', 2, '月までとどけ', '雪山の一回の技で800点', 800, s => s.snow?.trick],
     ['fish6', 1, '釣り日和', '魚を6種類釣る', 6, s => FISH.filter(f => s.fish?.[f.id]).length], ['fish12', 3, '魚の図鑑 完成', '魚を12種類すべて釣る', 12, s => FISH.filter(f => s.fish?.[f.id]).length], ['dive', 2, '海の底の宝', '一度の潜水で¥800分を拾う', 800, s => s.dive]]],
+  ['黒い潮', [
+    ['vgen', 1, '大槌を止めた', '若頭ゲンブに勝つ', 1, (s, c) => c.vil?.genbu], ['vumi', 2, '海ほたるの夜明け', '殺し屋ウミホタルに勝つ', 1, (s, c) => c.vil?.umi], ['vaka', 2, '赤錆を洗う波', '総帥アカガネに勝つ', 1, (s, c) => c.vil?.akagane], ['vmiz', 3, '黒い潮が引いた朝', '組長ミズチに勝ち、第四部を終える', 20, s => s.mission],
+    ['aoi', 2, 'いつもの席', 'アオイを食堂へ連れて帰る', 1, s => s.aoi === 'free' ? 1 : 0, 1], ['film10', 1, '映画好き', '名場面を10見る', 10, s => len(s.film)], ['filmall', 2, '潮時名画座', '名場面をすべて見る', keys(SCENES).length, s => len(s.film)], ['re4', 3, '影を越える者', '「影との再戦」で四人全員に勝つ', 4, (s, c) => len(c.re)]]],
   ['街の暮らし', [
     ['ball5', 1, '浮き玉ひろい', '浮き玉を5個見つける', 5, s => len(s.floats, v => v !== undefined)], ['ball20', 3, '浮き玉名人', '浮き玉を20個すべて見つける', 20, s => len(s.floats, v => v !== undefined)], ['home', 1, 'わが家', '家を買う', 1, s => len(s.homes)], ['home6', 3, '港町の大家さん', '六つの家をすべて買う', 6, s => len(s.homes)], ['wear', 1, 'おしゃれ番長', '服と髪型を10点買う', 10, s => len(s.closet)],
     ['met', 1, '顔なじみ', '街の8人と知り合う', 8, s => len(s.folk, q => q.met)], ['pal', 2, '心の友', '誰かと親友か恋人になる', 75, s => Math.max(0, ...Object.values(s.folk || {}).map(q => q.pt || 0))],
