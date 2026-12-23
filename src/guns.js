@@ -84,7 +84,7 @@ export class Guns {
   list() { return [...new Set([...this.bag.own, ...this.lend])]; }
   get gun() { return this.eq ? GUNS[this.eq] : null; }
   cap(k = this.eq) { return Math.round(GUNS[k].mag * (this.has('mag') ? 1.5 : 1)); }
-  get armed() { const g = this.g, p = g.player; return !!this.eq && !g.air && g.state === 'play' && !g.inside && !g.sport && !p.swim && !p.climb && !(p.downT > 0) && (!p.car || GUNS[this.eq].car && !p.car.type.tank) && g.ride?.kind !== 'train'; }
+  get armed() { const g = this.g, p = g.player; return !!this.eq && !g.air && g.state === 'play' && !g.inside && !g.sport && !p.swim && !p.climb && !(p.downT > 0) && (!p.car || GUNS[this.eq].car && !p.car.type.tank) && g.ride?.kind !== 'train' && g.ride?.kind !== 'cart'; }
   give(k) { const b = this.bag; if (GUNS[k]) { if (b.own.includes(k)) return false; b.own.push(k); } else { if (b.wear.includes(k)) return false; b.wear.push(k); b.on.push(k); this.dress(); } this.g.store(); return true; }
   wearName(k) { return (GUNS[k] || WEAR[k]).name; }
   reward(k, wait = 4200) { if (!this.give(k)) return; const w = GUNS[k] || WEAR[k]; setTimeout(() => { this.g.ui.banner(w.name, `特別報酬 ・ ${w.does || w.kind}`); sfx('rush'); }, wait); }

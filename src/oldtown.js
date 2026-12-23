@@ -5,7 +5,7 @@ import { LOOKS } from './actors.js';
 import { sfx } from './audio.js';
 export const OX = 8000, LOW = -6;
 const sm = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, wob = (u, z) => Math.sin(u * .13 + 1) * Math.cos(z * .11) * .5 + Math.sin(u * .31 + z * .23) * .22;
-export const isOld = x => x > 7000;
+export const isOld = x => x > 7000 && x < 8700;
 // 通りの高さ: 南の海の道から下り、広場を抜け、二段の石段で北の社へ上る
 const street = z => z > 128 ? 10 : z > 76 ? 10 * sm((z - 76) / 52) : z > -8 ? 0 : z > -26 ? 4.2 * sm((-8 - z) / 18) : z > -36 ? 4.2 : z > -54 ? 4.2 + 4.8 * sm((-36 - z) / 18) : 9;
 export function ground(u, z) {

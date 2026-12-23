@@ -38,7 +38,7 @@ const boxDist = (x, z, r) => Math.hypot(Math.max(r.x0 - x, x - r.x1, 0), Math.ma
 export const shoreDist = (x, z) => { if (x > INDOOR) return 0; if (z < -1130) return Math.min(boxDist(x, z, SAND), x > 430 ? boxDist(x, z, CAMP) : Math.hypot(Math.max(Math.abs(x) - EDGE, 0), -z - EDGE)); const c = Math.hypot(Math.max(Math.abs(x) - EDGE, 0), Math.max(Math.abs(z) - EDGE, 0)); return x > 430 ? Math.min(c, boxDist(x, z, ISL), z < -280 ? boxDist(x, z, CAMP) : 999) : x < -430 ? Math.min(c, boxDist(x, z, SNOW)) : c; };
 export const hook = { h: null, car: null, tune: null, rims: null, air: null, snow: null, grip: null }; // 隣町 (inaka.js) が地形と路面をつなぐ
 export function heightAt(x, z, y = 0) {
-  if (x > INDOOR) return x > 7000 && hook.old ? hook.old(x, z) : hook.room ? hook.room(x, z, y) : 0;
+  if (x > INDOOR) return x > 7000 && hook.old ? hook.old(x, z, y) : hook.room ? hook.room(x, z, y) : 0;
   if (z < -EDGE && hook.h) { const v = hook.h(x, z, y); if (v !== null) return v; }
   if (x > 300 && hook.air) { const v = hook.air(x, z, y); if (v !== null) return v; }
   if (x < -300 && hook.snow) { const v = hook.snow(x, z, y); if (v !== null) return v; }

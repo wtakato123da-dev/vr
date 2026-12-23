@@ -4,6 +4,7 @@ import { LOOKS } from './actors.js';
 import { loop, START } from './inaka.js';
 import { sfx } from './audio.js';
 import { LOOK } from './scenes.js';
+import { RX } from './ruin.js';
 const at = i => loop[((START + i) % loop.length + loop.length) % loop.length], rest = p => { p.v = p.vx = p.vz = p.vy = 0; p.pose = ''; p.downT = p.down = 0; };
 const still = (g, r = 999) => { g.quiet = true; const p = g.player; for (const c of [...g.cars]) if (c.mode === 'traffic' && Math.hypot(c.x - p.x, c.z - p.z) < r) g.fleet.remove(c); };
 const thug = (g, x, z, o) => { const q = g.fight.add(o?.kind || 'goon', x, z, 0, { mode: 'brawl', gun: 'pistol', gk: 'pistol', ...o }); if (q.gun === 'smg') q.gk = 'smg'; return q; };
@@ -31,6 +32,11 @@ const HAIDANI = [
   { t: '村へ入る赤錆団を止める', L: [[1078, -930], [1092, -936], [1086, -922]] },
   { t: '西からも来る!', L: [[950, -930, { gun: 'smg' }], [940, -924], [946, -945], [1064, -905], [1050, -900]] },
   { t: '副団長の部隊だ', L: [[1012, -890, { kind: 'boss', name: '副団長', gun: 'smg', hpMax: 260, burst: 7, dmg: 6, slow: 1 }], [1000, -888], [1026, -890], [990, -910, { gun: 'smg' }]] }];
+const A = (u, z, o) => [RX + u, z, o], ALTAR = [
+  { t: '宝珠をねらう灼け蠍だ!', L: [A(-11, -296), A(11, -296), A(0, -308), A(-6, -310, { gun: 'smg' })] },
+  { t: '奥からもう一隊', L: [A(-16, -300), A(16, -300), A(8, -311, { gun: 'smg' }), A(-8, -311, { gun: 'smg' }), A(0, -312)] },
+  { t: '遺跡荒らしの隊長だ', L: [A(0, -306, { kind: 'boss', name: '隊長サソリ手', gun: 'smg', hpMax: 260, burst: 7, dmg: 6, slow: 1 }), A(-13, -310), A(13, -310), A(5, -313, { gun: 'smg' })] }];
+export const scorp = q => q.kind === 'boss' ? { top: '#5a1f1a', bot: '#3a2a22', hat: '#c9a56c', sash: '#e8a53a' } : { top: '#9a4a2c', bot: '#5a4636', hat: '#c9a56c', hair: '#c9a56c', sash: '#5a1f1a', bag: null, bun: null };
 // 波ごとに相手が出る撃ち合い
 const waves = (W, cx, cz, R, hint, dress, prep) => ({
   start(g, G, s) { still(g, 160); s.i = -1; s.w = 0; s.gap = .8; prep?.(g, G, s); },
@@ -53,6 +59,8 @@ export const STAGES = {
   ship: waves(HOLD, 318, 148, 110, '赤い樽は爆発する', null, (g, G) => drums(G, [[298, 134], [303, 158], [326, 138], [333, 130], [332, 158], [326, 178], [337, 180], [326.5, 116], [333, 115.5]], 4)),
   deck: waves(GUARDS, 318, 148, 110, '船首に、組長がいる', q => ({ top: '#1a1c24', bot: '#14151b', sleeve: '#1a1c24', shades: '#0c0d10', sash: '#a8283a' }), (g, G) => drums(G, [[298, 134], [303, 158], [326, 138], [333, 130], [332, 158], [326, 178]], 4)),
   bank: waves(ROB, 92, -218, 90, '車の陰に隠れよう', q => q.kind === 'boss' ? {} : { top: '#2b2f36', hat: '#23262e', hair: '#23262e', bot: '#3a3f46' }, g => { g.gangCar = null; for (const [t, x, z, h, c] of [['truck', 100, -219.5, 1.5, '#23262e'], ['sedan', 84, -219, 1.7, '#6a6f76'], ['compact', 108, -212, 1.2, '#d8b04a'], ['guard', 76, -211, .5]]) g.vehicle(t, x, z, h, c ? { col: c } : {}); }),
+  /* 宝珠の間: 灼け蠍と撃ち合う */
+  altar: waves(ALTAR, RX, -292, 60, '柱と石の陰に隠れよう', scorp, (g, G) => { for (const [u, z] of [[-10, -298], [10, -298], [0, -284], [-16, -282], [16, -282]]) G.barrels.push({ x: RX + u, z, y: heightAt(RX + u, z, 14), r: .55, up: .5, hp: 20, drum: 1 }); }),
   haidani: waves(HAIDANI, 1012, -930, 130, '土のうの陰から撃つ', q => ({ top: q.kind === 'boss' ? '#7a1f22' : '#8a5a3a', bot: '#4a4038', hat: '#a03a2c' }), (g, G) => { drums(G, [[1032, -932], [986, -926], [1070, -936], [962, -932]]); const p = g.player; g.leave(true); Object.assign(p, { x: 1012, z: -940, y: 0, h: 0 }); g.camYaw = 1.2; }),
   /* 高いクレーンから、荷を届けるミオを守る */
   crane: { fade: 1,
