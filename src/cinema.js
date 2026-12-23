@@ -67,7 +67,7 @@ export class Cinema {
   people() { const r = this.g.inside?.room; return [...this.actors.filter(q => !q.off), ...(r && this.on.S.crowd ? r.people : []), ...this.g.peds]; }
   /* ---------- 名場面 ---------- */
   open() { const g = this.g; $('pause').hidden = true; $('film').hidden = false; g.state = 'film'; this.page(); $('fmX').focus(); }
-  close() { if (this.g.state !== 'film') return; $('film').hidden = true; $('pause').hidden = false; this.g.state = 'pause'; $('resume').focus(); }
+  close() { if (this.g.state !== 'film') return; $('film').hidden = true; this.g.menu.back(); }
   get n() { return Object.keys(SCENES).filter(k => this.seen[k]).length; }
   get all() { return Object.keys(SCENES).length; }
   page() { const D = $('fmL'); $('fmN').textContent = `${this.n}/${this.all}`; D.textContent = ''; for (const [name, L] of REELS) { const h = document.createElement('h3'), d = document.createElement('div'); h.textContent = name; d.className = 'fmG'; for (const id of L) { const b = document.createElement('button'), ok = this.seen[id]; b.className = 'b' + (ok ? '' : ' no'); b.textContent = ok ? SCENES[id].name : '？？？'; b.disabled = !ok; b.onclick = () => { $('film').hidden = true; g0(this, id); }; d.append(b); } D.append(h, d); } }

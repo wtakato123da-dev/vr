@@ -9,7 +9,7 @@ export function attach(ctx, out, sh) { el = new Audio(); el.preload = 'auto'; sh
 function start() { const s = list[at]; if (!s || !el) return; if (now !== s) { now = s; if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(s.blob); el.src = url; } if (!held) el.play().catch(() => {}); change(); }
 export function play(i = at) { if (!list.length) return; at = (i % list.length + list.length) % list.length; start(); }
 export function skip(d, sh) { if (!list.length) return; const n = list.length; let i = at + d; if (sh && n > 1) do i = Math.random() * n | 0; while (i === at); at = (i % n + n) % n; if (n === 1 && el) el.currentTime = 0; start(); }
-// 止める理由は二つ: 別の曲を流している (hold)、休憩や画面切り替え (sleep)
+// 止める理由は二つ: 別の曲を流している (hold)、メニューや画面切り替え (sleep)
 let other = true, asleep = false; const apply = () => { const v = other || asleep; if (v === held) return; held = v; if (v) el?.pause(); else start(); };
 export const hold = v => { other = v; apply(); }, sleep = v => { asleep = v; apply(); };
 const TYPE = /\.(mp3|m4a|aac|ogg|oga|opus|wav|flac|webm|mp4|3gp|amr|mka)$/i;

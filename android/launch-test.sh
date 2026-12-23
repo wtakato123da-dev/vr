@@ -1,5 +1,5 @@
 #!/bin/bash
-# エミュレーターで起動し、タイトル表示 → 開始 → 戻るで休憩 まで確かめる (CI 用)
+# エミュレーターで起動し、タイトル表示 → 開始 → 戻るでメニュー まで確かめる (CI 用)
 set -e; ID=io.github.wtakato123dadev.shiodoki; mkdir -p check
 adb shell settings put secure immersive_mode_confirmations confirmed # 初回の全画面案内を出さない
 adb shell settings put global hide_error_dialogs 1 # ホーム画面など、ほかのアプリの「応答なし」がタップを奪うのを防ぐ
@@ -39,7 +39,7 @@ sleep 12; adb exec-out screencap -p > check/2-play.png
 vrm && echo "VRM モデル: OK" || echo "VRM モデル: 確認できず"
 viewer && echo "VRM Viewer 連携: OK" || { echo "VRM Viewer 連携: 確認できず"; adb exec-out screencap -p > check/2h-viewer-ng.png; }
 adb shell am start -n $ID/.MainActivity; sleep 3
-# 戻るで キャラメイク → 幕開け → 休憩 と進む。休憩でもう一度押すとアプリが閉じるので、着いたら止める
+# 戻るで キャラメイク → 幕開け → メニュー と進む。メニューでもう一度押すとアプリが閉じるので、着いたら止める
 P=; for i in 1 2 3 4 5 6 7 8; do adb shell input keyevent KEYCODE_BACK; sleep 7; adb exec-out screencap -p > check/3-back$i.png; log; tail -n 400 check/log.txt | grep -o 'shiodoki:back=[a-z]*' | tail -1 | grep -q pause && P=1 && break; done; [ $P ] || give_up pause
 adb exec-out screencap -p > check/3-pause.png
 music && echo "音楽ファイル: OK" || echo "音楽ファイル: 確認できず"

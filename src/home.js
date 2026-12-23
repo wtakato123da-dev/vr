@@ -76,7 +76,7 @@ export class Home {
     if (k === 'slot' || k === 'pachi') return [k === 'slot' ? 'スロットで遊ぶ' : 'パチンコで遊ぶ', () => { if (busy()) return; g.arcade.open(k, g.tide > -2.4, this.seat ||= {}); }]; if (k === 'piano') return ['ピアノを弾く', () => { const s = [0, 2, 3, 5, 3, 2, 0]; s.forEach((v, i) => setTimeout(() => sfx('tease', v), i * 230)); ui.toast('♪ 潮の香りの、短い曲'); }]; if (k === 'sing') return g.inside.sing > 0 ? null : ['一曲歌う', () => { g.inside.sing = 12; ui.toast('♪ 熱唱中…'); }];
     if (k === 'box' || k === 'pow') return [g.gym.label(k), () => { if (!busy()) g.gym.open(k); }]; if (k === 'arms') return ['武器棚を開く', () => g.range.open()];
     if (k === 'tank') { const n = FISH.filter(f => g.save.fish?.[f.id]).length; return ['水槽をながめる', () => { sfx('ui'); ui.toast(n ? `釣った魚が${n}種類、泳いでいる` : 'まだ空っぽ。魚を釣ると、ここで泳ぎだす'); }]; }
-    return ['望遠鏡をのぞく', () => { sfx('ui'); const f = 20 - g.save.floats.length; ui.toast(g.hour > 18 || g.hour < 5 ? ['天の川が、くっきり見える', '流れ星だ!', '月の海まで見える'][Math.random() * 3 | 0] : f ? `街のどこかに、浮き玉があと${f}個` : '水平線まで、よく見える'); }]; }
+    return ['望遠鏡をのぞく', () => { sfx('ui'); ui.toast(g.hour > 18 || g.hour < 5 ? ['天の川が、くっきり見える', '流れ星だ!', '月の海まで見える'][Math.random() * 3 | 0] : ['水平線まで、よく見える', '沖に、漁船がならんで帰ってくる', '灯台のてっぺんで、カモメが昼寝している'][Math.random() * 3 | 0]); }]; }
   stand() { const p = this.g.player, s = this.sit; if (!s) return; this.sit = null; p.x = s.x; p.z = s.z; p.pose = ''; }
   news() { const g = this.g, w = g.tide > -2.4 ? 'ただいま満潮。運河の底道は通れません' : '潮は引いています。運河の底道が通れます'; return `「${[w, '白嶺岳スキー場、今日も粉雪です', '沖見射撃場で、皿撃ち大会の参加者を募集中', '凪野の直売所、とれたて野菜が人気です', `潮時の運び屋、所持金¥${Math.round(g.save.money).toLocaleString('ja-JP')}で話題に`][Math.random() * 5 | 0]}」`; }
   step(dt, u) { // ペットと、座っているあいだ
