@@ -28,6 +28,8 @@ npm start        # http://localhost:8080 (Node.js だけで動く。インスト
 | マイカーを呼ぶ | G | 休憩画面のボタン |
 | 地図・視点・ラジオ・警笛・休憩 | M・C・R・H・P | 地図・休憩 |
 
+「最初から」を選ぶとキャラメイクから始まります。端末にある `.vrm` (VRM 0.x / 1.0) を主人公にもできます。モデルの利用条件は、使う人が確かめてください。
+
 ゲームパッドにも対応。進み具合はブラウザに自動保存されます。
 
 ## Android アプリ
@@ -53,6 +55,7 @@ npm start        # http://localhost:8080 (Node.js だけで動く。インスト
 - `src/faces.js` 顔と表情
 - `src/roke.js` テレビ局の依頼 (旅番組のロケ、替え玉出演)
 - `src/estate.js` 西浜の住宅地、タワー、邸宅の外観 / `src/home.js` 家の購入、室内、模様替えと増改築 / `src/furn.js` 家具の形と値段
+- `src/maker.js` キャラメイク (名前、体つき、顔、髪) / `src/vrm.js` VRM モデルの読みこみ、保存、姿勢と表情の写し。モデルは端末の IndexedDB にだけ置く
 - `src/dress.js` 服と髪型の品ぞろえ、着替えの画面 / `src/folk.js` 友人と恋人、会話、贈り物、お出かけ
 - `src/guns.js` 武器と身につける品、照準、弾の行き先、撃ってくる敵 / `src/range.js` 射撃場と装備画面 / `src/hits.js` 銃の依頼の舞台 / `src/beasts.js` イノシシと大グマ
 - `src/inaka.js` 隣町「凪野」の地形・道・道なりに走る AI / `src/village.js` その景色・駅・電車・踏切・住人
@@ -67,7 +70,7 @@ npm start        # http://localhost:8080 (Node.js だけで動く。インスト
 - `src/main.js` 操作、カメラ、警備隊、毎フレームの処理
 - `src/ui.js` / `src/audio.js` 画面表示 / 効果音とラジオ
 - `src/citypop.js` オリジナル曲3つ(楽譜と音源の合成) / `src/music-worker.js` 裏での合成 / `src/mymusic.js` 自分の音楽ファイル / `src/jukebox.js` 音楽の画面
-- `vendor/` Three.js r180 (MIT)、`fonts/` Dela Gothic One・Zen Kaku Gothic New (OFL、使う文字だけ。`scripts/fonts.sh` で作り直す)
+- `vendor/` Three.js r180 (MIT)、`three-vrm.min.js` は GLTFLoader と @pixiv/three-vrm 3.7.0 (MIT) を一つにまとめたもの (VRM を使うときだけ読む)、`fonts/` Dela Gothic One・Zen Kaku Gothic New (OFL、使う文字だけ。`scripts/fonts.sh` で作り直す)
 
 街・車・人物・音はすべてコードで生成しています。
 

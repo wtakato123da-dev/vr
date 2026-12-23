@@ -1,7 +1,7 @@
 // 画面表示: 潮位計、レーダー、街の地図、字幕
 import { doors, ISL, CAMP, SNOW, N, P, line, HALF, EDGE, CANAL, PLACES, PIER, solids, clamp, heightAt } from './world.js';
 import { loop, main, riverZ } from './inaka.js';
-import { node } from './actors.js';
+import { node, nm } from './actors.js';
 import { COURSES, STN, RACKS, BUS } from './alps.js';
 const $ = id => document.getElementById(id), S = 960, K = 1.1; // 地図画像の大きさと 1m あたりの px
 const XT = 1400, mx = x => S / 2 + (x + XT) * K, ZT = 730, mz = z => S / 2 + (z + ZT) * K, HH = S + Math.round(ZT * K), WW = 3420; // 北の隣町まで入る縦長の地図。mz は地図上の縦位置
@@ -23,10 +23,10 @@ export class UI {
     this.big.addEventListener('click', e => { const b = this.big.getBoundingClientRect(), x = ((e.clientX - b.left) / b.width * S - S / 2) / K / (PAGES[this.page][3] || 1) + PAGES[this.page][1], z = ((e.clientY - b.top) / b.height * S - S / 2) / K / (PAGES[this.page][3] || 1) + PAGES[this.page][2], w = g.way; g.way = w && Math.hypot(w[0] - x, w[1] - z) < 22 ? null : [x, z]; g.route(); this.drawBig(); }); }
   pageAt(x, z) { return x < -430 ? 4 : x > 400 ? z < -330 ? 3 : 2 : z < -306 ? 1 : 0; }
   set(id, v) { if (this.last[id] !== v) { this.last[id] = v; $(id).textContent = v; } }
-  say(who, text) { const k = who ? who + text : ''; if (this.last.say === k) return; this.last.say = k; $('talk').hidden = !who; if (who) { $('who').textContent = who; $('line').textContent = text; } }
-  task(t, x = '') { this.set('goal', t); this.set('extra', x); $('task').hidden = !t; }
+  say(who, text) { const k = who ? who + text : ''; if (this.last.say === k) return; this.last.say = k; $('talk').hidden = !who; if (who) { $('who').textContent = nm(who); $('line').textContent = nm(text); } }
+  task(t, x = '') { t = nm(t); this.set('goal', t); this.set('extra', x); $('task').hidden = !t; }
   banner(a, b) { $('b1').textContent = a; $('b2').textContent = b; const e = $('banner'); e.hidden = false; e.style.animation = 'none'; e.offsetWidth; e.style.animation = ''; clearTimeout(this.bt); this.bt = setTimeout(() => e.hidden = true, 3900); }
-  toast(t) { const e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(this.tt); this.tt = setTimeout(() => e.hidden = true, 2600); }
+  toast(t) { const e = $('toast'); e.textContent = nm(t); e.hidden = false; clearTimeout(this.tt); this.tt = setTimeout(() => e.hidden = true, 2600); }
   frame(g) {
     const p = g.player, h = g.hour, cap = 3 + (g.save.cap || 0); if ($('charge').children.length !== cap) $('charge').innerHTML = '<i></i>'.repeat(cap); const up = g.tideUp; this.set('yen', '¥' + Math.round(g.save.money).toLocaleString('ja-JP')); this.set('clock', `${String(h | 0).padStart(2, '0')}:${String(h % 1 * 60 | 0).padStart(2, '0')}`);
     this.set('tideN', g.tide > -2.4 ? '満潮' : g.tide < -4 ? '干潮' : up ? '上げ潮' : '下げ潮'); this.set('tideS', g.old.in ? g.old.flow ? '海が戻ってくる!' : '海の底が道になる' : g.tide < -4.05 ? '運河の底を走れる' : g.tide > -3 ? '運河は船の道' : up ? '運河が沈む' : '底が見えてくる'); $('water').style.height = (g.tide + 5) / 3.8 * 78 + 14 + '%'; $('arrow').style.transform = up ? '' : 'scaleY(-1)';

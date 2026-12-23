@@ -31,7 +31,7 @@ public class MainActivity extends ComponentActivity {
     private static final String HOST = "appassets.androidplatform.net";
     private WebView web;
     private ValueCallback<Uri[]> picking;
-    // 音楽ファイル選び: 端末標準のファイル選択を開く。読めるのは選ばれたファイルだけで、権限はいらない
+    // ファイル選び (音楽、VRM モデル): 端末標準のファイル選択を開く。読めるのは選ばれたファイルだけで、権限はいらない
     private final ActivityResultLauncher<Intent> picker = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(), r -> picked(r.getData()));
 
@@ -104,8 +104,12 @@ public class MainActivity extends ComponentActivity {
             public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> done, FileChooserParams p) {
                 if (picking != null) picking.onReceiveValue(null);
                 picking = done;
+                // 音楽は audio/*、VRM モデルは決まった種類がないのですべてのファイルから選ぶ
+                String[] kinds = p.getAcceptTypes();
+                boolean audio = kinds != null && kinds.length > 0 && kinds[0] != null && kinds[0].startsWith("audio");
                 Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE)
-                        .setType("audio/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                        .setType(audio ? "audio/*" : "*/*")
+                        .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
                 try { picker.launch(i); } catch (RuntimeException e) { picking = null; return false; }
                 return true;
             }

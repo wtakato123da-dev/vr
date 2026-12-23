@@ -14,8 +14,8 @@ const say = (who, text) => ({ t: 'say', who, text });
 const SP = loop[START], wrap = d => ((d + loop.length / 2) % loop.length + loop.length) % loop.length - loop.length / 2, at = i => loop[((START + i) % loop.length + loop.length) % loop.length], side = (i, l) => { const s = at(i); return { x: s.x + Math.cos(s.h) * l, z: s.z - Math.sin(s.h) * l, h: s.h }; };
 const CHAYA = side(-2, -8), GRID = side(-5, 0), spare = g => { const p = side(-7, 7.2); g.vehicle('sport', p.x, p.z, p.h, { col: '#f4c430' }); };
 export const MISSIONS = [
-  { name: 'はじめての出前', at: W.shokudo, pay: 400, steps: [cine('open'), cine('open2'),
-    say('オバタ', 'ナギ、やっと来たね。出前がもう冷めちまうよ!'), say('オバタ', '店の前の「出前号」を使いな。左側通行だよ、いいね。'),
+  { name: 'はじめての出前', at: W.shokudo, pay: 400, steps: [cine('open'), cine('open2'), { t: 'do', f: g => g.how?.() },
+    say('オバタ', 'ほら、ナギ。啖呵のあいだに、出前が冷めちまうよ!'), say('オバタ', '店の前の「出前号」を使いな。左側通行だよ、いいね。'),
     { t: 'ride', kind: 'scooter', text: '出前号に乗る' }, { t: 'go', x: L(3) + 36, z: L(4) - 9, r: 7, car: 1, time: 75, text: '時計塔の広場へ弁当を届ける' }, say('ナギ', '潮時計…針が下を向いたら、引き潮か。'), { t: 'go', x: L(6) + 11, z: L(1) + 36, r: 8, car: 1, time: 100, text: '北浜の公園へ二軒目を届ける' }, say('オバタ', 'いい腕だ。運河の底の道を覚えりゃ、もっと稼げるよ。')] },
   { name: '水の底の近道', at: { x: L(4) + 11, z: L(8) - 26 }, pay: 900, steps: [
     say('ミオ', '引き潮のあいだだけ、運河の底が道になるの。'), { t: 'do', f: g => { g.setHour(17.7); g.vehicle('truck', L(4) - 5.5, L(8) - 40, Math.PI); } }, say('ミオ', '沈んだ荷を五つ拾って。潮が戻る前に!浜から運河へ降りられるよ。'),
@@ -92,7 +92,7 @@ export const SIDES = [
   { id: 'mafia', name: '黒潮の取引', at: { x: L(7) - 11, z: L(6) - 26 }, pay: 3500, l: '闇', steps: [
     say('ミオ', '今夜、埠頭の倉庫裏で「黒潮組」が密輸の取引をするの。'), say('ミオ', '水門の鍵の複製よ。渡ったら運河が乗っ取られる。止めて!'), { t: 'do', f: g => { g.setHour(21.5); gang(g); } },
     { t: 'go', x: DEAL[0] - 1, z: DEAL[1] + 1, r: 21, text: '倉庫裏の取引現場へ' }, say('ナギ', 'いた…。ひい、ふう…七人か。'), { t: 'hold', x: DEAL[0], z: DEAL[1], r: 22, sec: 4, sneak: 9, text: '物陰から話を聞く — 近づきすぎるな' }, say('クロシオ', 'ブツは本物だ。…おい、誰かいるぞ!'), { t: 'do', f: g => g.fight.rouse() },
-    { t: 'beat', text: '取引をぶち壊せ', spare: 'boss' }, { t: 'do', f: g => g.bossFlee() }, say('クロシオ', 'ちっ、鍵は渡さねえ! 車を出せ!'), { t: 'chase', text: 'クロシオの車を止める', time: 150 }, { t: 'do', f: g => g.bossOut() }, say('クロシオ', '小娘が…! まとめて海に沈めてやる!'), { t: 'beat', text: 'クロシオを倒す' },
+    { t: 'beat', text: '取引をぶち壊せ', spare: 'boss' }, { t: 'do', f: g => g.bossFlee() }, say('クロシオ', 'ちっ、鍵は渡さねえ! 車を出せ!'), { t: 'chase', text: 'クロシオの車を止める', time: 150 }, { t: 'do', f: g => g.bossOut() }, say('クロシオ', '若造が…! まとめて海に沈めてやる!'), { t: 'beat', text: 'クロシオを倒す' },
     { t: 'pick', text: '水門の鍵を拾う', here: 1, pts: [[0, 0]] }, { t: 'do', f: g => g.clearHeat() }, say('ミオ', '鍵は私が海に沈めておく。ありがとう、ナギ。…手、痛くない?')] },
 ];
 SIDES.push(

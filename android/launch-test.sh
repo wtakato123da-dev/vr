@@ -13,16 +13,24 @@ wait_for shiodoki:ready || give_up ready
 wait_for shiodoki:tap= || give_up tap; sleep 8; # 画面の広さが落ち着くまで待つ
  adb exec-out screencap -p > check/1-title.png
 OK=; for _ in 1 2 3 4; do log; XY=$(grep -o 'tap=[0-9]*,[0-9]*' check/log.txt | tail -1 | tr '=,' '  ' | cut -d' ' -f2-); echo "「はじめる」をタップ: $XY"; adb shell input tap $XY || true; wait_for shiodoki:play 12 && OK=1 && break; done; [ $OK ] || give_up play
-sleep 12; adb exec-out screencap -p > check/2-play.png
-adb shell input keyevent KEYCODE_BACK; sleep 5; adb exec-out screencap -p > check/3-pause.png
 # 音楽ファイル選び: 端末のファイル選択を開き、選んだ曲が鳴るか。端末側の画面に左右されるので、結果は記録だけ
 pos() { log; grep -o "at-$1=[0-9]*,[0-9]*" check/log.txt | tail -1 | sed 's/.*=//; s/,/ /'; }
+pick_file() { # 端末のファイル選択から、名前 $1 のものを押す。$2 は画面の控え
+  XY=; for _ in 1 2 3 4 5 6; do sleep 5; adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml > check/ui.xml; XY=$(python3 -c "import re,sys;s=open('check/ui.xml').read();m=re.search(sys.argv[1]+r'[^>]*?bounds=.\[(\d+),(\d+)\]\[(\d+),(\d+)\]',s);print((int(m[1])+int(m[3]))//2,(int(m[2])+int(m[4]))//2) if m else None" "$1" 2>/dev/null | grep -v None) || true; [ "$XY" ] && break; done
+  adb exec-out screencap -p > check/$2.png; [ "$XY" ] || { echo "選択画面に $1 が見えない"; grep -o 'text="[^"]\+"' check/ui.xml | head -20; return 1; }; adb shell input tap $XY; }
+# 最初はキャラメイク。VRM モデルを端末から選んで着られるか (結果は記録だけ)
+vrm() {
+  adb push tests/box.vrm /sdcard/Download/shiodokibox.vrm >/dev/null; adb shell content call --uri content://media --method scan_volume --arg external_primary >/dev/null || true; sleep 3
+  wait_for at-mkGo 10 || return 1; adb shell input tap $(pos mkGo); wait_for at-mkVrm 10 || return 1; sleep 2; adb shell input tap $(pos mkVrm); pick_file shiodokibox 2b-vrm-picker || return 1; wait_for vrm=ok 20 || return 1; sleep 3; adb exec-out screencap -p > check/2c-vrm.png; }
 music() {
   python3 -c "import wave,math,struct;w=wave.open('shiodokitest.wav','wb');w.setparams((1,2,22050,0,'NONE',''));w.writeframes(b''.join(struct.pack('<h',int(6000*math.sin(i/8))) for i in range(220500)))"
   adb push shiodokitest.wav /sdcard/Download/ >/dev/null; adb shell content call --uri content://media --method scan_volume --arg external_primary >/dev/null || true; sleep 3
   wait_for at-musicb 10 || return 1; adb shell input tap $(pos musicb); wait_for at-mxAdd 10 || return 1; adb exec-out screencap -p > check/4-music.png; adb shell input tap $(pos mxAdd)
-  for _ in 1 2 3 4 5 6; do sleep 5; adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml > check/ui.xml; XY=$(python3 -c "import re;s=open('check/ui.xml').read();m=re.search(r'shiodokitest[^>]*?bounds=.\[(\d+),(\d+)\]\[(\d+),(\d+)\]',s);print((int(m[1])+int(m[3]))//2,(int(m[2])+int(m[4]))//2) if m else None" 2>/dev/null | grep -v None) || true; [ "$XY" ] && break; done
-  adb exec-out screencap -p > check/5-picker.png; [ "$XY" ] || { echo "選択画面に曲が見えない"; grep -o 'text="[^"]\+"' check/ui.xml | head -20; return 1; }
-  adb shell input tap $XY; wait_for mine=playing 15 || return 1; sleep 3; adb exec-out screencap -p > check/6-mine.png; }
+  pick_file shiodokitest 5-picker || return 1; wait_for mine=playing 15 || return 1; sleep 3; adb exec-out screencap -p > check/6-mine.png; }
+sleep 12; adb exec-out screencap -p > check/2-play.png
+vrm && echo "VRM モデル: OK" || echo "VRM モデル: 確認できず"
+# 戻るで キャラメイク → 幕開け → 休憩 と進む。休憩でもう一度押すとアプリが閉じるので、着いたら止める
+P=; for i in 1 2 3 4 5 6 7 8; do adb shell input keyevent KEYCODE_BACK; sleep 7; adb exec-out screencap -p > check/3-back$i.png; log; tail -n 400 check/log.txt | grep -o 'shiodoki:back=[a-z]*' | tail -1 | grep -q pause && P=1 && break; done; [ $P ] || give_up pause
+adb exec-out screencap -p > check/3-pause.png
 music && echo "音楽ファイル: OK" || echo "音楽ファイル: 確認できず"
 adb shell pidof $ID; log; cat check/log.txt; ! grep -E 'Uncaught|FATAL EXCEPTION' check/log.txt
