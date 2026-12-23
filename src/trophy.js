@@ -9,6 +9,7 @@ import { COURSES } from './alps.js';
 import { MODES } from './range.js';
 import { CUPS } from './furn.js';
 import { TALES } from './dates.js';
+import { HAUL } from './wreck.js';
 const $ = id => document.getElementById(id), keys = o => Object.keys(o || {}), len = (o, f = v => v) => Object.values(o || {}).filter(f).length;
 const TALEN = Object.values(TALES).reduce((a, t) => a + t.length, 0);
 export const GRADE = ['', '銅', '銀', '金'], METAL = ['', '#d08a55', '#cfd8dd', '#ffcf3a'];
@@ -27,7 +28,10 @@ export const TROPHIES = [
     ['ko30', 1, 'こぶしで語る', '30人を倒す', 30, (s, c) => c.ko], ['ko150', 2, '埠頭の嵐', '150人を倒す', 150, (s, c) => c.ko], ['gym1', 1, '鍛えた体', '鍛錬をどれか一つ極める', MAX, s => Math.max(...keys(TRACK).map(k => body(s)[k]))], ['gym3', 3, '心技体', '三つの鍛錬をすべて極める', MAX * 3, s => keys(TRACK).reduce((a, k) => a + body(s)[k], 0)],
     ['ring1', 1, 'はじめてのゴング', 'ジムか地下の試合で勝つ', 1, s => s.ring?.w], ['cup1', 2, '潮騒の新星', '勝ち抜き大会で優勝する', 1, s => ['box', 'wre', 'cage'].reduce((a, k) => a + (s.ring?.[k] || []).reduce((x, y) => x + y, 0), 0)], ['cup3', 3, '三冠王', '拳闘、プロレス、地下の頂上の大会をすべて制する', 3, s => ['box', 'wre', 'cage'].filter(k => s.ring?.[k]?.[2]).length], ['pro1', 1, 'プロのリング', 'プロボクサーとして5勝する', 5, s => s.pro?.rec[0]], ['pro2', 2, '内海の王者', '内海王座を手に入れる', 1, s => s.pro?.belts.u?.length], ['pro3', 3, '世界のてっぺん', 'ボクシングの世界王者になる', 1, s => s.pro?.belts.w?.length], ['star5', 2, '伝説の名勝負', 'プロレスで名勝負度4.5以上の試合をする', 4.5, s => s.ring?.star],
     ['aim1', 1, '的のまん中', '射撃場で金メダルを取る', 1, s => keys(MODES).filter(k => (s.guns?.best?.[k] || 0) >= MODES[k].medal[2]).length], ['aim3', 3, '百発百中', '射撃場の三種目すべてで金メダル', 3, s => keys(MODES).filter(k => (s.guns?.best?.[k] || 0) >= MODES[k].medal[2]).length], ['guns', 2, '海の生きもの図鑑', '銃を6丁集める', 6, s => len(s.guns?.own)]]],
+  ['軍と守り', [
+    ['tankin', 1, '鉄のカメに乗る', '戦車を動かす', 1, (s, c) => len(c.tankin)], ['tank20', 2, '鉄のカメの主', '戦車や武装車を20台止める', 20, (s, c) => c.tank], ['crush', 1, 'ぺしゃんこ', '戦車で車を5台踏みつぶす', 5, (s, c) => c.crush], ['peace', 3, '灰谷の守り人', '灰谷の村を守りきる', 1, s => s.side?.camp3], ['bank', 2, '街の保安官', '銀行の金を、一枚も抜かずに返す', 1, (s, c) => c.honest], ['cargo', 2, '黒潮丸 制圧', '貨物船の荷を押さえる', 1, s => s.side?.ship]]],
   ['空と雪と海', [
+    ['loot4', 1, '沈没船の探検家', '千潮丸の宝を4つ持ち帰る', 4, s => HAUL.filter(h => s.loot?.[h.id]).length], ['loot12', 3, '千潮丸の宝守', '千潮丸の宝を12すべて集める', 12, s => HAUL.filter(h => s.loot?.[h.id]).length],
     ['craft', 2, '空の万能選手', '飛行機とヘリを5機種飛ばす', 5, (s, c) => len(c.craft)], ['alt', 1, '雲のとなり', '高さ250mまで上がる', 250, (s, c) => c.alt], ['para', 1, '風の便り', 'パラグライダーで500m飛ぶ', 500, s => s.fly],
     ['snow1', 1, 'はじめてのメダル', '雪山のどれかのコースで銅以上', 1, s => medal(s, 2)], ['snow4', 3, '白嶺岳の王者', '雪山の全コースで金メダル', COURSES.length, s => medal(s, 0)], ['trick', 2, '月までとどけ', '雪山の一回の技で800点', 800, s => s.snow?.trick],
     ['fish6', 1, '釣り日和', '魚を6種類釣る', 6, s => FISH.filter(f => s.fish?.[f.id]).length], ['fish12', 3, '魚の図鑑 完成', '魚を12種類すべて釣る', 12, s => FISH.filter(f => s.fish?.[f.id]).length], ['dive', 2, '海の底の宝', '一度の潜水で¥800分を拾う', 800, s => s.dive]]],

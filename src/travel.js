@@ -8,9 +8,10 @@ import { sfx } from './audio.js';
 const $ = id => document.getElementById(id), city = (k, n) => [n || P[k].name, P[k].x, P[k].z];
 // [名前, x, z, 高さの手がかり]
 export const areas = () => [ // 服屋などは街を作ったあとで決まる
-  ['潮時シティ', [['潮見食堂', P.shokudo.x + 1, P.shokudo.z + 5], ['整備工場', P.garage.x + 2, P.garage.z + 9], city('gym'), city('wear', '服屋'), city('salon', '美容室'), ['パーラー満潮', P.parlor.x, P.parlor.z], ['潮風遊園地', 108, 254], ['第三埠頭', P.port.x, P.port.z], ['地下格闘技場の入口', 252, 224], ['灯台の桟橋', PIER.x, 336], ['射撃場', P.range.x, P.range.z + 3], ['西浜の住宅地', -309, 160], ['潮テレビ', -312.5, -262]]],
+  ['潮時シティ', [['潮見食堂', P.shokudo.x + 1, P.shokudo.z + 5], ['整備工場', P.garage.x + 2, P.garage.z + 9], city('gym'), city('wear', '服屋'), city('salon', '美容室'), ['パーラー満潮', P.parlor.x, P.parlor.z], ['潮風遊園地', 108, 254], ['第三埠頭', P.port.x, P.port.z], ['地下格闘技場の入口', 252, 224], ['灯台の桟橋', PIER.x, 336], ['射撃場', P.range.x, P.range.z + 3], ['潮時銀行', 92.8, -224], ['貨物船・黒潮丸', 300, 142], ['西浜の住宅地', -309, 160], ['潮テレビ', -312.5, -262]]],
   ['隣町・凪野', [['凪野駅', -98, STOPS[1].z, 60], ['凪野 直売所', -159, -730, 60], ['峠の茶屋', -52, -790, 60], ['岬口駅', -98, STOPS[2].z, 60]]],
   ['鳶ノ島', [['空港', 606, 24, 1], ['航空基地', 918, 160, 1]]],
+  ['黒鉄島', [['黒鉄駐屯地の門', 745, -522, 1], ['戦車射場', 1000, -524, 1], ['灰谷の村', 1002, -931, 1], ['黒鉄橋', 572, -484, 1]]],
   ['白嶺岳', STN.map(s => [s.n, s.x, 4, s.y])]];
 export class Travel {
   constructor(g, io) { this.g = g; this.io = io; $('fast').onclick = () => this.show($('trav').hidden); }

@@ -30,9 +30,10 @@ export const ramps = [
 ];
 export const INDOOR = 2000; // これより東は店の中
 export const ISL = { x0: 560, x1: 1200, z0: -290, z1: 290 }; // 東の沖の島 (island.js)
+export const CAMP = { x0: 560, x1: 1200, z0: -1060, z1: -470 }; // その北の黒鉄島 (camp.js)
 export const SNOW = { x0: -1780, x1: -580, z0: -460, z1: 460 }; // 西の沖の雪山 (alps.js)
 const boxDist = (x, z, r) => Math.hypot(Math.max(r.x0 - x, x - r.x1, 0), Math.max(r.z0 - z, z - r.z1, 0));
-export const shoreDist = (x, z) => { if (x > INDOOR) return 0; const c = Math.hypot(Math.max(Math.abs(x) - EDGE, 0), Math.max(Math.abs(z) - EDGE, 0)); return x > 430 ? Math.min(c, boxDist(x, z, ISL)) : x < -430 ? Math.min(c, boxDist(x, z, SNOW)) : c; };
+export const shoreDist = (x, z) => { if (x > INDOOR) return 0; const c = Math.hypot(Math.max(Math.abs(x) - EDGE, 0), Math.max(Math.abs(z) - EDGE, 0)); return x > 430 ? Math.min(c, boxDist(x, z, ISL), z < -280 ? boxDist(x, z, CAMP) : 999) : x < -430 ? Math.min(c, boxDist(x, z, SNOW)) : c; };
 export const hook = { h: null, car: null, tune: null, rims: null, air: null, snow: null }; // 隣町 (inaka.js) が地形と路面をつなぐ
 export function heightAt(x, z, y = 0) {
   if (x > INDOOR) return x > 7000 && hook.old ? hook.old(x, z) : hook.room ? hook.room(x, z, y) : 0;

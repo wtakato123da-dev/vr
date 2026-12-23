@@ -19,6 +19,8 @@ npm start        # http://localhost:8080 (Node.js だけで動く。インスト
 | 格闘 (車では衝撃波) | F / クリック | 攻撃 |
 | 飛行機: 出力 上げる・下げる / 機首と旋回 / 機銃 / ミサイル / 視点 | Space・Shift / WASD (S で上昇) / クリック / Q / C | 出力▲・▼ / 左の丸 / 機銃 / 追尾弾 / 視点 |
 | ヘリ: 上昇・下降 / 移動 | Space・Shift / WASD | 上昇・下降 / 左の丸 |
+| 戦車: 主砲 / 機銃 / 照準 | クリック・F / Q 長押し / 右クリック・Z | 主砲 / 機銃 / 構える |
+| 沈没船: 泳ぐ / 浮上 / 宝の方向とサメよけ | WASD (見ている向きへ) / Space / F | 左の丸 / 浮上 / 探す |
 | スキー・スノーボード: 曲がる・前傾・止まる / ためて跳ぶ / 雪玉・グラブ | WASD / Space を離す / クリック・F | 左の丸 / ためて跳ぶ / 雪玉・つかむ |
 | 銃の持ち替え / 構える / 撃つ / 込め直し | Q / 右クリック・Z / 左クリック・F / R | 武器 / 構える / 撃つ / 残弾の表示 |
 | ニトロ (改造車) | Shift | ニトロ |
@@ -45,7 +47,7 @@ npm start        # http://localhost:8080 (Node.js だけで動く。インスト
 - `src/guide.js` 次の仕事と目的地の案内
 - `src/travel.js` ファストトラベルの行き先と移動
 - `src/tv.js` テレビ局の番組 (クイズ、大追跡、玉合戦、ランキング)、`src/tvset.js` 建物とセット、`src/quizbook.js` クイズの問題
-- `src/trophy.js` トロフィー六十二個と、集めた数でもらえる宝
+- `src/trophy.js` トロフィー七十個と、集めた数でもらえる宝
 - `src/cockpit.js` 一人称の視点 (車内と操縦席の模型、後ろが映る鏡)
 - `src/faces.js` 顔と表情
 - `src/roke.js` テレビ局の依頼 (旅番組のロケ、替え玉出演)
@@ -54,6 +56,7 @@ npm start        # http://localhost:8080 (Node.js だけで動く。インスト
 - `src/guns.js` 武器と身につける品、照準、弾の行き先、撃ってくる敵 / `src/range.js` 射撃場と装備画面 / `src/hits.js` 銃の依頼の舞台 / `src/beasts.js` イノシシと大グマ
 - `src/inaka.js` 隣町「凪野」の地形・道・道なりに走る AI / `src/village.js` その景色・駅・電車・踏切・住人
 - `src/gym.js` ジムの鍛錬と技の成長 / `src/outdoor.js` 釣り・ダイビング・パラグライダー
+- `src/wreck.js` 沈没船「千潮丸」(船内の当たり判定、宝、サメ) / `src/camp.js` 黒鉄島 / `src/tanks.js` 戦車 / `src/battles.js` 戦車の依頼 / `src/ship.js` 貨物船と銀行
 - `src/fighters.js` 選手と大会の一覧 / `src/bout.js` 試合の土台 / `src/boxing.js` 拳闘 / `src/wrestle.js` プロレス / `src/career.js` プロボクサーの練習、減量、ランキング / `src/arena.js` 地下格闘技場、申込、トーナメント表
 - `src/dates.js` デートの台本、途中のできごと、八人の物語、服の好み
 - `src/park.js` 遊園地 (観覧車・大潮コースター・花火)。線路の検査は `node tests/coaster.mjs`

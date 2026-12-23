@@ -33,6 +33,7 @@ export const TYPES = {
   limo: { name: '黒塗りのオープンカー', L: 5.6, W: 1.9, max: 40, acc: 12, grip: 9, mass: 1.7, wr: .36, axle: 1.8, colors: ['#15171c'], open: 1,
     body: [[-2.7, .32], [-2.76, .8], [-2.6, .98], [-1.95, 1], [-1.9, .62], [.72, .62], [.78, .98], [2.55, .82], [2.76, .6], [2.7, .32]], cab: [[.62, .92], [.34, 1.4], [.4, 1.42], [.8, .92]] },
   scooter: { name: '出前号', L: 1.9, W: .7, max: 32, acc: 13, grip: 9, mass: .45, wr: .3, axle: .66, colors: ['#1f9aa3', '#d8432f', '#f0ead8'], two: 1 },
+  tank: { name: '戦車オオガメ', L: 6.2, W: 3.3, max: 14.5, acc: 8, grip: 12, mass: 7, wr: 0, axle: 0, colors: ['#6f7a58'], tank: 1, armor: 4 },
   jet: { name: 'アメンボ', L: 2.9, W: 1.1, max: 33, acc: 14, grip: 2.6, mass: .6, wr: 0, axle: 0, colors: ['#f2b632', '#e2452c', '#f0ead8'], boat: 1, two: 1 },
 };
 for (const k in TYPES) { const t = TYPES[k]; t.key = k; if (t.like) { t.body = TYPES[t.like].body; t.cab = TYPES[t.like].cab; } }
@@ -41,6 +42,9 @@ function carGeo(t) {
   if (t.key === 'scooter') {
     paint.push([profile([[-.85, .5], [-.8, .78], [-.1, .8], [0, .42], [.35, .36], [.5, .95], [.62, .98], [.7, .4], [.3, .24], [-.2, .24]], .34, .05), '#fff'], [box(.2, .06, .5, 0, .64, .72), '#fff']);
     trim.push([box(.3, .1, .72, 0, .84, -.42), '#33291f'], [box(.72, .05, .05, 0, 1.12, .48), '#333'], [box(.46, .42, .46, 0, 1.08, -.98), '#f0ead8'], [box(.47, .1, .47, 0, 1.1, -.98), '#d8432f']); lamp.push([box(.18, .14, .06, 0, .92, .68), '#fff1c9'], [box(.2, .08, .05, 0, .66, -.9), '#ff4a35']);
+  } else if (t.tank) {
+    paint.push([profile([[-2.9, .55], [-3, 1.15], [-2.7, 1.42], [1.6, 1.42], [3, 1], [2.85, .55]], 2.3, .06), '#fff']); for (const s of [-1, 1]) { const x = s * 1.36; paint.push([box(.68, .1, 5.7, x, 1.2, -.05), '#fff'], [box(.06, .34, 4.7, s * 1.68, 1.02, -.2), '#fff']); trim.push([profile([[-2.5, .06], [-3, .5], [-2.75, 1], [2.7, 1], [3.05, .62], [2.45, .06]], .58, .03).translate(x, 0, 0), '#26292b']); for (let i = 0; i < 6; i++) trim.push([new T.CylinderGeometry(.36, .36, .64, 12).rotateZ(Math.PI / 2).translate(x, .42, -2.15 + i * .86), '#4f5648']); lamp.push([box(.26, .16, .08, s * .85, 1.12, 2.86), '#fff1c9'], [box(.22, .12, .06, s * .95, 1.12, -2.98), '#ff4a35']); }
+    trim.push([box(1.5, .06, 1.1, 0, 1.45, -2.1), '#3a4146'], [box(.5, .4, .5, -.85, 1.6, -2.3), '#5d5a45'], [box(1.9, .3, .4, .1, 1.58, -2.75), '#7a6f4e']);
   } else if (t.boat) {
     paint.push([profile([[-1.35, .02], [-1.4, .4], [-.2, .5], [.5, .72], [1.45, .42], [1.1, .02]], .95, .12), '#fff']); trim.push([box(.42, .2, 1.2, 0, .62, -.55), '#2b3a40'], [box(.8, .05, .05, 0, .98, .3), '#333'], [box(.1, .4, .1, 0, .8, .38), '#333'], [box(1.02, .08, 2.3, 0, .2, -.1), '#1c6f78']); lamp.push([box(.3, .08, .05, 0, .5, 1.3), '#fff1c9']);
   } else {
@@ -61,7 +65,7 @@ function carGeo(t) {
   return [merge(paint), trim.length ? merge(trim) : null, merge(lamp)];
 }
 
-const m = new T.Matrix4(), m2 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(0, 0, 0, 'YXZ'), p3 = V(), s3 = V(1, 1, 1);
+const m = new T.Matrix4(), m2 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(0, 0, 0, 'YXZ'), p3 = V(), s3 = V(1, 1, 1), SQ = V(1.08, .42, 1.04);
 const CAP = 24, ZERO = new T.Matrix4().makeScale(0, 0, 0);
 export class Fleet {
   constructor(scene) {
@@ -85,7 +89,7 @@ export class Fleet {
     const n = {}; let w = 0, gl = 0; this.glowMat.opacity = night * .5;
     for (const c of this.cars) {
       const t = c.type, set = this.sets[t.key], i = n[t.key] = (n[t.key] ?? -1) + 1;
-      e.set(c.pitch, c.h, c.roll + c.lean); q.setFromEuler(e); m.compose(p3.set(c.x, c.y - (c.mods?.low ? .1 : 0), c.z), q, s3); for (const o of set) o.setMatrixAt(i, c === this.hide ? ZERO : m); const rim = c.mods?.rim || 0, wy = c.mods?.low ? .1 : 0;
+      e.set(c.pitch, c.h, c.roll + c.lean); q.setFromEuler(e); m.compose(p3.set(c.x, c.y - (c.mods?.low ? .1 : 0), c.z), q, c.flat ? SQ : s3); for (const o of set) o.setMatrixAt(i, c === this.hide ? ZERO : m); const rim = c.mods?.rim || 0, wy = c.mods?.low ? .1 : 0;
       col.set(c.glint || c.col); if (c.hp < 45) col.multiplyScalar(.55 + c.hp / 100); set[0].setColorAt(i, col);
       if (t.wr) for (const zz of [1, -1]) for (const xx of t.two ? [0] : [1, -1]) {
         e.set(c.spin, zz > 0 ? -c.steer * .5 : 0, 0); q.setFromEuler(e); m2.compose(p3.set(xx * (t.W / 2 - .13), t.wr + wy, zz * t.axle), q, V(t.two ? .2 : .32, t.wr, t.wr)); this.wheels.setColorAt(w, col.set(hook.rims?.[rim] || '#fff')); this.wheels.setMatrixAt(w++, m2.premultiply(m));
@@ -102,7 +106,7 @@ const OUT = {}, pt = { x: 0, z: 0 };
 export function stepCar(c, dt, g) {
   const t = c.type, u = c.ctl, sn = Math.sin(c.h), cs = Math.cos(c.h); let vf = c.vx * sn + c.vz * cs, vl = c.vx * cs - c.vz * sn;
   c.stall = Math.max(0, c.stall - dt); const ground = heightAt(c.x, c.z, c.y), depth = g.tide - c.y, dead = c.hp <= 0 || c.stall > 0;
-  let max = t.max, acc = t.acc, grip = u.hand ? 1.3 : t.grip, th = dead ? 0 : u.throttle, brk = 25; const fx = c.mods && hook.tune(c, Math.abs(vf)); if (fx) { max *= fx.max; acc *= fx.acc; if (!u.hand) grip *= fx.grip; brk *= fx.brk; }
+  let max = t.max, acc = t.acc, grip = u.hand && !t.tank ? 1.3 : t.grip, th = dead ? 0 : u.throttle, brk = 25; const fx = c.mods && hook.tune(c, Math.abs(vf)); if (fx) { max *= fx.max; acc *= fx.acc; if (!u.hand) grip *= fx.grip; brk *= fx.brk; }
   const floating = t.boat && g.tide - ground > .3;
   if (t.boat) { if (!floating) { max = 2; grip = 8; } } else {
     if (depth > .45) { max *= .3; acc *= .6; vf *= Math.exp(-1.6 * dt); } if (depth > 1.25) { th = 0; vf *= Math.exp(-2 * dt); if (!c.flood) { c.flood = 1; } } else if (depth < .3) c.flood = 0;
@@ -110,11 +114,11 @@ export function stepCar(c, dt, g) {
   const grounded = c.air <= 0;
   if (grounded) {
     if (th > 0) vf += th * acc * Math.max(0, 1 - vf / max) * (vf < 0 ? 2.4 : 1) * dt * 1.25; else if (th < 0) vf += th * (vf > .5 ? brk : 9 * Math.max(0, 1 + vf / 9)) * dt; else vf *= Math.exp(-.45 * dt);
-    if (u.hand && !t.boat) vf *= Math.exp(-.9 * dt); if (vf > max) vf = lerp(vf, max, 1 - Math.exp(-1.5 * dt));
+    if (u.hand && !t.boat) vf *= Math.exp(-(t.tank ? 4 : .9) * dt); if (vf > max) vf = lerp(vf, max, 1 - Math.exp(-1.5 * dt));
     if (c.grade && Math.abs(vf) > .6 && !t.boat) vf -= c.grade * 7 * dt; if (Math.abs(vf) < .15 && !th) vf = 0; vl *= Math.exp(-grip * dt);
   }
   c.steer = lerp(c.steer, u.steer, 1 - Math.exp(-9 * dt)); const av = Math.abs(vf);
-  const turn = c.steer * clamp(vf / 7, -1, 1) * 2.5 / (1 + av / 26) * (u.hand ? 1.45 : 1) * (grounded ? 1 : .25); c.h -= turn * dt; c.slip = Math.abs(vl); c.vf = vf;
+  const turn = t.tank ? dead ? 0 : c.steer * 1.05 * (grounded ? 1 : 0) : c.steer * clamp(vf / 7, -1, 1) * 2.5 / (1 + av / 26) * (u.hand ? 1.45 : 1) * (grounded ? 1 : .25); c.h -= turn * dt; c.slip = Math.abs(vl); c.vf = vf;
   c.vx = vf * sn + vl * cs; c.vz = vf * cs - vl * sn;
   // 段差は壁として扱う
   const ox = c.x, oz = c.z; c.x += c.vx * dt; c.z += c.vz * dt; const sp = Math.hypot(c.vx, c.vz) || 1, tip = t.L * .45;
@@ -138,7 +142,7 @@ export function stepCar(c, dt, g) {
 }
 export function carPairs(cars, g) {
   for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
-    const a = cars[i], b = cars[j]; if (Math.abs(a.x - b.x) > 6 || Math.abs(a.z - b.z) > 6 || Math.abs(a.y - b.y) > 1.6 || a.mode === 'parked' && b.mode === 'parked') continue;
+    const a = cars[i], b = cars[j]; if (Math.abs(a.x - b.x) > 6 || Math.abs(a.z - b.z) > 6 || Math.abs(a.y - b.y) > 1.6 || a.mode === 'parked' && b.mode === 'parked' || a.flat || b.flat) continue;
     for (const ka of [.28, -.28]) for (const kb of [.28, -.28]) {
       const dx = b.x + Math.sin(b.h) * b.type.L * kb - a.x - Math.sin(a.h) * a.type.L * ka, dz = b.z + Math.cos(b.h) * b.type.L * kb - a.z - Math.cos(a.h) * a.type.L * ka, r = (a.type.W + b.type.W) * .54, d = Math.hypot(dx, dz); if (d >= r || d < 1e-4) continue;
       const nx = dx / d, nz = dz / d, ma = a.type.mass, mb = b.type.mass, w = mb / (ma + mb), o = r - d; a.x -= nx * o * w; a.z -= nz * o * w; b.x += nx * o * (1 - w); b.z += nz * o * (1 - w);

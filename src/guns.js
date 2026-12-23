@@ -3,6 +3,7 @@ import * as T from '../vendor/three.module.min.js';
 import { Builder, clamp, lerp, heightAt, near, blocked, pushOut, shoreDist } from './world.js';
 import { LOOKS, angDiff, knock, scare } from './actors.js';
 import { inRegion } from './inaka.js';
+import { inCamp } from './camp.js';
 import { sfx } from './audio.js';
 import { STAGES } from './hits.js';
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), $ = id => document.getElementById(id);
@@ -29,6 +30,9 @@ export const WEAR = {
   suit: { name: '耐Gスーツ', does: '飛行機とヘリの旋回が鋭くなる', from: '「沖の密輸船団」' },
   smoke: { name: '虹の煙', does: '飛行機が虹色の飛行機雲をひく', from: '「空の一等賞」' },
   badge: { name: '消防の銀バッジ', does: '治療費と反則金と修理代が半額', from: '「峠の山火事」' },
+  tanker: { name: '戦車兵の革帽子', does: '戦車の装填と砲塔が速くなり、島の外へも持ち出せる', from: '「大演習・鉄のカメ」' },
+  scale: { name: '人魚のうろこ', does: '潜れる時間が1.5倍になり、速く泳げる', from: '千潮丸の宝をすべて' },
+  sheriff: { name: '銀の保安バッジ', does: '警備隊が半分ほどの時間であきらめる', from: '「潮時銀行の朝」' },
   pass: { name: '基地の通行証', does: '航空基地に入れて、軍の機体に乗れる', from: '「標的機を撃て」' },
   ace: { name: '金のハヤブサ章', does: '戦闘機が金色になり、ミサイルが8発', from: '「夕空の防衛線」' },
   watch: { name: '機長の腕時計', does: '仕事の報酬が一割ふえる', from: '「片肺の旅客機」' },
@@ -77,7 +81,7 @@ export class Guns {
   list() { return [...new Set([...this.bag.own, ...this.lend])]; }
   get gun() { return this.eq ? GUNS[this.eq] : null; }
   cap(k = this.eq) { return Math.round(GUNS[k].mag * (this.has('mag') ? 1.5 : 1)); }
-  get armed() { const g = this.g, p = g.player; return !!this.eq && !g.air && g.state === 'play' && !g.inside && !g.sport && !p.swim && !p.climb && !(p.downT > 0) && (!p.car || GUNS[this.eq].car) && g.ride?.kind !== 'train'; }
+  get armed() { const g = this.g, p = g.player; return !!this.eq && !g.air && g.state === 'play' && !g.inside && !g.sport && !p.swim && !p.climb && !(p.downT > 0) && (!p.car || GUNS[this.eq].car && !p.car.type.tank) && g.ride?.kind !== 'train'; }
   give(k) { const b = this.bag; if (GUNS[k]) { if (b.own.includes(k)) return false; b.own.push(k); } else { if (b.wear.includes(k)) return false; b.wear.push(k); b.on.push(k); this.dress(); } this.g.store(); return true; }
   reward(k, wait = 4200) { if (!this.give(k)) return; const w = GUNS[k] || WEAR[k]; setTimeout(() => { this.g.ui.banner(w.name, `特別報酬 ・ ${w.does || w.kind}`); sfx('rush'); }, wait); }
   dress() { this.g.mirror?.base(); const L = LOOKS.player, h = k => this.has(k); L.vest = h('vest') ? '#2f3a48' : null; if (h('shades')) L.shades = '#15181d'; if (h('scarf')) L.scarf = '#e2452c'; if (h('bear')) L.ears = '#4a3226'; if (h('kaze')) L.shoe = '#ffcf3a'; if (h('crown')) { L.crown = '#ffcf3a'; L.hat = L.ears = null; } if (this.g.disguise) Object.assign(L, this.g.disguise); }
@@ -122,14 +126,14 @@ export class Guns {
     const g = this.g, G = this.gun, p = g.player; if (!this.armed || this.cd > 0 || this.rel > 0) return false; if (this.ammo[this.eq] <= 0) { this.reload(); return false; } if (aimAt) { this.o.set(p.x, p.y + 1.55, p.z); this.d.set(aimAt.x, aimAt.y, aimAt.z).sub(this.o).normalize(); this.tmin = .3; }
     this.cd = G.rate; this.ammo[this.eq]--; this.hot = .7; p.act = null; const cool = this.has('shades') ? .6 : 1, base = this.d.clone(), as = this.io.touch && !aimAt && this.near1(this.scoped ? this.fov / 62 * .02 : G.n ? .05 : .032); if (as) { const w = this.trace(this.o, P0.set(as.x, as.y, as.z), as.l + 1, this.tmin); if (w.q === as.q) base.set(as.x, as.y, as.z); }
     const sp = G.sp * cool * (this.scoped ? .008 : this.aiming ? .45 : 1) * (p.v > 3 && !g.perch && !p.car ? 1.6 : 1), mz = this.muzzle(); this.kickT = 1; const kk = G.kick * cool * (this.scoped ? .35 : 1); if (g.ride?.kind === 'coaster') g.ride.pit += kk; else g.camPitch -= kk; this.io.jolt(G.kick * 2.2); this.io.buzz(G.s === 1 ? 12 : 25); sfx(G.hush ? 'hush' : 'shot', G.s); this.io.puff(mz.x, mz.y, mz.z, { s: .4, up: .2, r: .1, grow: .5, life: .09, c: '#ffe08a' });
-    if (!G.hush && !g.perch && !this.stage && !inRegion(p.x, p.z)) g.crime(.35); if (!G.hush) this.panic(p.x, p.z, 26);
+    if (!G.hush && !g.perch && !this.stage && !inRegion(p.x, p.z) && !inCamp(p.x, p.z)) g.crime(.35); if (!G.hush) this.panic(p.x, p.z, 26);
     if (G.boom) { this.shells.push({ x: mz.x, y: mz.y, z: mz.z, vx: base.x * 42, vy: base.y * 42 + 2.2, vz: base.z * 42, t: 0, G }); } else for (let i = 0; i < (G.n || 1); i++) { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * sp, u = V(-base.z, 0, base.x).normalize(), v = V().crossVectors(u, base), d = base.clone().addScaledVector(u, Math.cos(a) * r).addScaledVector(v, Math.sin(a) * r).normalize(), h = this.trace(this.o, d, G.range, this.tmin); if (!G.n || i % 2 === 0) this.seg(mz, h, G.hush ? '#8fb4ff' : '#ffd98a', G.hush ? .16 : .07, .025); this.apply(h, G, d); }
     this.stage?.shot?.(); if (this.ammo[this.eq] <= 0) this.reload(); return true; }
   seg(a, b, c, life, w) { if (this.segs.length < 50) this.segs.push({ a: V(a.x, a.y, a.z), b: V(b.x, b.y, b.z), c, t: life, l: life, w }); }
   apply(h, G, d) {
     const g = this.g, P = this.io.puff, near1 = Math.hypot(h.x - g.player.x, h.z - g.player.z), far = G.n && h.t > 14 ? Math.max(.35, 1 - (h.t - 14) / 60) : 1; if (h.k === 'none') return; g.beasts.noise(h.x, h.z);
     if (h.k === 'water') { P(h.x, g.tide, h.z, { s: .6, up: 3, g: 8, r: .12, life: .5, c: '#eaffff' }); return; } if (h.k === 'wall') { for (let i = 0; i < (G.n ? 1 : 3); i++) P(h.x - d.x * .1, h.y, h.z - d.z * .1, { s: 2.4, up: 1.4, g: 6, r: .05, grow: .15, life: .35, c: i ? '#cfc6b8' : HOT }); return; }
-    if (h.k === 'orb') { h.q.on(h, G); return; } if (h.k === 'drum') { h.q.hp -= G.d; if (h.q.hp <= 0) this.pop(h.q); return; } if (h.k === 'car') { const c = h.q; P(h.x, h.y, h.z, { s: 3, up: 1, g: 6, r: .05, grow: 0, life: .3, c: HOT }); if (Math.random() < .5) sfx('clink'); if (c === this.stage?.limo) return; c.hp -= G.d * far * .3; if (c.mode === 'traffic' || c.mode === 'rural') { c.wasDriven = true; c.mode = 'loose'; c.t = 0; g.crime(.6); } else if (c.mode === 'cop') g.crime(.6); return; }
+    if (h.k === 'orb') { h.q.on(h, G); return; } if (h.k === 'drum') { h.q.hp -= G.d; if (h.q.hp <= 0) this.pop(h.q); return; } if (h.k === 'car') { const c = h.q; P(h.x, h.y, h.z, { s: 3, up: 1, g: 6, r: .05, grow: 0, life: .3, c: HOT }); if (Math.random() < .5) sfx('clink'); if (c === this.stage?.limo) return; c.hp -= G.d * far * .3 / (c.type.armor || 1); if (c.mode === 'foe') { c.last = { mine: 1 }; this.ping(false, c.hp <= 0); } if (c.mode === 'traffic' || c.mode === 'rural') { c.wasDriven = true; c.mode = 'loose'; c.t = 0; g.crime(.6); } else if (c.mode === 'cop') g.crime(.6); return; }
     if (h.k === 'beast') { g.beasts.hit(h.q, G.d * far * (h.head ? h.q.k === 'bear' ? 1.5 : 2 : 1), d, h); this.ping(h.head, h.q.hp <= 0); return; }
     this.wound(h.q, G.d * far * (h.head ? 2.6 : 1), d, h.head, h); }
   ping(head, dead) { this.mark = dead ? 2 : head ? 1.5 : 1; this.markK = dead ? 'dead' : head ? 'head' : ''; if (head || dead) sfx('ping', dead ? 1.3 : 1); }
@@ -140,8 +144,8 @@ export class Guns {
   pop(q) { if (q.off) return; q.off = 1; this.blast(q.x, q.y + .5, q.z, 6.5, 95, true); }
   blast(x, y, z, R, dmg, self, sea) { // 爆発。花火砲は色とりどり
     const g = this.g, P = this.io.puff, col = self ? [HOT, '#ff6b3a', '#6b625c'] : sea ? ['#eaffff', '#8fe8ff', '#38bcd8', '#c9f6ff', '#ffffff'] : ['#ff5fa2', '#ffd23f', '#4fd6c8', '#8fb4ff', '#ff7a4a']; for (let i = 0; i < 46; i++) { const a = Math.random() * 6.283, u = Math.random() * 1.6 - .5; P(x, y, z, { s: self ? 14 : 22, up: u * 9, g: 5, r: self ? .3 : .13, grow: self ? 1.5 : -.05, life: .5 + Math.random() * .6, c: col[i % col.length] }); } sfx('blast'); this.io.jolt(clamp(1.1 - Math.hypot(x - g.player.x, z - g.player.z) / 40, 0, .7)); this.panic(x, z, 40); g.beasts.noise(x, z);
-    const f = q => Math.hypot(q.x - x, q.y + .8 - y, q.z - z); for (const q of [...g.peds, ...this.extras]) if (!q.ko && !q.out) { const d = f(q); if (d < R) { const v = V(q.x - x, 0, q.z - z); this.wound(q, dmg * (1 - d / R * .6), v, false); if (!q.on && !q.ko) knock(q, v.x / (d || 1) * 7, v.z / (d || 1) * 7); } } for (const b of g.beasts.list) if (b.hp > 0 && f(b) < R + 1) g.beasts.hit(b, dmg * .9, V(b.x - x, 0, b.z - z), b); for (const o of this.orbs) if (!o.off && f(o) < R) o.on({ u: o.r * .9 }, { boom: 1 }); for (const c of g.cars) { const d = f(c); if (d < R + 1.5 && c !== this.stage?.limo) { c.hp -= 45 * (1 - d / (R + 2)) + 8; c.vx += (c.x - x) / d * 7; c.vz += (c.z - z) / d * 7; c.vy = 3; if (c.mode === 'traffic' || c.mode === 'rural' || c.mode === 'parked') { c.wasDriven = c.mode !== 'parked'; c.mode = 'loose'; c.t = 0; } } }
-    for (const b of this.barrels) if (!b.off && Math.hypot(b.x - x, b.z - z) < R * .8) { b.hp = 0; b.fuse = .18; } if (self) { const d = f(g.player); if (d < R * .8 && !g.perch && !g.ride) g.hurt(34 * (1 - d / R)); } }
+    const f = q => Math.hypot(q.x - x, q.y + .8 - y, q.z - z); for (const q of [...g.peds, ...this.extras]) if (!q.ko && !q.out) { const d = f(q); if (d < R) { const v = V(q.x - x, 0, q.z - z); this.wound(q, dmg * (1 - d / R * .6), v, false); if (!q.on && !q.ko) knock(q, v.x / (d || 1) * 7, v.z / (d || 1) * 7); } } for (const b of g.beasts.list) if (b.hp > 0 && f(b) < R + 1) g.beasts.hit(b, dmg * .9, V(b.x - x, 0, b.z - z), b); for (const o of this.orbs) if (!o.off && f(o) < R) o.on({ u: o.r * .9 }, { boom: 1 }); for (const c of g.cars) { const d = f(c); if (d < R + 1.5 && c !== this.stage?.limo) { const a = c.type.armor || 1; c.hp -= (45 * (1 - d / (R + 2)) + 8) / a; if (a > 1) continue; c.vx += (c.x - x) / d * 7; c.vz += (c.z - z) / d * 7; c.vy = 3; if (c.mode === 'traffic' || c.mode === 'rural' || c.mode === 'parked') { c.wasDriven = c.mode !== 'parked'; c.mode = 'loose'; c.t = 0; } } }
+    for (const b of this.barrels) if (!b.off && Math.hypot(b.x - x, b.z - z) < R * .8) { b.hp = 0; b.fuse = .18; } if (self && self !== 2) { const d = f(g.player); if (d < R * .8 && !g.perch && !g.ride) g.hurt(34 * (1 - d / R)); } }
   /* ---------- 撃ってくる相手 ---------- */
   foe(q, dt, busy) {
     const g = this.g, p = g.player; if (q.mode === 'brawl') { q.mode = 'gun'; q.st = 'go'; q.tm = Math.random() * .8; q.sd = Math.random() < .5 ? 1 : -1; } if (q.mode !== 'gun') return busy; q.t += dt; q.ph += q.v * dt * 2.4; const T1 = q.rush || p, dx = T1.x - q.x, dz = T1.z - q.z, D = Math.hypot(dx, dz) || 1, ox = q.x, oz = q.z; let vx = 0, vz = 0;
@@ -175,6 +179,6 @@ export class Guns {
     let i = 0; for (let q = this.segs.length - 1; q >= 0; q--) { const s = this.segs[q], d = P0.copy(s.b).sub(s.a), l = d.length(); if (l > .01 && i < 60) { Q.setFromUnitVectors(Z, d.divideScalar(l)); const w = s.w * Math.max(.4, s.t / s.l); this.lines.setMatrixAt(i, M.compose(V().copy(s.a).add(s.b).multiplyScalar(.5), Q, V(w, w, l))); this.lines.setColorAt(i++, C.set(s.c)); } s.t -= dt; if (s.t <= 0) this.segs.splice(q, 1); } this.lines.count = i; this.lines.instanceMatrix.needsUpdate = this.lines.instanceColor.needsUpdate = true;
     i = 0; for (const b of this.barrels) if (!b.off) this.drum.setMatrixAt(i++, M.makeTranslation(b.x, b.y, b.z)); this.drum.count = i; this.drum.instanceMatrix.needsUpdate = true; }
   hud() {
-    const A = this.armed, G = this.gun, s = this.scoped, m = this.marks, put = (k, v, f) => { if (m[k] !== v) { m[k] = v; f(v); } }; put('x', A && !s, v => this.xh.hidden = !v); put('s', A && s && this.fov < 40, v => $('scope').hidden = !v); put('a', A ? `${G.name}  ${this.rel > 0 ? '込め直し…' : this.ammo[this.eq] + ' / ' + this.cap()}` : '', v => { $('ammo').hidden = !v; $('ammo').textContent = v; });
+    const A = this.armed, G = this.gun, s = this.scoped, m = this.marks, put = (k, v, f) => { if (m[k] !== v) { m[k] = v; f(v); } }; const K = this.g.tanks.on; put('x', A && !s || !!K, v => this.xh.hidden = !v); if (K) put('w', 9, v => this.xh.style.setProperty('--w', v + 'px')); put('s', A && s && this.fov < 40 || K && this.g.tanks.fov < 40, v => $('scope').hidden = !v); put('a', K ? this.g.tanks.state : A ? `${G.name}  ${this.rel > 0 ? '込め直し…' : this.ammo[this.eq] + ' / ' + this.cap()}` : '', v => { $('ammo').hidden = !v; $('ammo').textContent = v; });
     if (A) { const w = Math.round(6 + (G.sp * (this.aiming ? .45 : 1) * 620 + this.kickT * 8) * (this.has('shades') ? .6 : 1)); put('w', w, v => this.xh.style.setProperty('--w', v + 'px')); } this.mark = Math.max(0, this.mark - .06); put('h', this.mark > 0 ? this.markK || 'hit' : '', v => $('hitm').className = v); }
 }
