@@ -22,6 +22,6 @@ export const faceGeo = () => new T.SphereGeometry(.1575, 20, 16, Math.PI / 2 - .
 const OPEN = [1, 0, 0, 0, 1, 0, 1, 0, 1, 1, 1, 0];
 // 指定がなければ、していることから決める
 export function mood(a, t) {
-  let k = a.face; if (k === undefined || k === null) { const p = a.pose, m = a.mode; k = a.ko || a.down > .6 ? FACE.ko : a.down || p === 'stagger' || m === 'hurt' || m === 'fly' || m === 'held' ? FACE.ouch : m === 'flee' ? FACE.wow : m === 'brawl' || m === 'chase' || a.foe2 || p === 'fists' || /^(punch|kick|hook|upper|drop|wind|swing|throw)/.test(p) ? FACE.angry : p === 'gun' || p === 'aim' ? FACE.focus : p === 'wave' ? FACE.happy : p === 'air' ? FACE.wow : p === 'ski' || p === 'board' ? FACE.smile : 0; if (!k) { a.fs ??= Math.random(); if (a.fs < .3) k = FACE.smile; } }
+  let k = a.face; if (k === undefined || k === null) { const p = a.pose, m = a.mode; k = a.ko || a.down > .6 ? FACE.ko : a.down || p === 'stagger' || p === 'limp' || m === 'hurt' || m === 'fly' || m === 'held' ? FACE.ouch : m === 'flee' ? FACE.wow : m === 'brawl' || m === 'chase' || a.foe2 || p === 'fists' || /^(punch|kick|hook|upper|drop|wind|swing|throw)/.test(p) ? FACE.angry : p === 'gun' || p === 'aim' ? FACE.focus : p === 'wave' ? FACE.happy : p === 'air' ? FACE.wow : p === 'ski' || p === 'board' ? FACE.smile : 0; if (!k) { a.fs ??= Math.random(); if (a.fs < .3) k = FACE.smile; } }
   a.fb ??= Math.random() * 9; return OPEN[k] && (t + a.fb) % 3.7 < .13 ? FACE.blink : k;
 }

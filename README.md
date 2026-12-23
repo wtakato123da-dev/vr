@@ -45,7 +45,7 @@ npm start        # http://localhost:8080 (Node.js だけで動く。インスト
 - `src/guide.js` 次の仕事と目的地の案内
 - `src/travel.js` ファストトラベルの行き先と移動
 - `src/tv.js` テレビ局の番組 (クイズ、大追跡、玉合戦、ランキング)、`src/tvset.js` 建物とセット、`src/quizbook.js` クイズの問題
-- `src/trophy.js` トロフィー五十八個と、集めた数でもらえる宝
+- `src/trophy.js` トロフィー六十二個と、集めた数でもらえる宝
 - `src/cockpit.js` 一人称の視点 (車内と操縦席の模型、後ろが映る鏡)
 - `src/faces.js` 顔と表情
 - `src/roke.js` テレビ局の依頼 (旅番組のロケ、替え玉出演)
@@ -54,7 +54,7 @@ npm start        # http://localhost:8080 (Node.js だけで動く。インスト
 - `src/guns.js` 武器と身につける品、照準、弾の行き先、撃ってくる敵 / `src/range.js` 射撃場と装備画面 / `src/hits.js` 銃の依頼の舞台 / `src/beasts.js` イノシシと大グマ
 - `src/inaka.js` 隣町「凪野」の地形・道・道なりに走る AI / `src/village.js` その景色・駅・電車・踏切・住人
 - `src/gym.js` ジムの鍛錬と技の成長 / `src/outdoor.js` 釣り・ダイビング・パラグライダー
-- `src/fighters.js` 選手と大会の一覧 / `src/bout.js` 拳闘とプロレスの試合 / `src/arena.js` 地下格闘技場、申込、トーナメント表
+- `src/fighters.js` 選手と大会の一覧 / `src/bout.js` 試合の土台 / `src/boxing.js` 拳闘 / `src/wrestle.js` プロレス / `src/career.js` プロボクサーの練習、減量、ランキング / `src/arena.js` 地下格闘技場、申込、トーナメント表
 - `src/dates.js` デートの台本、途中のできごと、八人の物語、服の好み
 - `src/park.js` 遊園地 (観覧車・大潮コースター・花火)。線路の検査は `node tests/coaster.mjs`
 - `src/missions.js` 物語 13 話 (終章は結末が二つ) と配達の副業。`MISSIONS` に手順を足すと話を増やせる
