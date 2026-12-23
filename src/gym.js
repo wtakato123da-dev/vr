@@ -6,10 +6,12 @@ import { DUO } from './dates.js';
 const $ = id => document.getElementById(id), W = 480, H = 270, INK = '#17323a', SUN = '#ffd23f', RED = '#e2452c', TEAL = '#1f9aa3', PAPER = '#f8efda';
 export const MAX = 5;
 export const TRACK = {
-  pow: { name: '筋トレ', stat: '攻撃力', how: '棒が緑に重なった瞬間に「上げる」。10回つづける', learn: ['', '攻撃力 +12%', '攻撃力 +24%', 'キックで周りの敵もよろける', '攻撃力 +48%', '一撃の重さが最大に'] },
-  box: { name: 'ボクシング', stat: '拳の技', how: '光ったミットと同じ側を、すばやく打つ', learn: ['', '新技: フック (4連打)', '新技: アッパー (締めの一撃)', '新技: ラッシュ (6連打)', '拳が速くなる', '拳がさらに速くなる'] },
-  wre: { name: 'プロレス', stat: '投げと打たれ強さ', how: '連打で押し込み、「今だ!」で決める。3本勝負', learn: ['', '新技: 投げ (攻撃を長押し)', '新技: ドロップキック (走って攻撃)', '新技: ジャイアントスイング (長押し)', '受けるダメージが大きく減る', '受けるダメージが最小に'] } };
+  pow: { name: '筋トレ', stat: '攻撃力', how: '棒が緑に重なった瞬間に「上げる」。10回つづける', learn: ['', '攻撃力 112', '攻撃力 124', '攻撃力 136。キックで周りもよろける', '攻撃力 148', '攻撃力 160 (最大)'] },
+  box: { name: 'ボクシング', stat: '拳の技', how: '光ったミットと同じ側を、すばやく打つ', learn: ['', '新技: フック (4連打)', '新技: アッパー (締めの一撃)', '新技: ラッシュ (6連打)', '拳の速さ 114', '拳の速さ 132 (最大)'] },
+  wre: { name: 'プロレス', stat: '投げと打たれ強さ', how: '連打で押し込み、「今だ!」で決める。3本勝負', learn: ['', '新技: 投げ (攻撃を長押し)', '新技: ドロップキック (走って攻撃)', '新技: ジャイアントスイング (長押し)', '防御力 164', '防御力 180 (最大)'] } };
 export const body = s => s.body ||= { pow: 0, box: 0, wre: 0, xp: { pow: 0, box: 0, wre: 0 } };
+// 能力の数値。始めたばかりのときを 100 とする (息だけは秒)
+export const power = g => { const B = body(g.save), G = g.guns, r = Math.round, o = { atk: 100 + B.pow * 12, def: r(100 * (1 + B.wre * .16) / G.guard), fist: r(100 / (1 - Math.max(0, B.box - 3) * .12)), spd: G.has('scarf') ? 110 : 100, lung: r((70 + B.pow * 6) * (G.has('scale') ? 1.5 : 1)), earn: r(100 * (G.has('watch') ? 1.1 : 1) * (G.has('crown') ? 1.2 : 1)) }; o.all = 100 + o.atk + o.def + o.fist + o.spd; return o; };
 export const need = lv => 60 + lv * 45, fee = lv => 80 + lv * 60;
 export const face = (c, x, y, s, skin, hair, shirt) => { c.fillStyle = shirt; c.beginPath(); c.roundRect(x - 34 * s, y + 24 * s, 68 * s, 76 * s, 16 * s); c.fill(); c.fillStyle = skin; c.beginPath(); c.arc(x, y, 25 * s, 0, 7); c.fill(); c.fillStyle = hair; c.beginPath(); c.arc(x, y - 4 * s, 26 * s, Math.PI, 0); c.fill(); c.fillStyle = INK; for (const k of [-1, 1]) { c.beginPath(); c.arc(x + k * 9 * s, y + 4 * s, 3 * s, 0, 7); c.fill(); } };
 export class Gym {
