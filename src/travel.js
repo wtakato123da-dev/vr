@@ -4,6 +4,7 @@ import { STN } from './alps.js';
 import { STOPS } from './inaka.js';
 import { SPOTS } from './outdoor.js';
 import { HOMES } from './home.js';
+import { DOOR, SHAFT, DESK as CUP } from './dune.js';
 import { sfx } from './audio.js';
 const $ = id => document.getElementById(id), city = (k, n) => [n || P[k].name, P[k].x, P[k].z];
 // [名前, x, z, 高さの手がかり]
@@ -12,6 +13,7 @@ export const areas = () => [ // 服屋などは街を作ったあとで決まる
   ['隣町・凪野', [['凪野駅', -98, STOPS[1].z, 60], ['凪野 直売所', -159, -730, 60], ['峠の茶屋', -52, -790, 60], ['岬口駅', -98, STOPS[2].z, 60]]],
   ['鳶ノ島', [['空港', 606, 24, 1], ['航空基地', 918, 160, 1]]],
   ['黒鉄島', [['黒鉄駐屯地の門', 745, -522, 1], ['戦車射場', 1000, -524, 1], ['灰谷の村', 1002, -931, 1], ['黒鉄橋', 572, -484, 1]]],
+  ['砂潮ヶ原', [['砂渡り大橋', -60, -1364, 60], ['月ノ井の町', -88, -1662, 60], ['レースの受付', CUP.x, CUP.z + 3.4, 60], ['潮の神殿', DOOR.x, DOOR.z + 8, 60], ['鈴鳴り鉱山', SHAFT.x + 12, SHAFT.z + 3, 60], ['ヒナタ村', 280, -1946, 60], ['七つ井戸の宿', -300, -2166, 60], ['鉄砂砦の門前', 230, -2270, 60]]],
   ['白嶺岳', STN.map(s => [s.n, s.x, 4, s.y])]];
 export class Travel {
   constructor(g, io) { this.g = g; this.io = io; $('fast').onclick = () => this.show($('trav').hidden); }

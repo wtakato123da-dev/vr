@@ -57,6 +57,7 @@ export function roadAt(x, z, max = 40) {
   for (let q = -3; q <= 3; q++) { const o = s.road[next(s.road, SAMPLES[k].i + q)], d = Math.hypot(o.x - x, o.z - z); if (d < bd) { bd = d; s = o; } } const dx = x - s.x, dz = z - s.z; return bd > max ? null : { s, d: bd, lat: dx * Math.cos(s.h) - dz * Math.sin(s.h) }; }
 for (const s of loop) for (const e of [0, 1]) { const m = e ? -1 : 1; s.drop = s.drop || []; const X = s.x + Math.cos(s.h) * 13 * m, Z = s.z - Math.sin(s.h) * 13 * m; s.drop[e] = s.y - grid(X, Z) > 1.8 && s.y > 5; }
 for (const s of loop) for (const e of [0, 1]) { let v = 0; for (let q = -3; q <= 3; q++) v |= loop[next(loop, s.i + q)].drop[e]; s.rail[e] = v ? 1 : 0; }
+for (const s of loop) if (Math.hypot(s.x + 60, s.z + 1040) < 11) s.rail[1] = 0; // 北の砂漠へ渡る橋の口
 // 車: ガードレールと草むら
 hook.car = (c, dt, g) => { const r = roadAt(c.x, c.z, 14); if (!r) { if (!inTunnel(c) && Math.hypot(c.vx, c.vz) > 11 && grid(c.x, c.z) > .3) { const k = Math.exp(-.7 * dt); c.vx *= k; c.vz *= k; } return; }
   const s = r.s, lim = 5 - c.type.W * .5, a = Math.abs(r.lat); if (a > lim && a < 9 && s.rail[r.lat > 0 ? 0 : 1] && Math.abs(c.y - s.y) < 2.5) { const m = Math.sign(r.lat), nx = -Math.cos(s.h) * m, nz = Math.sin(s.h) * m, o = a - lim; c.x += nx * o; c.z += nz * o; const vn = c.vx * nx + c.vz * nz; if (vn < 0) { c.vx -= nx * vn * 1.25; c.vz -= nz * vn * 1.25; const al = c.vx * Math.sin(s.h) + c.vz * Math.cos(s.h); c.h += angDiff(al >= 0 ? s.h : s.h + Math.PI, c.h) * Math.min(1, -vn * .035); if (-vn > 3.5) g.crash?.(c, -vn * .8); } }

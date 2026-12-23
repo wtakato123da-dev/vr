@@ -32,6 +32,11 @@ export const TYPES = {
   guard: { name: '警備車シャチ', L: 4.6, W: 1.88, max: 43, acc: 15, grip: 8.5, mass: 1.5, wr: .36, axle: 1.42, colors: ['#f4f4f0'], stripe: '#ef6c2f', bar: 1, like: 'sedan' },
   limo: { name: '黒塗りのオープンカー', L: 5.6, W: 1.9, max: 40, acc: 12, grip: 9, mass: 1.7, wr: .36, axle: 1.8, colors: ['#15171c'], open: 1,
     body: [[-2.7, .32], [-2.76, .8], [-2.6, .98], [-1.95, 1], [-1.9, .62], [.72, .62], [.78, .98], [2.55, .82], [2.76, .6], [2.7, .32]], cab: [[.62, .92], [.34, 1.4], [.4, 1.42], [.8, .92]] },
+  rally: { name: 'スナガニ', L: 4, W: 1.86, max: 48, acc: 19, grip: 9.4, mass: 1.1, wr: .37, axle: 1.28, colors: ['#e2852c', '#1f6fa8', '#f4efe4', '#b8432f'], pods: 1, spoiler: 1, dirt: 1,
+    body: [[-1.92, .4], [-1.98, .95], [-1.8, 1.12], [.85, 1.1], [1.8, .9], [1.96, .68], [1.9, .4]], cab: [[-1.72, 1.06], [-1.4, 1.62], [.2, 1.66], [.98, 1.04]] },
+  buggy: { name: 'ハマトビ', L: 3.5, W: 1.9, max: 42, acc: 18, grip: 9, mass: .85, wr: .44, axle: 1.24, colors: ['#ffd23f', '#1f9aa3', '#d8432f', '#8a5ad8'], cage: 1, dirt: 1 },
+  gt: { name: 'ツバメウオ', L: 4.5, W: 2, max: 60, acc: 22, grip: 11, mass: 1.1, wr: .36, axle: 1.42, colors: ['#e2452c', '#17a2a8', '#f4c430', '#f2efe9', '#5a4ad0'], spoiler: 1, wing: 1,
+    body: [[-2.16, .2], [-2.22, .72], [-2.02, .9], [-1.1, .9], [.55, .74], [1.95, .48], [2.24, .32], [2.2, .2]], cab: [[-1.3, .84], [-.66, 1.14], [-.02, 1.16], [.92, .7]] },
   scooter: { name: '出前号', L: 1.9, W: .7, max: 32, acc: 13, grip: 9, mass: .45, wr: .3, axle: .66, colors: ['#1f9aa3', '#d8432f', '#f0ead8'], two: 1 },
   tank: { name: '戦車オオガメ', L: 6.2, W: 3.3, max: 14.5, acc: 8, grip: 12, mass: 7, wr: 0, axle: 0, colors: ['#6f7a58'], tank: 1, armor: 4 },
   jet: { name: 'アメンボ', L: 2.9, W: 1.1, max: 33, acc: 14, grip: 2.6, mass: .6, wr: 0, axle: 0, colors: ['#f2b632', '#e2452c', '#f0ead8'], boat: 1, two: 1 },
@@ -47,7 +52,11 @@ function carGeo(t) {
     trim.push([box(1.5, .06, 1.1, 0, 1.45, -2.1), '#3a4146'], [box(.5, .4, .5, -.85, 1.6, -2.3), '#5d5a45'], [box(1.9, .3, .4, .1, 1.58, -2.75), '#7a6f4e']);
   } else if (t.boat) {
     paint.push([profile([[-1.35, .02], [-1.4, .4], [-.2, .5], [.5, .72], [1.45, .42], [1.1, .02]], .95, .12), '#fff']); trim.push([box(.42, .2, 1.2, 0, .62, -.55), '#2b3a40'], [box(.8, .05, .05, 0, .98, .3), '#333'], [box(.1, .4, .1, 0, .8, .38), '#333'], [box(1.02, .08, 2.3, 0, .2, -.1), '#1c6f78']); lamp.push([box(.3, .08, .05, 0, .5, 1.3), '#fff1c9']);
+  } else if (t.cage) { // 骨組みだけの砂走り車
+    paint.push([profile([[-1.5, .5], [-1.55, .82], [-.3, .86], [.5, .74], [1.6, .72], [1.72, .52], [1.5, .42], [-1.3, .42]], 1.14, .08), '#fff'], [box(1.5, .06, .5, 0, .92, 1.34), '#fff'], [box(1.6, .06, .55, 0, 1.0, -1.2), '#fff']); const bar = (a, b, r = .045) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), q = new T.Quaternion().setFromUnitVectors(V(0, 1, 0), V((b[0] - a[0]) / l, (b[1] - a[1]) / l, (b[2] - a[2]) / l)); trim.push([new T.CylinderGeometry(r, r, l, 6).applyQuaternion(q).translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), '#23282b']); };
+    for (const s of [-1, 1]) { bar([s * .56, .8, .8], [s * .5, 1.72, .15]); bar([s * .5, 1.72, .15], [s * .5, 1.72, -.75]); bar([s * .5, 1.72, -.75], [s * .56, .8, -1.4]); bar([s * .5, .6, 1.24], [s * .8, .46, 1.24], .06); bar([s * .5, .6, -1.24], [s * .8, .46, -1.24], .06); trim.push([box(.46, .16, .5, s * .28, .84, -.35), '#8e1f2c'], [box(.46, .62, .14, s * .28, 1.12, -.66), '#8e1f2c']); } bar([-.5, 1.72, .15], [.5, 1.72, .15]); bar([-.5, 1.72, -.75], [.5, 1.72, -.75]); trim.push([box(.9, .5, .7, 0, .95, -1.35), '#4a5054'], [box(1.2, .08, .08, 0, 1.8, .1), '#23282b']); for (const x of [-.45, -.15, .15, .45]) lamp.push([new T.CylinderGeometry(.11, .11, .08, 12).rotateX(Math.PI / 2).translate(x, 1.88, .14), '#fff1c9']); for (const s of [-1, 1]) lamp.push([box(.2, .14, .06, s * .45, .72, 1.72), '#fff1c9'], [box(.2, .08, .05, s * .5, .8, -1.62), '#ff4a35']);
   } else {
+    if (t.pods) { trim.push([box(1.3, .24, .1, 0, .98, 1.98), '#23282b'], [box(1.5, .1, .5, 0, .34, 1.8), '#23282b']); for (const x of [-.48, -.16, .16, .48]) lamp.push([new T.CylinderGeometry(.13, .13, .06, 12).rotateX(Math.PI / 2).translate(x, .98, 2.05), '#fff1c9']); trim.push([box(.5, .16, .6, 0, 1.76, -.5), '#23282b']); for (const s of [-1, 1]) trim.push([box(.3, .34, .04, s * .78, .3, -1.72), '#8e1f2c']); }
     paint.push([profile(t.body, W, .08), '#fff']); const c = t.cab, zs = c.map(p => p[0]), yt = Math.max(...c.map(p => p[1]));
     trim.push([profile(c, W - .24, .06), '#22343c']); const tp = c.filter(p => p[1] > yt - .1).map(p => p[0]), a = Math.min(...tp), b = Math.max(...tp);
     if (t.open) { for (const s of [-1, 1]) paint.push([box(.12, .36, 2.7, s * (W / 2 - .1), .8, -.6), '#fff']); for (const [z, w] of [[-.28, .62], [-1.62, 1.5]]) for (const x of w > 1 ? [0] : [-.42, .42]) trim.push([box(w, .5, .16, x, .86, z), '#8e1f2c'], [box(w, .1, .5, x, .66, z + .32), '#8e1f2c']); } else paint.push([box(W - .3, .07, b - a + .08, 0, yt + .05, (a + b) / 2), '#fff']);
@@ -57,7 +66,7 @@ function carGeo(t) {
       lamp.push([box(.36, .13, .1, s * (W / 2 - .3), t.key === 'sport' ? .46 : .66, L - .01), '#fff1c9'], [box(.36, .13, .1, s * (W / 2 - .28), t.bed ? .56 : .76, -L - .02), '#ff4a35']); }
     trim.push([box(W * .96, .2, t.L * .97, 0, .34, 0), '#23282b'], [box(W * .5, .16, .06, 0, .5, L), '#2b3236'], [box(.36, .16, .05, 0, .5, -L), '#f4f2ea']);
     if (t.bed) { for (const s of [-1, 1]) paint.push([box(.06, .3, 2.6, s * (W / 2 - .06), .88, -.7), '#fff']); paint.push([box(W, .3, .06, 0, .88, -2), '#fff']); trim.push([box(1, .5, .8, 0, 1, -.4), '#b98a55'], [box(.7, .4, .7, .2, .95, -1.4), '#a37745']); }
-    if (t.spoiler) paint.push([box(W * .9, .05, .3, 0, 1.18, -1.95), '#fff'], [box(.06, .2, .1, .6, 1.07, -1.95), '#fff'], [box(.06, .2, .1, -.6, 1.07, -1.95), '#fff']);
+    if (t.spoiler) { const y = t.pods ? 1.6 : t.wing ? 1.2 : 1.18, h = t.pods ? .5 : t.wing ? .34 : .2; paint.push([box(W * .9, .05, .3, 0, y, -1.95), '#fff'], [box(.06, h, .1, .6, y - h / 2, -1.92), '#fff'], [box(.06, h, .1, -.6, y - h / 2, -1.92), '#fff']); }
     if (t.stripe) trim.push([box(W + .02, .14, t.L * .8, 0, .72, 0), t.stripe]);
     if (t.sign) lamp.push([box(.6, .2, .22, 0, 1.68, -.2), t.sign]);
     if (t.bar) { lamp.push([box(.5, .14, .24, .36, 1.62, -.2), '#ff7a2f'], [box(.5, .14, .24, -.36, 1.62, -.2), '#45d6ff']); }
@@ -107,7 +116,7 @@ export function stepCar(c, dt, g) {
   const t = c.type, u = c.ctl, sn = Math.sin(c.h), cs = Math.cos(c.h); let vf = c.vx * sn + c.vz * cs, vl = c.vx * cs - c.vz * sn;
   const under = t.boat && c.y < -.9 ? 2 : 0; // 水に浮く船には、橋や桟橋は足場ではなく頭の上のもの
   c.stall = Math.max(0, c.stall - dt); const ground = heightAt(c.x, c.z, c.y - under), depth = g.tide - c.y, dead = c.hp <= 0 || c.stall > 0;
-  let max = t.max, acc = t.acc, grip = u.hand && !t.tank ? 1.3 : t.grip, th = dead ? 0 : u.throttle, brk = 25; const fx = c.mods && hook.tune(c, Math.abs(vf)); if (fx) { max *= fx.max; acc *= fx.acc; if (!u.hand) grip *= fx.grip; brk *= fx.brk; }
+  let max = t.max, acc = t.acc, grip = u.hand && !t.tank ? 1.3 : t.grip, th = dead ? 0 : u.throttle, brk = 25; const fx = c.mods && hook.tune(c, Math.abs(vf)); if (fx) { max *= fx.max; acc *= fx.acc; if (!u.hand) grip *= fx.grip; brk *= fx.brk; } if (hook.grip) { const k = hook.grip(c.x, c.z, c); if (k !== 1) { grip *= k; acc *= .7 + k * .3; brk *= .55 + k * .45; } }
   const floating = t.boat && g.tide - ground > .3;
   if (t.boat) { if (!floating) { max = 2; grip = 8; } } else {
     if (depth > .45) { max *= .3; acc *= .6; vf *= Math.exp(-1.6 * dt); } if (depth > 1.25) { th = 0; vf *= Math.exp(-2 * dt); if (!c.flood) { c.flood = 1; } } else if (depth < .3) c.flood = 0;
@@ -125,7 +134,7 @@ export function stepCar(c, dt, g) {
   const ox = c.x, oz = c.z; c.x += c.vx * dt; c.z += c.vz * dt; const sp = Math.hypot(c.vx, c.vz) || 1, tip = t.L * .45;
   const ng = heightAt(c.x, c.z, c.y - under), tg = heightAt(c.x + c.vx / sp * tip, c.z + c.vz / sp * tip, c.y - under);
   if (ng - c.y > .75 || tg - c.y > 1.2) { c.x = ox; c.z = oz; g.crash?.(c, sp); c.vx *= -.3; c.vz *= -.3; }
-  const sd = shoreDist(c.x, c.z); if (c.z < -EDGE - 60 && c.x < 430) { const k = 1.5 * dt; c.vx += (Math.max(0, -390 - c.x) - Math.max(0, c.x - 360)) * k; c.vz += (Math.max(0, -1120 - c.z)) * k; } else if (sd > 150) { const k = (sd - 150) * 1.5 * dt; c.vx -= Math.sign(c.x) * k * (Math.abs(c.x) > EDGE ? 1 : 0); c.vz -= Math.sign(c.z) * k * (Math.abs(c.z) > EDGE ? 1 : 0); }
+  const sd = shoreDist(c.x, c.z); if (c.z < -EDGE - 60 && c.x < 430 && c.z > -1240 && Math.abs(c.x + 60) > 12) { const k = 1.5 * dt; c.vx += (Math.max(0, -390 - c.x) - Math.max(0, c.x - 360)) * k; c.vz += (Math.max(0, -1120 - c.z)) * k; } else if (sd > 150) { const k = (sd - 150) * 1.5 * dt; c.vx -= Math.sign(c.x) * k * (Math.abs(c.x) > EDGE ? 1 : 0); c.vz -= Math.sign(c.z) * k * (Math.abs(c.z) > EDGE ? 1 : 0); }
   // 上下
   const gr = heightAt(c.x, c.z, c.y - under), base = floating ? Math.max(gr, g.tide - .12 + Math.sin(g.time * 2 + c.x) * .06) : gr;
   if (c.air <= 0) { const dy = base - c.y; if (dy < -.32 || (c.vy > 2.2 && dy < .02)) c.air = .001; else { // 坂をのぼり続けた車だけが飛ぶ。縁石のような一段は、車輪が乗りこえて終わり
