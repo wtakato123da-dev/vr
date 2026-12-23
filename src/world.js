@@ -465,17 +465,17 @@ const KEY = [ // 太陽の高さ, 天頂, 地平, 太陽光, 強さ, 環境光
   [-.35, '#0b1838', '#2c4a74', '#9db8ff', .9, 1.9], [-.08, '#2b3a70', '#d9788a', '#c9a8d8', .8, 2], [.1, '#4a6fae', '#ffb27a', '#ffab6b', 3, 2],
   [.35, '#3f93cf', '#cfe6e6', '#ffe6bd', 3.9, 2.1], [1, '#2f86cc', '#c5e6ee', '#fff4de', 4.1, 2.2]].map(k => k.map((v, i) => i > 0 && i < 4 ? new T.Color(v) : v));
 export function buildSky(scene, low) {
-  const U = { top: { value: new T.Color() }, hor: { value: new T.Color() }, sun: { value: new T.Vector3() }, sunC: { value: new T.Color() }, night: { value: 0 }, time: { value: 0 }, tide: { value: -3 }, cam: { value: new T.Vector3() } };
+  const U = { top: { value: new T.Color() }, hor: { value: new T.Color() }, sun: { value: new T.Vector3() }, sunC: { value: new T.Color() }, night: { value: 0 }, star: { value: 0 }, time: { value: 0 }, tide: { value: -3 }, cam: { value: new T.Vector3() } };
   const noise = `float h2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
   float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
   float fb(vec2 p){float a=0.,w=.5;for(int i=0;i<4;i++){a+=w*ns(p);p=p*2.03+7.1;w*=.5;}return a;}`;
   const dome = new T.Mesh(new T.SphereGeometry(900, 24, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: U,
     vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `uniform vec3 top,hor,sun,sunC;uniform float night,time;varying vec3 d;${noise}
+    fragmentShader: `uniform vec3 top,hor,sun,sunC;uniform float night,time,star;varying vec3 d;${noise}
     void main(){vec3 v=normalize(d);float h=max(v.y,0.);vec3 c=mix(hor,top,pow(smoothstep(0.,.7,h),.65));float s=max(dot(v,sun),0.);
     c+=sunC*(pow(s,8.)*.16+pow(s,900.)*4.);
     if(v.y>.02){vec2 q=v.xz/(v.y+.18);float n=smoothstep(.5,.85,fb(q*1.4+time*.004));c=mix(c,mix(sunC*.95+.12,hor*.7,night),n*.62*smoothstep(.02,.25,v.y));
-    vec2 g=v.xz/(v.y+.4)*90.;float st=step(.988,h2(floor(g)))*smoothstep(.45,.0,length(fract(g)-.5));c+=st*night*(1.-n);}
+    vec2 g=v.xz/(v.y+.4)*90.;float st=step(.988,h2(floor(g)))*smoothstep(.45,.0,length(fract(g)-.5));c+=st*star*(1.-n);}
     gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` }));
   dome.frustumCulled = false; dome.renderOrder = -1; scene.add(dome);
   const sea = new T.Mesh(new T.PlaneGeometry(1800, 1800).rotateX(-Math.PI / 2), new T.ShaderMaterial({ transparent: true, uniforms: U,
@@ -495,7 +495,7 @@ export function buildSky(scene, low) {
   sun.shadow.mapSize.setScalar(low ? 1024 : 2048); const c = sun.shadow.camera, R = low ? 55 : 80; c.left = c.bottom = -R; c.right = c.top = R; c.near = 1; c.far = 420; sun.shadow.normalBias = .06; sun.shadow.bias = -.0004;
   scene.add(sun, sun.target, hemi); scene.fog = new T.Fog(0xffffff, 130, low ? 520 : 720);
   const dir = new T.Vector3(), f = new T.Vector3();
-  return { sea, sun, hemi, dome,
+  return { sea, sun, hemi, dome, haze: 0,
     update(hour, tide, time, cam, focus) {
       const e = Math.sin((hour - 6) / 12 * Math.PI), az = (hour - 6) / 12 * Math.PI; dir.set(Math.cos(az), 0, .45).normalize().multiplyScalar(Math.sqrt(1 - e * e * .92)); dir.y = e; dir.normalize();
       let i = 0; while (i < KEY.length - 2 && e > KEY[i + 1][0]) i++; const a = KEY[i], b = KEY[i + 1], t = clamp((e - a[0]) / (b[0] - a[0]), 0, 1), mix = (q, o) => o.copy(a[q]).lerp(b[q], t);
@@ -504,6 +504,8 @@ export function buildSky(scene, low) {
       const l = f.copy(dir); l.y = Math.max(l.y, .16); l.normalize();
       sun.color.copy(U.sunC.value); sun.intensity = lerp(a[4], b[4], t) * clamp(Math.abs(e + .04) * 12, .15, 1); hemi.intensity = lerp(a[5], b[5], t); hemi.color.copy(U.hor.value).lerp(U.top.value, .25).lerp(_c.set('#fff'), .3);
       const q = R * 2 / sun.shadow.mapSize.x * 4, fx = Math.round(focus.x / q) * q, fz = Math.round(focus.z / q) * q; const fy = Math.round(Math.max(0, focus.y || 0) / 4) * 4; sun.target.position.set(fx, fy, fz); sun.position.set(fx + l.x * 200, fy + l.y * 200, fz + l.z * 200);
+      if (this.haze > .01) { const k = this.haze; U.hor.value.lerp(_c.set(night > .5 ? '#5d6c7c' : '#c3ccd0'), k * .62); U.top.value.lerp(U.hor.value, k * .9); }
+      U.star.value = night * (1 - this.haze);
       scene.fog.color.copy(U.hor.value); dome.position.set(cam.x, Math.max(0, cam.y - 20), cam.z); sea.position.set(cam.x, tide, cam.z); return night;
     } };
 }

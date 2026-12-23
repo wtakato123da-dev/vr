@@ -12,6 +12,7 @@ import { TALES } from './dates.js';
 import { HAUL } from './wreck.js';
 import { SCENES } from './scenes.js';
 import './episodes.js';
+import { golds } from './skyclub.js';
 const $ = id => document.getElementById(id), keys = o => Object.keys(o || {}), len = (o, f = v => v) => Object.values(o || {}).filter(f).length;
 const TALEN = Object.values(TALES).reduce((a, t) => a + t.length, 0);
 export const GRADE = ['', '銅', '銀', '金'], METAL = ['', '#d08a55', '#cfd8dd', '#ffcf3a'];
@@ -35,7 +36,8 @@ export const TROPHIES = [
     ['tankin', 1, '鉄のカメに乗る', '戦車を動かす', 1, (s, c) => len(c.tankin)], ['tank20', 2, '鉄のカメの主', '戦車や武装車を20台止める', 20, (s, c) => c.tank], ['crush', 1, 'ぺしゃんこ', '戦車で車を5台踏みつぶす', 5, (s, c) => c.crush], ['peace', 3, '灰谷の守り人', '灰谷の村を守りきる', 1, s => s.side?.camp3], ['bank', 2, '街の保安官', '銀行の金を、一枚も抜かずに返す', 1, (s, c) => c.honest], ['cargo', 2, '黒潮丸 制圧', '貨物船の荷を押さえる', 1, s => s.side?.ship]]],
   ['空と雪と海', [
     ['loot4', 1, '沈没船の探検家', '千潮丸の宝を4つ持ち帰る', 4, s => HAUL.filter(h => s.loot?.[h.id]).length], ['loot12', 3, '千潮丸の宝守', '千潮丸の宝を12すべて集める', 12, s => HAUL.filter(h => s.loot?.[h.id]).length],
-    ['craft', 2, '空の万能選手', '飛行機とヘリを5機種飛ばす', 5, (s, c) => len(c.craft)], ['alt', 1, '雲のとなり', '高さ250mまで上がる', 250, (s, c) => c.alt], ['para', 1, '風の便り', 'パラグライダーで500m飛ぶ', 500, s => s.fly],
+    ['craft', 2, '空の万能選手', '飛行機とヘリを5機種飛ばす', 5, (s, c) => len(c.craft)], ['craft16', 3, '空の図鑑 完成', '16の機体をすべて飛ばす', 16, (s, c) => len(c.craft)], ['stunt5', 1, '空のおてんば', '曲技を5種類きめる', 5, (s, c) => len(c.stunt)], ['mach', 1, '音の壁のむこう', '飛行機で音より速く飛ぶ', 1, (s, c) => c.mach], ['hang', 1, '空飛ぶ車屋さん', 'ヘリで車を3台つり上げる', 3, (s, c) => c.hang], ['wings', 3, '父の航路', '「翼の章」を最後まで見届ける', 1, s => s.side?.sky10 ? 1 : 0], ['club', 3, '空の達人', '飛行クラブの種目すべてで金メダル', 8, s => golds(s)],
+    ['alt', 1, '雲のとなり', '高さ250mまで上がる', 250, (s, c) => c.alt], ['para', 1, '風の便り', 'パラグライダーで500m飛ぶ', 500, s => s.fly],
     ['snow1', 1, 'はじめてのメダル', '雪山のどれかのコースで銅以上', 1, s => medal(s, 2)], ['snow4', 3, '白嶺岳の王者', '雪山の全コースで金メダル', COURSES.length, s => medal(s, 0)], ['trick', 2, '月までとどけ', '雪山の一回の技で800点', 800, s => s.snow?.trick], ['scup1', 2, '表彰台のまんなか', '雪の大会で優勝する', 1, s => snowWins(s)], ['scup3', 3, '白銀の三冠王', 'スロープスタイル、ビッグエア、雪合戦レースの最上位をすべて制する', 3, s => ['slope', 'big', 'snow'].filter(k => s.scup?.[k]?.[2]).length],
     ['fish6', 1, '釣り日和', '魚を6種類釣る', 6, s => FISH.filter(f => s.fish?.[f.id]).length], ['fish12', 3, '魚の図鑑 完成', '魚を12種類すべて釣る', 12, s => FISH.filter(f => s.fish?.[f.id]).length], ['dive', 2, '海の底の宝', '一度の潜水で¥800分を拾う', 800, s => s.dive]]],
   ['黒い潮', [

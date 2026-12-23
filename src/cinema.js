@@ -62,6 +62,7 @@ export class Cinema {
     const t = this.g.time, w = .012 * (c.calm ? 0 : 1); A.x += Math.sin(t * .9) * w + (Math.random() - .5) * shake * .5; A.y += Math.sin(t * 1.3) * w + (Math.random() - .5) * shake * .5; A.z += Math.cos(t * .7) * w; if (cam.aspect < 1) { const s = Math.min(2.1, 1.15 / cam.aspect); fov = Math.min(88, 2 * Math.atan(Math.tan(fov * Math.PI / 360) * s) * 180 / Math.PI); }
     cam.position.copy(A); cam.lookAt(L); if (cam.near !== .1 || Math.abs(cam.fov - fov) > .01) { cam.near = .1; cam.fov = fov; cam.updateProjectionMatrix(); } return fov; }
   // 夜の場面で役者に当てる灯り
+  wet(on) { this.rain.visible = !!on; if (on) { const p = this.g.cam.position; this.rain.position.set(p.x, p.y - 9 - (this.g.time * 15 % 9) + 4.5, p.z); } }
   light(lamp, sky, night) { const S = this.on?.S; if (!S) return; this.rain.visible = !!S.rain; if (S.rain) { const p = this.g.cam.position; this.rain.position.set(p.x, p.y - 9 - (this.g.time * 15 % 9) + 4.5, p.z); } if (S.room === undefined && S.lamp !== 0) { const [x, y, z, c, k] = S.lamp || [1.6, 3.4, 2.4, '#ffd6a0', 1]; lamp.position.set(this.x + x, this.y + y, this.z + z); lamp.color.set(c); lamp.intensity = 15 * k * Math.max(.0, night); sky.hemi.intensity += .45 * night; } }
   people() { const r = this.g.inside?.room; return [...this.actors.filter(q => !q.off), ...(r && this.on.S.crowd ? r.people : []), ...this.g.peds]; }
   /* ---------- 名場面 ---------- */
