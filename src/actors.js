@@ -105,7 +105,8 @@ export class Fleet {
 const OUT = {}, pt = { x: 0, z: 0 };
 export function stepCar(c, dt, g) {
   const t = c.type, u = c.ctl, sn = Math.sin(c.h), cs = Math.cos(c.h); let vf = c.vx * sn + c.vz * cs, vl = c.vx * cs - c.vz * sn;
-  c.stall = Math.max(0, c.stall - dt); const ground = heightAt(c.x, c.z, c.y), depth = g.tide - c.y, dead = c.hp <= 0 || c.stall > 0;
+  const under = t.boat && c.y < -.9 ? 2 : 0; // 水に浮く船には、橋や桟橋は足場ではなく頭の上のもの
+  c.stall = Math.max(0, c.stall - dt); const ground = heightAt(c.x, c.z, c.y - under), depth = g.tide - c.y, dead = c.hp <= 0 || c.stall > 0;
   let max = t.max, acc = t.acc, grip = u.hand && !t.tank ? 1.3 : t.grip, th = dead ? 0 : u.throttle, brk = 25; const fx = c.mods && hook.tune(c, Math.abs(vf)); if (fx) { max *= fx.max; acc *= fx.acc; if (!u.hand) grip *= fx.grip; brk *= fx.brk; }
   const floating = t.boat && g.tide - ground > .3;
   if (t.boat) { if (!floating) { max = 2; grip = 8; } } else {
@@ -122,11 +123,11 @@ export function stepCar(c, dt, g) {
   c.vx = vf * sn + vl * cs; c.vz = vf * cs - vl * sn;
   // 段差は壁として扱う
   const ox = c.x, oz = c.z; c.x += c.vx * dt; c.z += c.vz * dt; const sp = Math.hypot(c.vx, c.vz) || 1, tip = t.L * .45;
-  const ng = heightAt(c.x, c.z, c.y), tg = heightAt(c.x + c.vx / sp * tip, c.z + c.vz / sp * tip, c.y);
+  const ng = heightAt(c.x, c.z, c.y - under), tg = heightAt(c.x + c.vx / sp * tip, c.z + c.vz / sp * tip, c.y - under);
   if (ng - c.y > .75 || tg - c.y > 1.2) { c.x = ox; c.z = oz; g.crash?.(c, sp); c.vx *= -.3; c.vz *= -.3; }
   const sd = shoreDist(c.x, c.z); if (c.z < -EDGE - 60 && c.x < 430) { const k = 1.5 * dt; c.vx += (Math.max(0, -390 - c.x) - Math.max(0, c.x - 360)) * k; c.vz += (Math.max(0, -1120 - c.z)) * k; } else if (sd > 150) { const k = (sd - 150) * 1.5 * dt; c.vx -= Math.sign(c.x) * k * (Math.abs(c.x) > EDGE ? 1 : 0); c.vz -= Math.sign(c.z) * k * (Math.abs(c.z) > EDGE ? 1 : 0); }
   // 上下
-  const gr = heightAt(c.x, c.z, c.y), base = floating ? Math.max(gr, g.tide - .12 + Math.sin(g.time * 2 + c.x) * .06) : gr;
+  const gr = heightAt(c.x, c.z, c.y - under), base = floating ? Math.max(gr, g.tide - .12 + Math.sin(g.time * 2 + c.x) * .06) : gr;
   if (c.air <= 0) { const dy = base - c.y; if (dy < -.32 || (c.vy > 2.2 && dy < .02)) c.air = .001; else { c.vy = floating || t.boat ? 0 : clamp(dy / dt, -9, 12); c.y = base; } }
   if (c.air > 0) { c.air += dt; c.vy -= 15 * dt; c.y += c.vy * dt; if (c.y <= base) { c.y = base; if (c.vy < -9) g.crash?.(c, -c.vy * .9, true); g.land?.(c, c.air); c.air = 0; c.vy = 0; } }
   // 建物・小物
@@ -136,7 +137,7 @@ export function stepCar(c, dt, g) {
   }
   if (hit > 3) g.crash?.(c, hit); if (c.z < -EDGE) hook.car?.(c, dt, g);
   // 見た目の傾き
-  const f = heightAt(c.x + Math.sin(c.h) * 1.3, c.z + Math.cos(c.h) * 1.3, c.y + .3), b = heightAt(c.x - Math.sin(c.h) * 1.3, c.z - Math.cos(c.h) * 1.3, c.y + .3);
+  const f = heightAt(c.x + Math.sin(c.h) * 1.3, c.z + Math.cos(c.h) * 1.3, c.y + .3 - under), b = heightAt(c.x - Math.sin(c.h) * 1.3, c.z - Math.cos(c.h) * 1.3, c.y + .3 - under);
   c.grade = c.air > 0 || Math.abs(f - b) > 1.6 ? 0 : (f - b) / 2.6; const tp = c.air > 0 ? clamp(-c.vy * .035, -.35, .35) : floating ? -clamp(vf * .006, 0, .2) : Math.abs(f - b) < 2 ? -Math.atan2(f - b, 2.6) : 0; c.pitch = lerp(c.pitch, tp + clamp(-th * .015, -.02, .03), 1 - Math.exp(-10 * dt));
   c.lean = lerp(c.lean, t.two ? c.steer * clamp(av / 18, 0, 1) * .45 : -c.steer * clamp(av / 25, 0, 1) * .05, 1 - Math.exp(-8 * dt)); if (t.wr) c.spin += vf * dt / t.wr;
 }
