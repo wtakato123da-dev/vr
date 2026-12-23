@@ -68,6 +68,7 @@ npm start        # http://localhost:8080 (Node.js だけで動く。インスト
 - `src/ally.js` 共闘のしくみ (ハチとトモシビ)。連作「相棒と灯」の台本は `src/missions.js` の末尾と `src/scenes.js`
 - `src/park.js` 遊園地 (観覧車・大潮コースター・花火)。線路の検査は `node tests/coaster.mjs`
 - `src/missions.js` 物語 20 話 (第13話の終章は結末が二つ、14話からは第四部「黒い潮」) と配達の副業。`MISSIONS` に手順を足すと話を増やせる
+- `src/episodes.js` 本編二十話の導入・山場・エピローグの台本、題字と次回予告
 - `src/scenes.js` 名場面の台本と敵の主要人物の姿 / `src/cinema.js` 場面を流す仕組み (カメラ、字幕、演技) / `src/villains.js` ボス戦の技と予告、運河の水門
 - `src/oldtown.js` 沈んだ町「旧潮時」の地形と家並み、満ちてくる海、碑文、住人
 - `src/main.js` 操作、カメラ、警備隊、毎フレームの処理

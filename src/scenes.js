@@ -22,7 +22,7 @@ export const CAST = {
 for (const k of ['obata', 'mio', 'kuro', 'tome', 'iwao', 'haruka', 'aoi', 'hachi', 'tomo', 'toma', 'nami', 'mizuchi', 'genbu', 'migiwa', 'umi', 'akagane']) CAST[k].look.ch = k; // VRM モデルを着せられる人
 for (const k of ['g1', 'g2', 'r1', 'r2']) CAST[k].look.ch = 'mob';
 // 短く書くための道具: 誰かの顔を映して話す
-const cu = (who, t, an = .45, d = 1.5, up = 0, f = 34, o) => ({ who, t, cam: ['cu', who, an, d, up, f], ...o }), two = (who, t, a, b, sd = 1, d = 3.4, o) => ({ who, t, cam: ['two', a, b, sd, d], ...o }), ots = (who, t, a, b, sd = 1, o) => ({ who, t, cam: ['ots', a, b, sd], ...o }), wide = (t, p, q, f, p2, q2, o) => ({ t, cam: ['w', p, q, f, p2, q2], ...o }), card = (id, k, d, col, an = .35, dd = 1.9, o) => ({ s: 3.4, card: [k, CAST[id].name, d], col, cam: ['cu', id, an, dd, -.25, 38], hold: .8, ...o });
+export const cu = (who, t, an = .45, d = 1.5, up = 0, f = 34, o) => ({ who, t, cam: ['cu', who, an, d, up, f], ...o }), two = (who, t, a, b, sd = 1, d = 3.4, o) => ({ who, t, cam: ['two', a, b, sd, d], ...o }), ots = (who, t, a, b, sd = 1, o) => ({ who, t, cam: ['ots', a, b, sd], ...o }), wide = (t, p, q, f, p2, q2, o) => ({ t, cam: ['w', p, q, f, p2, q2], ...o }), card = (id, k, d, col, an = .35, dd = 1.9, o) => ({ s: 3.4, card: [k, CAST[id].name, d], col, cam: ['cu', id, an, dd, -.25, 38], hold: .8, ...o });
 const DINER = [-138, 106], DECK = [330, 119], PIERS = [PIER.x, 396 - 34], QUAY = [258, 154], VIL = [1012, -930];
 export const GATE = [70, -290];
 const MART = [-61, 104];

@@ -11,6 +11,7 @@ import { CUPS } from './furn.js';
 import { TALES } from './dates.js';
 import { HAUL } from './wreck.js';
 import { SCENES } from './scenes.js';
+import './episodes.js';
 const $ = id => document.getElementById(id), keys = o => Object.keys(o || {}), len = (o, f = v => v) => Object.values(o || {}).filter(f).length;
 const TALEN = Object.values(TALES).reduce((a, t) => a + t.length, 0);
 export const GRADE = ['', '銅', '銀', '金'], METAL = ['', '#d08a55', '#cfd8dd', '#ffcf3a'];

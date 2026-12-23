@@ -64,7 +64,7 @@ const save = load() || fresh();
 const player = { x: PLACES.shokudo.x + 1, y: .12, z: PLACES.shokudo.z + 5, h: Math.PI, v: 0, vy: 0, vx: 0, vz: 0, hp: 100, charge: 3, ph: 0, look: LOOKS.player, car: null, down: 0, downT: 0, aim: 0, pose: '' };
 const g = { world, fleet, cars: fleet.cars, peds: [], player, save, time: 0, hour: save.hour ?? 15.6, tide: -3, heat: 0, hidden: 0, camYaw: Math.PI, camPitch: .22, way: null, path: null, target: null, state: 'title', prompt: null, stats: {} };
 g.park = park; g.inaka = inaka; g.spots = SPOTS; g.ride = null; g.inside = null; // 店の中にいる間は { room, door }
-g.at = () => g.sport?.kind === 'dive' ? { ...player, ...g.sport.back, y: 0, car: null } : g.inside ? { ...player, x: g.inside.door.x, z: g.inside.door.z, h: Math.atan2(-g.inside.door.nx, -g.inside.door.nz), car: null } : player;
+g.at = () => g.sport?.kind === 'dive' ? { ...player, ...g.sport.back, y: 0, car: null } : g.inside?.door ? { ...player, x: g.inside.door.x, z: g.inside.door.z, h: Math.atan2(-g.inside.door.nx, -g.inside.door.nz), car: null } : player;
 Object.defineProperty(g, 'level', { get: () => Math.floor(g.heat) });
 const tideOf = h => -3.1 + 1.9 * Math.cos((h - 1) / 12 * Math.PI * 2);
 const ui = g.ui = new UI(g), story = g.story = new Story(g), arcade = g.arcade = new Arcade(g);
