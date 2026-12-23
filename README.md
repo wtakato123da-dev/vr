@@ -61,7 +61,7 @@ npm start        # http://localhost:8080 (Node.js だけで動く。インスト
 - `src/menu.js` メニュー (主人公・技・乗り物・物語・仕事・トロフィー・記録・設定) / `src/digest.js` あらすじと説明の文
 - `src/trophy.js` トロフィー九十八個と、集めた数でもらえる宝
 - `src/cockpit.js` 一人称の視点 (車内と操縦席の模型、後ろが映る鏡)
-- `src/faces.js` 顔と表情
+- `src/faces.js` 顔と表情 (目の描き方は三通り) / `src/locks.js` 束で作る髪型と前髪
 - `src/roke.js` テレビ局の依頼 (旅番組のロケ、替え玉出演)
 - `src/estate.js` 西浜の住宅地、タワー、邸宅の外観 / `src/home.js` 家の購入、室内、模様替えと増改築 / `src/furn.js` 家具の形と値段
 - `src/sieve.js` 並んだ同じ形 (木、街灯、信号) と人のうち、見える分だけを描く
