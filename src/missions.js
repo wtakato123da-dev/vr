@@ -12,6 +12,7 @@ import './skytale.js';
 import './dunetale.js';
 import './herotale.js';
 import './amatale.js';
+import './tsubasatale.js';
 import { JOBS as WORDS } from './kotoba.js';
 import { DOOR, SHAFT, SALT } from './dune.js';
 import { SLUICES } from './villains.js';
@@ -314,6 +315,11 @@ SIDES.push(
     cine('in1'), scene(23.2, -31, 5, NORTH, { with: ['tomo', 'tsumuji', 'nabe', 'tsuki'], f: g => { g.amano.mood = 1; } }), { t: 'hero', kind: 'rain', at: [-33, 2], r: 17, n: 20, lim: 6, text: '黒いしずくを、街に落ちる前に撃つ' }, cine('io'), { t: 'do', cp: 1, f: g => { g.setHour(23.7); put(g, PIER.x, 398, 0); g.hydro.lend = 1; g.hydro.set(1, 1); g.amano.mood = 1; g.skylife.rise(1); } }, { t: 'hero', kind: 'lift' },
     { t: 'go', x: spot('room', 4, -24).x, z: spot('room', 4, -24).z, r: 9, foot: 1, text: '鏡の海をわたり、西の「凪の岬」へ' }, cine('ip'), scene(0.2, SKY.x - 62, SKY.z + 8, 0, { y: 160, full: 1, f: g => { g.amano.mood = 1; foe('oyodomi', SKY.x - 62, SKY.z + 22, Math.PI, { y: 160 })(g); } }), { t: 'beat', mercy: 'oyodomi', text: '「さよなら」を、ぜんぶ受けとめる' },
     { t: 'do', f: g => { g.amano.mood = 0; } }, cine('iq'), cine('ir'), cine('is'), prize(150, 20), { t: 'do', f: g => { put(g, ...sky('stage', 0, -30), 0, 160); g.setHour(18.4); } }, say('ナギ', '(さて。…つぎの出前、行きますか!)')] },
+  /* 水の翼 (tsubasa.js, tsubasatale.js) */
+  { id: 'f1', once: 1, sub: '水の翼', name: '水の翼 前編　めぐる空', at: spot('port', 0, -3), after: 'h9', pay: 9000, l: '翼', steps: [
+    cine('ja'), scene(9.6, ...sky('port', 0, -5), NORTH, { y: 160 }), { t: 'hero', kind: 'soar' }, say('アマリュウ', '── おいで。わたしの道を、見せてあげよう。'), { t: 'hero', kind: 'rings', cp: 1, text: '竜を追って、金の輪をくぐる' }, cine('jb'), prize(50, 8), { t: 'do', f: g => { put(g, PIER.x + 4, 372, NORTH); g.setHour(17.8); } }, say('ツムジ', '空の輪くぐり、いつでも受けて立つよ。ここで待ってるから!')] },
+  { id: 'f2', once: 1, sub: '水の翼', name: '水の翼 後編　ボツ鳥', at: { x: -36, z: 2 }, after: 'f1', and: 'h12', pay: 18000, l: '翼', steps: [
+    cine('jc'), scene(15.8, -36, 6, NORTH, { f: g => g.wing.lend = 1 }), { t: 'go', x: PIER.x, z: 336, r: 16, text: '翼をひらいて、ボツ鳥を港の空へ追う' }, { t: 'hero', kind: 'birds', cp: 1, at: [PIER.x, 336], y: 13, waves: [4, 5, 6], text: '水弾と急降下で、墨を洗いおとす' }, cine('jd'), scene(17, PIER.x, 372, 0, { f: g => g.wing.lend = 1 }), { t: 'hero', kind: 'oku', at: [PIER.x, 452], hp: 640, text: '突進をよけて、息切れをねらう' }, cine('je'), prize(90, 14), { t: 'do', f: g => { put(g, PIER.x + 3, 366, NORTH); g.setHour(18); } }, say('トバリ', '…つづき、書けましたら。いちばん前の席を、あけておきます。')] },
   /* ことばの出前 (kotoba.js) */
   ...WORDS.map(w => ({ id: w.id, once: 1, sub: 'ことばの出前', name: `ことばの出前 ${'一二三四五六七八'[w.n]}　${w.item}`, at: spot('lost', 6, 14), after: w.after, and: w.id === 'w7' ? 'h12' : 0, pay: 3000 + w.n * 500, l: '届', free: 1, wear: w.id === 'w8' ? ['nagagutsu', '黄色い長ぐつ'] : undefined, steps: [
     say(...w.talk), { t: 'go', x: w.at[0], z: w.at[1], r: 5, foot: 1, y: w.at[2], text: w.text }, cine(w.id), prize(w.id === 'w8' ? 30 : 8, w.id === 'w8' ? 5 : 1), ...(w.id === 'w7' ? [say('オキザリ', '「また くる」。…うん。…くまきちと、まってる。')] : [])] })),
