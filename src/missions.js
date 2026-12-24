@@ -1,5 +1,5 @@
 // 物語と副業。手順 (steps) を順に実行する小さな仕組み
-import { PLACES, line, PIER, N, EDGE, pushOut } from './world.js';
+import { PLACES, line, PIER, N, EDGE, pushOut, heightAt } from './world.js';
 import { sfx } from './audio.js';
 import { loop, START, roadAt } from './inaka.js';
 import { SPOTS } from './outdoor.js';
@@ -14,6 +14,10 @@ import './herotale.js';
 import './amatale.js';
 import './tsubasatale.js';
 import './isekaitale.js';
+import './isekaitale2.js';
+import { SHIORI } from './uchikiri.js';
+import { SK } from './yohaku.js';
+import { MOBS } from './tenten.js';
 import { king } from './tenten.js';
 import { EX, ROCK, TOWER, MAOU } from './ehon.js';
 import { TRUCK, LOST as LOST_AT } from './kuni.js';
@@ -251,6 +255,8 @@ SIDES.push(
 SIDES.push({ id: 'shadow', name: '影との再戦', at: { x: 246, z: 150 }, pay: 4000, l: '影', need: 20, steps: [
   { t: 'ask', fate: 1, who: 'ゲンブ', job: '皿洗い (元・若頭)', look: { ...CAST.genbu.look, hammer: null, bun: null, bag: null }, text: '「夜の埠頭で、もう一度だけ手合わせしねえか。…みんな、体がなまるって言うんでな。だれとやる?」', opts: [['ゲンブの大槌', 'genbu'], ['ウミホタルの刃', 'umi'], ['アカガネの鉄の腕', 'akagane'], ['ミズチの抜き身', 'mizuchi2']], more: g => [...g.save.side?.dune8 ? [['シャクドウの砂もぐり', 'shaku']] : [], ...g.save.side?.t6 ? [['トウマの、本気の手', 'tomo2']] : []] },
   { t: 'do', f: g => { put(g, 258, 162, Math.PI); const v = g.villains.add(g.story.fate, 258, 152, 0); if (g.story.fate === 'tomo2') v.look = { ...CAST.toma.look }; } }, { t: 'beat', text: '手合わせに勝つ' }, { t: 'do', f: g => { if (g.story.fate !== 'tomo2') g.trophy.set('re', g.story.fate); } }, say('ゲンブ', '…はっ、やっぱり勝てねえや。うどん、食ってけ。今日は俺のおごりだ。')] });
+// 異世界編 後編: 西から来る白い波。もう一度たたかえる相手 [名, 立つ場所, 高さ]
+const wash = g => g.kuni.blank(3, [-44, -10, 71]), AGAINK = { marude: ['言い切りのマルデ', 0, 74], tende: ['話の長いテンデ', 42, 14], naka: ['双子のナカとグロ', TOWER.u + 14, TOWER.v + 22], santen: ['無言のサンテン', 0, -108], tsuzuku: ['魔王ツヅーク', 0, MAOU.v + 9, 30], uchikiri: ['終わらせ屋ウチキリ', 400, -12], uchikiri2: ['最終話のウチキリ', 0, MAOU.v + 9, 30] };
 SIDES.push( // 砂の章: ラリー、遺跡、トロッコ、紛争、砦をつなぐ八つの話 (dunetale.js)
   { id: 'dune1', once: 1, sub: '乾いた海の心臓', name: '砂の章 一　招待状', at: { x: 134, z: 34 }, need: 1, pay: 1500, l: '砂', steps: [
     cine('da'), { t: 'do', f: g => { g.vehicle('rally', L(6) - 3, 52, Math.PI, { col: '#1f9aa3' }); } }, say('ナツメ', 'この青いのが、うちのラリー車「アオトカゲ」! 北のトンネルをぬけて、凪野の先まで、まっすぐね。'),
@@ -280,7 +286,8 @@ SIDES.push( // 砂の章: ラリー、遺跡、トロッコ、紛争、砦をつ
 /* ヒーロー編: 本編のあとの物語。水の力に目覚め、仲間のヒーローと「黒幕座」に立ち向かう (herotale.js) */
 // scene: 時刻と場所をそろえ、変身した状態で始める。失敗したら、ここからやり直せる
 const scene = (h, x, z, dir, o = {}) => ({ t: 'do', cp: 1, f: g => { g.allies.clear(); g.setHour(h); put(g, x, z, dir, o.y); const H = g.hydro, p = g.player; H.lend = 1; H.set(1, 1); H.w = 100; if (o.full) H.ult = 100; (o.with || []).forEach((k, i, L) => { const a = dir + Math.PI + (i - (L.length - 1) / 2) * .9; g.allies.add(k, x + Math.sin(a) * 2.4, z + Math.cos(a) * 2.4); }); o.f?.(g, p); } });
-let GG; const ISE = 'まおうじょう、最上階', PI2 = Math.PI / 2, ep = (u, v, y = 1) => ({ x: EX + u, z: v, y }), kscene = (h, u, v, dir, o = {}) => ({ t: 'do', cp: 1, f: g => { g.allies.clear(); g.setHour(h); g.kuni.stand(u, v, dir, o.y); (o.with || []).forEach((k, i) => g.allies.add(k, EX + u + 1.8 + i, v + 1.6)); o.f?.(g); } });
+let GG; const ISE = 'まおうじょう、最上階', PI2 = Math.PI / 2, ep = (u, v, y = 1) => ({ x: EX + u, z: v, y }), kscene = (h, u, v, dir, o = {}) => ({ t: 'do', cp: 1, f: g => { g.allies.clear(); g.setHour(h); g.kuni.stand(u, v, dir, o.y); (o.with || []).forEach((k, i) => { const n = o.with.length, s = Math.sin(dir), c = Math.cos(dir), a = (i - (n - 1) / 2) * 1.7 + (n % 2 ? .85 : 0), b = 1.6, q = g.allies.add(k, EX + u + a * c - b * s, v - a * s - b * c); if (o.y) q.y = heightAt(q.x, q.z, o.y); }); o.f?.(g); } }),
+  ROOMK = [[SK.mado, -.2, -2.4, .9, 2.5, '#5a78b8', '窓。…冬はね、すきま風が、ひゅうって 鳴るの。'], [SK.akari, 1.9, -.6, 2.3, 1.5, '#d8932c', '電気は、ひもの ついた、まるいの。'], [SK.futon, 0, -.2, 0, 3.4, '#b8607a', 'お布団は、ふたつ。…くっつけて、しいてた。'], [SK.udon, 2.6, .4, .1, .9, '#b87a3a', '……それから。オバタさん、いつも、うどんの においが した。']];
 const foe = (k, x, z, h, o) => g => { g.kuro.boss(g, k, x, z, h, o); }, prize = (fame, drop, f) => ({ t: 'do', f: g => { g.hydro.s.on = 1; g.hydro.award(fame, drop); f?.(g); } }), HERO = '青い波のアオナミ', AMA = '天ノ海', NORTH = Math.PI, spot = (k, x, z) => { const [X, Z] = sky(k, x, z); return { x: X, z: Z, y: 153 }; };
 SIDES.push(
   { id: 'h1', once: 1, sub: HERO, name: 'ヒーロー編 一　雫の降る朝', at: { x: PIER.x, z: 337 }, need: 20, pay: 5000, l: '波', steps: [
@@ -344,6 +351,28 @@ SIDES.push(
   { id: 'i5', once: 1, sub: ISE, name: '異世界編 五　めでたし、めでたし', at: ep(-3, -140), after: 'i4', pay: 24000, l: '魔', wear: ['yusha', '勇者のマント'], steps: [
     cine('xt'), kscene(17, -3, -146, NORTH, { with: ['mataka'] }), { t: 'ken', kind: 'mono', at: [-6, -158], lv: 5, waves: [[['kusha', 5], ['choki', 2], ['gabyo', 2]], [['dan', 1], ['nori', 3]]], text: '魔王城の門を、突破する' }, { t: 'do', f: g => g.allies.clear() }, { t: 'go', cp: 1, x: EX, z: MAOU.v + 9, r: 6, y: 26.4, foot: 1, text: '坂をのぼって、最上階へ。うどんを届ける', top: 26 }, cine('xu'),
     kscene(18.4, 0, MAOU.v + 10, NORTH, { y: 30, f: g => king(g, 'tsuzuku', EX, MAOU.v - 4, 0, { y: 30 }) }), { t: 'beat', text: '台本どおりに、魔王と戦う' }, cine('xv'), cine('xw'), kscene(19.6, 1, MAOU.v + 8, NORTH, { y: 30 }), say('ツヅーク', 'つづきは、わしも さがしておく。…勇者。それまで、ときどき、うどんを たのむ。')] },
+  /* 異世界編 後編 (isekaitale2.js) */
+  { id: 'i6', once: 1, sub: ISE, name: '異世界編 六　打ち切りの、お知らせ', at: ep(3, 166), after: 'i5', pay: 17000, l: '村', steps: [
+    cine('ya'), kscene(9.7, 3, 164, NORTH), { t: 'ken', kind: 'talk', n: 3, text: '村の人に、「つづき」の手がかりを聞く', tips: ['夜になるとね、黒い ぼうしの人が 来るんだ。村のものを、ひとつずつ、ていねいに こするんだよ。', '「ご愛読、ありがとうございました」って、おじぎして いくの。…ごあいどくって、なあに?', '黄色い ネクタイの人なら、東の 空き地のほうへ…。…ねえ。ゴシゴシって、音が しない?'] }, say('ツヅーク', '…勇者よ。わしの 魔物は、「ゴシゴシ」とは 言わん。…東だ。'), { t: 'go', cp: 1, x: EX + 18, z: 163, r: 6, foot: 1, text: '村の東の、空き地へ行く' }, cine('yb'),
+    kscene(11.6, 13, 162, PI2, { with: ['tsuzuku', 'mataka'] }), { t: 'ken', kind: 'mono', at: [24, 163], lv: 7, waves: [[['kasu', 4]], [['keshi', 1], ['kasu', 3]], [['keshi', 2], ['kasu', 4]]], text: '消しゴムの魔物を、魔王と いっしょに 止める' }, cine('yc'), kscene(18, 10, 165, PI2), say('ナギ', '(ミミさんが、あの なかに…。…むかえに、行かなきゃ)')] },
+  { id: 'i7', once: 1, sub: ISE, name: '異世界編 七　余白のなかの、ミミさん', at: ep(20, 166), after: 'i6', pay: 19000, l: '鉛', steps: [
+    cine('yd'), kscene(12, 400, 44, NORTH), say('ナギ', '…なんにも、ない。足音も、しない。…でも。なにか、うっすら 見える…?'), { t: 'ken', kind: 'memo', at: [400, 30], lv: 8, text: 'うすい絵に近づいて、ミミさんのことを 思い出す', pts: [{ c: SK.boushi, u: 386, v: 24, w: 2.6, say: 'この ぼうし…。白くて、ふかふか。…パン屋さんの、ぼうしだ!', wave: [['kasu', 3]] }, { c: SK.pan, u: 415, v: 10, w: 3, col: '#d8932c', say: 'パンの におい…! 耳まで、カリカリの!', wave: [['keshi', 1], ['kasu', 3]] }, { c: SK.ie, u: 397, v: -10, w: 7, col: '#c96b3c', say: 'この 家。えんとつが、まがってる。…ミミさんの 店だ!', wave: [['tape', 1], ['kasu', 3]] }] }, cine('ye'),
+    kscene(12.4, 400, -29, NORTH, { f: g => { g.save.ken.iwa = 0; g.guns.dress(); g.ui.banner('聖なる鉛筆', '剣より広くとどく。長く押すと「ぐるぐる」で引きよせる'); } }), { t: 'ken', kind: 'kaku', at: [400, -32], who: { u: 400, w: -36, look: { skin: '#fbfaf6', hair: '#eceae4', top: '#fbfaf6', sleeve: '#fbfaf6', bot: '#f1efe8', shoe: '#eceae4', bag: null, bun: null, eye: '#b8b4c0' } }, look: MOBS.c, text: '鉛筆で、ミミさんを 描きもどす', L: [[SK.ie, -5, -8, 0, 6.4, '#c96b3c', 'まずは、家! えんとつは…こう、ぐいっと まがってて。'], [SK.boushi, 0, -4.1, 1.75, .85, '#8a7a6a', 'ぼうしは、白くて、ふかふか。'], [SK.pan, 4.6, -6.4, 0, 2.2, '#d8932c', 'パンは、耳まで、カリカリ!'], [SK.nafuda, 0, -3.6, .95, .7, '#2b2440', 'さいごに…名札。── 「ミミ」!']] },
+    { t: 'ken', kind: 'mono', cp: 1, at: [400, -34], lv: 9, waves: [[['kasu', 6], ['keshi', 1]], [['keshi', 2], ['tape', 2], ['kasu', 3]]], text: '消しゴムから、描いた絵を まもる' }, cine('yf'), cine('yt'), kscene(17.4, 22, 168, .8), say('ミミ', 'これ、焼きたて! …きみの ぶんは、いつでも、とっておくよ。')] },
+  { id: 'i8', once: 1, sub: ISE, name: '異世界編 八　六点王、全員集合', at: ep(66, -13), after: 'i7', pay: 23000, l: '点', steps: [
+    cine('yg'), kscene(12.2, 52, -8, -PI2, { with: ['yoki', 'mataka'], f: wash }), { t: 'ken', kind: 'mono', at: [39, -5], lv: 10, waves: [[['kasu', 5], ['keshi', 1]], [['keshi', 2], ['tape', 1], ['kasu', 3]]], text: '王様と、消しゴムたちを むかえうつ' }, cine('yh'),
+    kscene(13.8, 52, -8, -PI2, { with: ['marude', 'tende', 'naka', 'guro', 'santen'], f: wash }), { t: 'ken', kind: 'mono', at: [39, -5], lv: 11, waves: [[['kasu', 7], ['keshi', 3]], [['keshi', 3], ['tape', 3], ['kasu', 5]]], text: '六点王と、総力戦' }, say('ツヅーク', '…大きいのが 来るぞ! 勇者、わしの そばに おれ。いっしょに 叫ぶのだ!'),
+    kscene(15.6, 52, -8, -PI2, { with: ['tsuzuku', 'mataka'], f: wash }), { t: 'ken', kind: 'mono', at: [39, -5], lv: 11, waves: [[['oke', 1]]], text: '大消しゴムを たおす。合体技「つづく!!」' }, cine('yi'), kscene(18.6, 62, -11, -PI2), say('マタカ姫', '…サンテン。お茶、もう いちど、いれて いただきますからね。')] },
+  { id: 'i9', once: 1, sub: ISE, name: '異世界編 九　三十八回目の夜', at: ep(-9.4, 171), after: 'i8', pay: 26000, l: '夜', steps: [
+    cine('yj'), kscene(12, 400, 62, NORTH, { with: ['tsuzuku'] }), { t: 'ken', kind: 'follow', from: [400, 54], lv: 12, pts: [[388, 42], [396, 28, [['kasu', 4], ['keshi', 1]]], [414, 16], [412, -2, [['tape', 2], ['kasu', 3]]], [396, -10], [400, -21]], text: '黄色い合羽の子を、追いかける' }, cine('yk'),
+    kscene(12, 400, -15, NORTH, { with: ['tsuzuku'] }), { t: 'ken', kind: 'kaku', at: [400, -20], who: { u: 401.8, w: -20.6, look: MOBS.chibi, scale: .6, h: -.6 }, look: MOBS.chibi, text: '鉛筆で、おへやを 描きもどす', L: ROOMK }, cine('yl'), cine('ym'), kscene(12, 400, -12, NORTH, { with: ['tsuzuku'], f: g => king(g, 'uchikiri', EX + 400, -26, 0) }), { t: 'beat', text: '終わらせ屋 ウチキリを 止める' }, cine('yn'),
+    { t: 'do', f: g => { g.kuni.stand(1, MAOU.v + 9, NORTH, 30); g.setHour(16); g.kuni.keep(); } }, say('ツヅーク', '…勇者。つぎが、さいごだ。…腹ごしらえは、いいか。…わしは、へった。')] },
+  { id: 'i10', once: 1, sub: ISE, name: '異世界編 最終話　また、あした', at: ep(0, MAOU.v + 3, 30), after: 'i9', pay: 50000, l: '完', wear: ['kappa', '黄色い合羽'], steps: [
+    cine('yo'), kscene(17.2, 0, MAOU.v + 8, NORTH, { y: 30, with: ['tsuzuku', 'mataka'], f: g => { g.kuni.keep(); king(g, 'uchikiri2', EX, MAOU.v - 5, 0, { y: 30 }); } }), { t: 'beat', text: '最終決戦。ウチキリに、つづきを とどける' }, cine('yp'), cine('yq'),
+    { t: 'do', cp: 1, f: g => { if (g.ehon.in) g.kuni.leave(); put(g, -135.4, 109.2, 2); g.setHour(22); } }, cine('yr'), prize(60, 12), say('オバタ', 'ほら、湯が わいたよ! …ふふ。つづきは、また あした、だね。')] },
+  { id: 'iy', name: 'シオリと、あのページを もう一度', at: ep(9, 206), after: 'i10', pay: 5200, l: '頁', steps: [
+    { t: 'ask', fate: 1, who: 'シオリ', job: '本の、しおり (元・終わらせ屋)', look: SHIORI, text: '「どの ページを、ひらきましょうか。…ご安心ください。けがは、つぎの ページには もちこしません」', opts: Object.entries(AGAINK).map(([k, a]) => [a[0], k]) },
+    { t: 'do', f: g => { const [, u, v, y] = AGAINK[g.story.fate]; g.allies.clear(); g.setHour(12); g.kuni.stand(u, v, NORTH, y); if (g.story.fate === 'naka') { king(g, 'naka', EX + u - 3, v - 9, 0); king(g, 'guro', EX + u + 3, v - 9, 0); } else king(g, g.story.fate, EX + u, v - 12, 0, y ? { y } : {}); if (g.story.fate !== 'tsuzuku') { const a = g.allies.add('tsuzuku', EX + u + 2.4, v + 1.6); if (y) a.y = heightAt(a.x, a.z, y); } } }, { t: 'beat', text: 'あの日の つづきを、もう一度' }, { t: 'do', f: g => { g.trophy.set('ire', g.story.fate); g.kuni.stand(8, 204, 0); } }, say('シオリ', 'お見事で ございました。…きょうは、ここまで。つづきは、また あした。')] },
   /* ことばの出前 (kotoba.js) */
   ...WORDS.map(w => ({ id: w.id, once: 1, sub: 'ことばの出前', name: `ことばの出前 ${'一二三四五六七八'[w.n]}　${w.item}`, at: spot('lost', 6, 14), after: w.after, and: w.id === 'w7' ? 'h12' : 0, pay: 3000 + w.n * 500, l: '届', free: 1, wear: w.id === 'w8' ? ['nagagutsu', '黄色い長ぐつ'] : undefined, steps: [
     say(...w.talk), { t: 'go', x: w.at[0], z: w.at[1], r: 5, foot: 1, y: w.at[2], text: w.text }, cine(w.id), prize(w.id === 'w8' ? 30 : 8, w.id === 'w8' ? 5 : 1), ...(w.id === 'w7' ? [say('オキザリ', '「また くる」。…うん。…くまきちと、まってる。')] : [])] })),

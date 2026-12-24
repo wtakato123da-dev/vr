@@ -1,7 +1,9 @@
 // アルトコロ王国の暮らし: 行き来、住人、宿屋、道具屋、仕事の段取り、世界のようす (余白)
 import { heightAt, PLACES, line, clamp } from './world.js';
 import { EX, GATE, INN, SHOP, ROCK, MAOU, TOWER, BLANK, U } from './ehon.js';
-import { MOBS, MATAKA, YOKI, DAIJI, king } from './tenten.js';
+import { SHIORI } from './uchikiri.js';
+import { SK } from './yohaku.js';
+import { MOBS, MATAKA, YOKI, DAIJI, king, ARA } from './tenten.js';
 import { LOOK } from './scenes.js';
 import { sfx } from './audio.js';
 const S = Math.sin, K = Math.cos, H = Math.hypot, R = Math.random, PI = Math.PI;
@@ -10,31 +12,41 @@ const C = [38, 178]; // 消えてしまう、パン屋の家
 export const LOST = C;
 // 住人 [id, 名前, u, v, 向き, 姿, 大きさ, 構え, 顔, 台詞 (d: 進みぐあい, n: 話しかけた回数), いる条件]
 export const FOLK = [
-  ['a', '村人', -3.4, 194, .1, MOBS.a, 1, '', 1, (d, n) => n > 8 ? ['ここは モブノ村だよ。…10回も 聞く人、はじめてだよ。'] : d.i4 ? ['ここは モブノ村だよ。…ねえ。東のはしに、パン屋が なかったっけ?'] : ['ここは モブノ村だよ。', 'ここは モブノ村だよ。', 'ここは モブノ村だよ。', 'ここは モブ…。…ちがう台詞は、もらってないんだ。ごめんね。']],
-  ['b', '村人', 4.6, 154, 1.2, MOBS.b, 1, '', 1, d => d.i5 ? ['きのう、空が ぱたんと とじかけたの。…ゆめかしら。', '魔王さまが、村に 手紙を くれたわ。「急に とじて すまん」ですって。'] : ['北へ いくと、川。川の東に、王都が あるわ。', '夜は、魔物が 強く…ならないわ。昼と おなじよ。親切でしょう?', 'その剣、岩が ついてるわよ。…そういう ものなの?']],
+  ['a', '村人', -3.4, 194, .1, MOBS.a, 1, '', 1, (d, n) => n > 8 ? ['ここは モブノ村だよ。…10回も 聞く人、はじめてだよ。'] : d.i10 ? ['ここは モブノ村だよ。…あたらしい台詞を もらったんだ。「あしたも、モブノ村だよ」。どう?'] : d.i7 ? ['ここは モブノ村だよ。パン屋のミミは、耳まで いいやつだよ。'] : d.i4 ? ['ここは モブノ村だよ。…ねえ。東のはしに、パン屋が なかったっけ?'] : ['ここは モブノ村だよ。', 'ここは モブノ村だよ。', 'ここは モブノ村だよ。', 'ここは モブ…。…ちがう台詞は、もらってないんだ。ごめんね。']],
+  ['b', '村人', 4.6, 154, 1.2, MOBS.b, 1, '', 1, d => d.i10 ? ['空が とじても、こわくないの。しおりが はさまって いるもの。', '夜は、ちゃんと 夜に なったわ。あしたが あるって、いいわね。'] : d.i8 ? ['四点王さん、見ないわね。…あの人たち、毎朝 あいさつ してくれたのよ。'] : d.i5 ? ['きのう、空が ぱたんと とじかけたの。…ゆめかしら。', '魔王さまが、村に 手紙を くれたわ。「急に とじて すまん」ですって。'] : ['北へ いくと、川。川の東に、王都が あるわ。', '夜は、魔物が 強く…ならないわ。昼と おなじよ。親切でしょう?', 'その剣、岩が ついてるわよ。…そういう ものなの?']],
   ['c', 'パン屋', 32.5, 176, -1.7, MOBS.c, 1, '', 3, () => ['焼きたての パンだよ! うちの とりえは、耳まで おいしいこと!', '武器は 装備しないと 意味がないよ! …これ、一回 言ってみたかったんだ。', 'ここだけの話、ぼくの名前、まだ ないんだ。いい名前、思いついたら 教えてよ。'], d => !d.i4],
-  ['oka', 'おかみ', INN[0] + 5.2, INN[1] - 3.4, 1.5, MOBS.oka, 1, '', 1, () => ['いらっしゃい。…おや。どこかで、会ったかい?']],
+  ['mimi', 'パン屋のミミ', 32.5, 176, -1.7, MOBS.c, 1, '', 3, d => ['やあ、勇者さん! ぼくは ミミ。名前が あるって、いいものだねえ。', '白いところ? …あったかかったよ。だれかが、ずっと おぼえていてくれたから。', d.i10 ? '新作の、しおりパン。どこまで食べたか、わかるんだ。' : '焼きたて、もっていくかい? 耳まで おいしいよ!'], d => d.i7],
+  ['oka', 'おかみ', INN[0] + 5.2, INN[1] - 3.4, 1.5, MOBS.oka, 1, '', 1, d => d.i9 ? ['おまえさん、小さいころ、寝つきの わるい子だったろう。…なんとなく、ね。', 'つづきは、また あした。…口ぐせなんだよ。どこで おぼえたのかねえ。'] : ['いらっしゃい。…おや。どこかで、会ったかい?']],
   ['dogu', '道具屋のドーグ', SHOP[0] - 5.6, SHOP[1] + 1, -1.6, MOBS.dogu, .98, 'cross', 0, () => ['いらっしゃい。円? …ああ、紙の お金か。紙なら、なんでも 使えるよ。']],
-  ['chibi', '黄色い合羽の子', 7.6, 169.4, .6, MOBS.chibi, .6, '', 0, d => d.i5 ? ['つづくって! …やったあ。', 'まおうは、うどんを たべましたか?'] : d.i4 ? ['…しろいところ、こわい。', 'ねえ。このおはなし、おわっちゃうの?'] : ['ねえ、つづきは?', 'つづき、まだ?']],
+  ['chibi', '黄色い合羽の子', 7.6, 169.4, .6, MOBS.chibi, .6, '', 0, d => d.i10 ? ['つづき、できたら、よんでね。', 'おおきくなった わたしは、うどんを はこぶの? …かっこいい!'] : d.i8 ? ['…ひとが、へってる。', 'おねえちゃん。…こっち。'] : d.i6 ? ['くろい ぼうしの おじさん、ないてたよ。', 'つづき、まだ?'] : d.i5 ? ['つづくって! …やったあ。', 'まおうは、うどんを たべましたか?'] : d.i4 ? ['…しろいところ、こわい。', 'ねえ。このおはなし、おわっちゃうの?'] : ['ねえ、つづきは?', 'つづき、まだ?']],
   ['mon', '門番', 82.5, -14.6, -PI / 2, MOBS.mon, 1.04, '', 0, d => d.i2 ? ['勇者どの、とおってよし! …岩、門に ぶつけないで ください。'] : ['とおってよし! …と 言う係です。だめと 言ったことは、一度も ありません。']],
   ['yoki', '王様ヨキニハカ', 166.4, -20, -PI / 2, YOKI, 1, '', 1, d => d.i5 ? ['魔王と 手を組んだ? …よきに はからえ!'] : d.i3 ? ['姫が もどらん? 楽しそうだから よし! よきに はからえ!'] : ['よきに はからえ!', '…いまのは、「がんばれ」の 意味じゃ。だいたい なんにでも 使える。'], d => d.i2],
   ['daiji', '大臣', 162.6, -15.4, -1.9, DAIJI, .97, 'cross', 0, () => ['わたくし、大臣で ございます。…悪い大臣では、ございませんよ。みなさん、すぐ お疑いに なる。', '四点王なのに、「…」は 点が 三つ。合わせると 六点。…予算は、四点ぶんで お願いしたい。']],
   ['ki', '木の役の人', -92, -8, 1.1, MOBS.ki, 1.1, 'raise', 7, (d, n) => n > 3 ? ['(…腕が、しびれて きました)'] : ['……木です。', '……木は、しゃべりません。', '…夢は、走る木の役です。']],
   ['sen', '船頭', -7.5, 66, 2.6, MOBS.sen, 1, '', 7, () => ['川は、紙です。歩けます。', '船頭を 四十年 やってますが、お客は まだ いません。', '…わたしの 仕事は、いったい。']],
-  ['marude', 'マルデ', 9, 74, -2.4, LOOK.marude, 1.14, 'cross', 6, () => ['負けた。だから、橋を みがいている。以上。', 'わたしが「。」を つけると、話が 終わる。魔王様は、それを いちばん おこる。'], d => d.i2],
-  ['tende', 'テンデ', 70, -8, -1.2, LOOK.tende, 1.08, 'talk', 8, () => ['あ、勇者、聞いてよ、きのうの、晩ごはんの、つづきなんだけど、', '犬が、いたろう、その犬の、飼い主の、いとこが、つまり、わたしなんだ、', '話は、変わるけど、変わらないんだけど、'], d => d.i4],
-  ['nagu', 'ナカとグロ', TOWER.u + 13, TOWER.v + 6, .9, LOOK.naka, .84, '', 1, () => ['ひま・だね。・ひま・だよ。', '姫さま、さらいに・きてくれないかな。・ぎゃくだよ。'], d => d.i3],
-  ['nagu2', 'グロ', TOWER.u + 14.4, TOWER.v + 7.4, .9, LOOK.guro, .84, '', 1, null, d => d.i3],
-  ['santen', 'サンテン', -22, -112, 0, LOOK.santen, 1.16, '', 0, (d, n) => n > 4 ? ['………………。…茶、のむ?'] : ['……。', '…………。', '………。(こくり)'], d => d.i4],
-  ['mataka', 'マタカ姫', 14, MAOU.v + 6, -.4, MATAKA, 1, '', 1, d => ['ここ、眺めが いいんです。さらわれた お部屋の なかでも、三番目に。', d.i5 ? 'スタンプカード、二枚目に 入りました。三十八回目は、わたしから 出むきましたので。' : ''].filter(Boolean), d => d.i5, MAOU.h + 2.6],
-  ['tsuzuku', '魔王ツヅーク', 0, MAOU.v - 7.5, 0, LOOK.tsuzuku, 1.24, '', 0, () => ['うどんは まだか! …いや、せかしては いない。ゆっくり 来い。ゆっくりな。', '勇者。寝る前に、続きを 考えて おけ。…宿題だ。', '勝つなよ。負けるなよ。…ひきわけで、たのむ。'], d => d.i5, MAOU.h + 2.6] ];
+  ['marude', 'マルデ', 9, 74, -2.4, LOOK.marude, 1.14, 'cross', 6, () => ['負けた。だから、橋を みがいている。以上。', 'わたしが「。」を つけると、話が 終わる。魔王様は、それを いちばん おこる。'], d => d.i2 && (!d.i8 || d.i10)],
+  ['tende', 'テンデ', 70, -8, -1.2, LOOK.tende, 1.08, 'talk', 8, () => ['あ、勇者、聞いてよ、きのうの、晩ごはんの、つづきなんだけど、', '犬が、いたろう、その犬の、飼い主の、いとこが、つまり、わたしなんだ、', '話は、変わるけど、変わらないんだけど、'], d => d.i4 && (!d.i8 || d.i10)],
+  ['nagu', 'ナカとグロ', TOWER.u + 13, TOWER.v + 6, .9, LOOK.naka, .84, '', 1, () => ['ひま・だね。・ひま・だよ。', '姫さま、さらいに・きてくれないかな。・ぎゃくだよ。'], d => d.i3 && (!d.i8 || d.i10)],
+  ['nagu2', 'グロ', TOWER.u + 14.4, TOWER.v + 7.4, .9, LOOK.guro, .84, '', 1, null, d => d.i3 && (!d.i8 || d.i10)],
+  ['santen', 'サンテン', -22, -112, 0, LOOK.santen, 1.16, '', 0, (d, n) => n > 4 ? ['………………。…茶、のむ?'] : ['……。', '…………。', '………。(こくり)'], d => d.i4 && (!d.i8 || d.i10)],
+  ['shiori', 'シオリ', 4.6, 209, -2.6, SHIORI, 1.12, '', 1, () => ['きょうは、ここまで。…つづきは、また あした。── これが、いまの お仕事です。', 'はさむだけの 仕事ですが、ないと、みなさま 迷子に なります。', '黄色い ネクタイですか? …あの日の 合羽の、切れはしです。'], d => d.i10],
+  ['mataka', 'マタカ姫', 14, MAOU.v + 6, -.4, MATAKA, 1, '', 1, d => d.i10 ? ['スタンプカード、四十個。…温泉は、みなさんで 行きましょう。', '最近は、わたしが 魔王さんを さらっています。お散歩に。'] : ['ここ、眺めが いいんです。さらわれた お部屋の なかでも、三番目に。', d.i5 ? 'スタンプカード、二枚目に 入りました。三十八回目は、わたしから 出むきましたので。' : ''].filter(Boolean), d => d.i5, MAOU.h + 2.6],
+  ['ara2', '女神アラスジ', -6, MAOU.v + 5, .6, ARA, 1.06, '', 6, () => ['のこったのは、この お城だけです。…三十七回も 書いた ところは、しぶといんですね。', 'つぎが、さいごの ページです。…じゅんびは、いいですか?'], d => d.i9 && !d.i10, 30],
+  ['tsuzuku', '魔王ツヅーク', 0, MAOU.v - 7.5, 0, LOOK.tsuzuku, 1.24, '', 0, d => d.i10 ? ['よく ねた。…しおりが あると、よく 眠れるのだな。', '勇者。きょうの つづきは、おまえが 書け。わしは、読む。', 'うどんは まだか! …ゆっくりでいい。あしたも、あるからな。'] : ['うどんは まだか! …いや、せかしては いない。ゆっくり 来い。ゆっくりな。', '勇者。寝る前に、続きを 考えて おけ。…宿題だ。', '勝つなよ。負けるなよ。…ひきわけで、たのむ。'], d => d.i5, MAOU.h + 2.6] ];
 export const GOODS = { fusen: { name: '強化のふせん', max: 5, cost: n => 1500 + n * 1500, d: '剣と魔法の威力 +8%。岩に ぺたりと 貼る' }, nori: { name: 'のりしろの盾', max: 5, cost: n => 1500 + n * 1500, d: '受けるダメージ -7%。端を 折り返して 丈夫に' }, shiori: { name: 'しおり', max: 3, cost: () => 1200, d: '倒れたとき、はさんだ ところから 起きあがる (1枚ずつ使う)' } };
 export class Kuni {
   constructor(g, io) { this.g = g; this.io = io; this.busy = 0; this.L = FOLK.map(([id, name, u, v, h, look, scale, pose, face, says, on, y], i) => ({ id, name, x: EX + u, z: v, yy: y, h, h0: h, look, scale, pose, face, says, on, n: 0, v: 0, ph: 0, ph2: i * 1.7 })); this.tr = null; }
   get d() { return this.g.save.side || {}; }
+  // 街へ出たあとも、いっしょに歩いてくれる人
+  get mate() { return this.d.i10 ? this.g.save.ken?.mate || null : null; }
   get known() { return !!this.d.i1; }
+  // 第九話のあと、最終話を終えるまで: 魔王城しか、のこっていない
+  get solo() { return !!this.d.i9 && !this.d.i10; }
+  keep(on = 1) { U.uKeep.value.set(MAOU.u, MAOU.v, on ? 27 : -1); }
+  // 物語のあいだだけ、そばにいる人 (描きもどすミミなど)
+  guest(o) { this.gd = o ? { v: 0, ph: 0, ph2: 0, pose: '', face: 1, h: 0, scale: 1, ...o, x: EX + o.u, z: o.w, y: heightAt(EX + o.u, o.w, 1) } : null; }
   /* ---------- 行き来 ---------- */
-  arrive(u = GATE[0], v = GATE[1] - 6, h = PI, y) { const g = this.g, p = g.player; g.wing.end?.(); g.hydro.set(0, 1); g.guns.equip?.(null, 1); g.leave(true); g.inside = null; g.home.stand?.(); if (g.folk.pal) g.folk.part?.(); g.clearHeat(); g.skylife.last = null; Object.assign(p, { x: EX + u, z: v, y: heightAt(EX + u, v, y ?? 1) + .02, h, v: 0, vx: 0, vy: 0, vz: 0, kx: 0, kz: 0, act: null, climb: null, swim: false, down: 0, downT: 0 }); g.camYaw = h; g.camPitch = .16; g.resetPop(); this.mood(); g.route(); }
+  arrive(u, v, h = PI, y) { const g = this.g, p = g.player; if (u === undefined) { [u, v, y] = this.solo ? [2, MAOU.v + 9, 30] : [GATE[0], GATE[1] - 6]; } g.wing.end?.(); g.hydro.set(0, 1); g.guns.equip?.(null, 1); g.leave(true); g.inside = null; g.home.stand?.(); if (g.folk.pal) g.folk.part?.(); g.clearHeat(); g.skylife.last = null; Object.assign(p, { x: EX + u, z: v, y: heightAt(EX + u, v, y ?? 1) + .02, h, v: 0, vx: 0, vy: 0, vz: 0, kx: 0, kz: 0, act: null, climb: null, swim: false, down: 0, downT: 0 }); g.camYaw = h; g.camPitch = .16; g.resetPop(); this.mood(); g.route(); }
   // 話の区切りで、場所と向きをととのえる
   stand(u, v, h, y) { const g = this.g, p = g.player; if (!g.ehon.in) this.arrive(u, v, h, y); Object.assign(p, { x: EX + u, z: v, y: heightAt(EX + u, v, y ?? 1) + .02, h, v: 0, vx: 0, vy: 0, vz: 0, act: null, climb: null, down: 0, downT: 0, hp: 100 }); g.ken.mp = g.ken.stat.mp; g.ken.reset(); g.camYaw = h; g.camPitch = .16; g.skylife.last = null; }
   leave() { const g = this.g, p = g.player; g.mamono.clear(); g.ken.reset(); g.skylife.last = null; Object.assign(p, { x: TRUCK[0] + 3, z: TRUCK[1] - 2, y: .12, h: PI, v: 0, vx: 0, vy: 0, vz: 0, act: null, climb: null, swim: false, slowT: 0 }); g.camYaw = PI; g.camPitch = .18; g.resetPop(); g.route(); }
@@ -42,20 +54,23 @@ export class Kuni {
   back() { sfx('ui'); this.io.through(() => { this.leave(); this.g.ui.toast('ムジコさんが、無事故で送ってくれた'); }); }
   /* ---------- 世界のようす ---------- */
   // 話の進みに合わせて、余白を置く
-  mood() { const d = this.d; U.uFold.value = 0; U.uPop.value = 1; this.blank(0, d.i4 ? [...C, 8.6] : null); this.blank(1, d.i4 ? [-206, -30, 17] : null); this.blank(2, d.i5 ? [96, 178, 15] : null); }
+  mood() { const d = this.d, k = d.i8 ? 1.5 : 1; U.uFold.value = 0; U.uPop.value = 1; this.keep(this.solo); this.g.yoh?.clear(); this.k0 = this.key; this.blank(0, d.i4 && !d.i7 ? [...C, 8.6] : null); this.blank(1, d.i4 && !d.i10 ? [-206, -30, 17 * k] : null); this.blank(2, d.i5 && !d.i10 ? [96, 178, 15 * k] : null); }
+  get key() { const d = this.d; return ['i4', 'i5', 'i7', 'i8', 'i9', 'i10'].map(k => d[k] ? 1 : 0).join(''); }
   blank(i, q) { const b = BLANK[i]; if (q) b.set(q[0], q[1], q[2], b.w); else b.set(0, 0, -99, 0); if (i === 0) this.wall(!q); }
   // 消えた家の壁
   wall(on) { const L = this.g.ehon.lost; if (!L) return; for (const s of L) { if (on && s.gone) { s.gone = 0; s.y0 = s.a; s.y1 = s.b; } else if (!on && !s.gone) { s.gone = 1; s.a = s.y0; s.b = s.y1; s.y0 = s.y1 = -999; } } }
   /* ---------- 話す、買う、泊まる ---------- */
-  get all() { const d = this.d; return this.L.filter(q => !q.on || q.on(d)); }
-  people() { const p = this.g.player; if (!this.g.ehon.in || this.hush) return []; return this.all.filter(q => H(q.x - p.x, q.z - p.z) < 95); }
+  get all() { const d = this.d, solo = this.solo; return this.L.filter(q => (!solo || q.yy > 20) && (!q.on || q.on(d))); }
+  people() { const p = this.g.player; if (!this.g.ehon.in || this.hush) return []; const L = this.all.filter(q => q.id !== this.mated && H(q.x - p.x, q.z - p.z) < 95); if (this.gd) L.push(this.gd); return L; }
   prompt(p) {
     const g = this.g, cur = g.story.cur, st = g.story.step; if (p.car || g.air || g.story.lines.length || g.state !== 'play') return null; if (!g.ehon.in) return this.known && !cur && H(p.x - TRUCK[0], p.z - TRUCK[1]) < 4.6 ? ['転生トラックに乗る (異世界へ)', () => this.go()] : null;
-    const u = p.x - EX, v = p.z, near = (a, b, r) => H(a - u, b - v) < r; if (st?.kind === 'pull' && st.k < 3 && near(ROCK.u, ROCK.v, 3.6)) return ['聖剣を引っぱる', () => this.pull()];
-    if (!cur && near(...GATE, 4.4)) return ['しおりの門をくぐる (潮時へ)', () => this.back()]; const b = g.mamono.m ? g.mamono.near(p) : -1; if (b >= 0 && Math.abs(p.y - heightAt(EX + u, v, p.y)) < 1) return ['宝箱をあける', () => g.mamono.open(b)];
-    if (cur && !(st?.t === 'ken' && st.kind === 'talk')) return null; const q = this.all.find(q => q.says && H(q.x - p.x, q.z - p.z) < 2.7 && Math.abs((q.y ?? p.y) - p.y) < 3); if (!q) return null; if (q.id === 'oka' && !cur) return ['おかみと話す (宿屋)', () => this.inn(q)]; if (q.id === 'dogu' && !cur) return ['ドーグと話す (道具屋)', () => this.shop(q)]; return [`${q.name}と話す`, () => this.talk(q)]; }
+    const u = p.x - EX, v = p.z, near = (a, b, r) => H(a - u, b - v) < r; if (st?.kind === 'pull' && st.k < 3 && near(ROCK.u, ROCK.v, 3.6)) return ['聖剣を引っぱる', () => this.pull()]; if (st?.kind === 'memo') { const i = st.pts.findIndex((q, i) => !st.met.includes(i) && near(q.u, q.v, 3.2)); if (i >= 0) return ['思い出す', () => this.recall(i)]; } if (st?.kind === 'kaku' && st.k < st.L.length && near(...st.at, 4)) return ['えんぴつで描く', () => this.kaku()];
+    if (!cur && (this.solo ? near(9, MAOU.v + 9, 3) && p.y > 20 : near(...GATE, 4.4))) return [this.solo ? '転生トラックに乗る (潮時へ)' : 'しおりの門をくぐる (潮時へ)', () => this.back()]; const b = g.mamono.m ? g.mamono.near(p) : -1; if (b >= 0 && Math.abs(p.y - heightAt(EX + u, v, p.y)) < 1) return ['宝箱をあける', () => g.mamono.open(b)];
+    if (cur && !(st?.t === 'ken' && st.kind === 'talk')) return null; const q = this.all.find(q => q.says && H(q.x - p.x, q.z - p.z) < 2.7 && Math.abs((q.y ?? p.y) - p.y) < 3); if (!q) return null; if (q.id === 'oka' && !cur) return ['おかみと話す (宿屋)', () => this.inn(q)]; if ((q.id === 'tsuzuku' || q.id === 'mataka') && !cur && this.d.i10) return [`${q.name}と話す`, () => this.invite(q)]; if (q.id === 'dogu' && !cur) return ['ドーグと話す (道具屋)', () => this.shop(q)]; return [`${q.name}と話す`, () => this.talk(q)]; }
   turn(q) { const p = this.g.player; q.h = Math.atan2(p.x - q.x, p.z - q.z); q.tt = 6; }
-  talk(q) { const g = this.g, T = q.says(this.d, q.n); this.turn(q); g.story.lines.push({ who: q.name, text: T[q.n % T.length] }); q.n++; sfx('ui'); g.trophy?.set('kuni', q.id); const st = g.story.step; if (st?.kind === 'talk' && !st.met.includes(q.id)) st.met.push(q.id); if (q.id === 'a' && q.n >= 10) g.trophy?.set('ex', 'mobu'); }
+  talk(q) { const g = this.g, st0 = g.story.step, tip = st0?.kind === 'talk' && !st0.met.includes(q.id) && st0.tips?.[st0.met.length], T = tip ? [tip] : q.says(this.d, q.n); this.turn(q); g.story.lines.push({ who: q.name, text: T[q.n % T.length] }); q.n++; sfx('ui'); g.trophy?.set('kuni', q.id); const st = g.story.step; if (st?.kind === 'talk' && !st.met.includes(q.id)) st.met.push(q.id); if (q.id === 'a' && q.n >= 10) g.trophy?.set('ex', 'mobu'); }
+  // 後編のあと: いっしょに歩いてもらう
+  invite(q) { const g = this.g, k = g.save.ken, on = k.mate === q.id, T = q.says(this.d, q.n); this.turn(q); q.n++; g.folk.chat({ crew: 1, look: q.look, f: { name: q.name, job: q.id === 'mataka' ? 'さらわれ歴、卒業' : '魔王 ── つづける者', o: {}, age: 30 } }, T[q.n % T.length], [on ? ['ここで わかれる', 2] : ['いっしょに 来てもらう', 1], ['また来る', 0]], v => { if (!v) return; k.mate = v === 1 ? q.id : null; sfx(v === 1 ? 'win' : 'ui'); g.allies.clear(); this.mated = null; g.ui.toast(v === 1 ? `${q.name}が、いっしょに歩いてくれる` : `${q.name}と わかれた`); g.trophy?.set('ex', 'mate'); g.store(); }); }
   inn(q) { const g = this.g; this.turn(q); g.folk.chat({ crew: 1, look: q.look, f: { name: 'おかみ', job: '宿屋「かどの折り目」', o: {}, age: 60 } }, 'いらっしゃい。…おや。どこかで、会ったかい? 気のせいかねえ。一晩 ¥100。夕飯は うどんだよ。', [['泊まる ¥100', 1], ['やめておく', 0]], v => { if (!v) return; if (g.save.money < 100) { sfx('fail'); return g.ui.toast('お金が足りない'); } g.money(-100); sfx('bell'); this.io.through(() => { g.setHour(8); g.player.hp = 100; g.ken.mp = g.ken.stat.mp; g.mamono.clear(); Object.assign(g.player, { x: EX + INN[0] + 7.4, z: INN[1] - 3.4, y: 0, h: -PI / 2, v: 0 }); g.camYaw = -PI / 2; g.ui.banner('ぐっすり ねむった', '体力と魔力が、ぜんぶ もどった'); g.story.lines.push({ who: 'おかみ', text: ['おはよう。寝ぐせ、すごいよ。', 'おはよう。ゆうべの つづき、話そうかい? …あれ。なんの つづきだっけ。', 'おはよう。うどん、のびてるよ。'][R() * 3 | 0] }); g.trophy?.add('inn'); g.store(); }); }); }
   shop(q) { const g = this.g, s = g.ken.s, L = Object.keys(GOODS).map(k => { const G = GOODS[k], n = s[k] || 0; return n >= G.max ? null : [`${G.name}${G.max > 3 ? ` ${n + 1}枚目` : ` (いま ${n}枚)`} ¥${G.cost(n).toLocaleString()}`, k]; }).filter(Boolean); this.turn(q); if (!s.got) return this.talk(q); g.folk.chat({ crew: 1, look: q.look, f: { name: 'ドーグ', job: '道具屋', o: {}, age: 50 } }, `円? …紙の お金か。紙なら なんでも 使えるよ。\nふせん: 威力 +8% / のりしろ: 守り +7% / しおり: 倒れても 起きあがる`, [...L, ['服と装備を見る', 'wear'], ['また来る', 0]], k => { if (!k) return; if (k === 'wear') return g.mirror.open(12); const G = GOODS[k], c = G.cost(s[k] || 0); if (g.save.money < c) { sfx('fail'); return g.ui.toast('お金が足りない'); } g.money(-c); s[k] = (s[k] || 0) + 1; sfx('pick'); g.ui.banner(G.name, G.d); g.trophy?.set('ex', 'buy'); g.store(); }); }
   /* ---------- 倒れたとき ---------- */
@@ -64,7 +79,7 @@ export class Kuni {
   get bed() { const x = EX + INN[0] + 7.4, z = INN[1] - 3.4; return [x, z, heightAt(x, z, 1)]; }
   /* ---------- 仕事の段取り ---------- */
   begin(s) {
-    const g = this.g; this.busy = 1; s.wave = -1; if (s.kind === 'truck') { s.pass = 0; s.wait = 1.2; } if (s.kind === 'talk') s.met = []; if (s.kind === 'pull') s.k = 0; if (g.ehon.in) for (const q of g.peds) if (q.wild) q.dead = 1; }
+    const g = this.g; this.busy = 1; s.wave = -1; if (s.kind === 'truck') { s.pass = 0; s.wait = 1.2; } if (s.kind === 'talk') s.met = []; if (s.kind === 'pull') s.k = 0; if (s.kind === 'memo') { s.met = []; s.sk = s.pts.map(q => g.yoh.add({ c: q.c, x: EX + q.u, z: q.v, w: q.w || 3, r: Math.atan2(EX + s.at[0] - (EX + q.u), s.at[1] - q.v), k: .16, a: .8 })); } if (s.kind === 'kaku') { s.k = 0; s.done = 0; if (s.who) this.guest(s.who); } if (s.kind === 'follow') { s.k = 0; s.go = 0; const [u, v] = s.from; this.gd = { id: 'gd', name: '黄色い合羽の子', x: EX + u, z: v, y: heightAt(EX + u, v, 1), h: 0, look: MOBS.chibi, scale: .6, pose: '', face: 1, v: 0, ph: 0, ph2: 0 }; } if (g.ehon.in) for (const q of g.peds) if (q.wild) q.dead = 1; }
   tick(s, dt) {
     const g = this.g, p = g.player; if (p.downT > 0) return ['', ''];
     if (s.kind === 'mono') { const L = g.peds.filter(q => q.paper && !q.ko && !q.dead && q.job); if (!L.length) { if (++s.wave >= s.waves.length) return true; let i = 0; for (const [k, n, o] of s.waves[s.wave]) for (let j = 0; j < n; j++, i++) { const a = i * 2.4 + s.wave, r = 3 + i * .9; g.mamono.add(k, s.at[0] + S(a) * r, s.at[1] + K(a) * r, { job: 1, lv: s.lv || 1, y: s.y, pen: s.pen, ...o }); } if (s.wave) sfx('alert', .4); return [s.text, '']; } const q = L.map(q => [q, H(q.x - p.x, q.z - p.z)]).sort((a, b) => a[1] - b[1])[0]; if (q[1] > 95) return '魔物を 見うしなった'; return [s.text, `残り ${L.length}ひき${s.waves.length > 1 ? ` ・ ${s.wave + 1}/${s.waves.length}` : ''}`, q[1] > 11 ? [q[0].x, q[0].z] : null]; }
@@ -72,8 +87,20 @@ export class Kuni {
     if (s.kind === 'pull') { if (s.k >= 3 && s.done) return true; return [s.text, `${s.k}/3`, [EX + ROCK.u, ROCK.v]]; }
     if (s.kind === 'truck') return this.drive(s, dt);
     if (s.kind === 'run') { const b = BLANK[3]; if (s.r === undefined) { s.r = s.r0 || 6; } s.r += dt * (s.v || 3.4); b.set(s.at[0], s.at[1], s.r, 0); const d = H(p.x - EX - s.at[0], p.z - s.at[1]); if (d < s.r - 1.5) { this.blank(3, null); return '余白に、のみこまれた'; } if (H(p.x - EX - s.to[0], p.z - s.to[1]) < (s.tr || 6)) { this.blank(3, null); return true; } return [s.text, `余白まで ${Math.max(0, Math.round(d - s.r))}m`, [EX + s.to[0], s.to[1]]]; }
+    if (s.kind === 'memo') { const L = this.left; if (s.met.length >= s.pts.length && !L.length && !g.story.lines.length) return true; if (L.length) return [s.text, `残り ${L.length}ひき`, null]; const q = s.pts.map((q, i) => [q, i, H(EX + q.u - p.x, q.v - p.z)]).filter(q => !s.met.includes(q[1])).sort((a, b) => a[2] - b[2])[0]; return [s.text, `${s.met.length}/${s.pts.length}`, q ? [EX + q[0].u, q[0].v] : null]; }
+    if (s.kind === 'kaku') { if (s.k >= s.L.length && s.done && !g.story.lines.length) return true; return [s.text, `${s.k}/${s.L.length}`, [EX + s.at[0], s.at[1]]]; }
+    if (s.kind === 'follow') return this.follow(s, dt);
     return true; }
-  finish() { this.busy = 0; if (this.tr) { this.g.fleet.remove(this.tr); this.tr = null; } this.blank(3, null); const g = this.g; for (const q of g.peds) if (q.paper && q.job && !q.ko) q.dead = 1; this.mood(); }
+  // 仕事で出した敵の、のこり
+  get left() { return this.g.peds.filter(q => q.paper && !q.ko && !q.dead && q.job); }
+  band(L, u, v, lv) { let i = 0; for (const [k, n, o] of L) for (let j = 0; j < n; j++, i++) { const a = i * 2.4, r = 5 + i * .7; this.g.mamono.add(k, u + S(a) * r, v + K(a) * r, { job: 1, lv, ...o }); } sfx('alert', .4); }
+  // 思い出す: うすい絵が、はっきりする
+  recall(i) { const g = this.g, s = g.story.step, q = s?.pts?.[i]; if (!q || s.met.includes(i)) return; s.met.push(i); Object.assign(s.sk[i], { to: 1, v: 1.1, a: 1, col: q.col || '#c96b3c' }); sfx('bell'); sfx('pick'); g.hydro.fx.spray(EX + q.u, 1.2, q.v, { n: 26, s: 2.4, up: 4, c: ['#ffd23f', '#ffffff', q.col || '#c96b3c'], r: .06, life: 1.1 }); g.story.lines.push({ who: 'ナギ', text: q.say }); if (q.wave) g.hydro.later.push({ t: 1.1, f: () => { if (g.story.step === s) this.band(q.wave, q.u, q.v, s.lv || 1); } }); }
+  // 描く: 一筆ごとに、絵がふえる
+  kaku() { const g = this.g, s = g.story.step, p = g.player; if (!s || s.kind !== 'kaku' || s.k >= s.L.length || g.time < (s.gap || 0)) return; const [c, du, dv, y, w, col, say] = s.L[s.k++], x = EX + s.at[0] + du, z = s.at[1] + dv; s.gap = g.time + .7; p.h = Math.atan2(x - p.x, z - p.z); g.ken.pose = { k: 'ken1', t: .5, d: .5 }; g.yoh.add({ c, x, z, y, w, r: s.r || 0, k: 0, to: 1, v: 1.6, col }); sfx('reach', .6); sfx('whoosh', 1.5); g.ken.words.add({ w: 29, x, y: y + w * .7 + .6, z, s: .9, c: '#ffffff', life: .8 }); if (say) g.story.lines.push({ who: 'ナギ', text: say }); if (s.k >= s.L.length) g.hydro.later.push({ t: 2, f: () => { s.done = 1; } }, { t: 1, f: () => { if (this.gd && s.look) { Object.assign(this.gd, { look: s.look, face: 2, pose: 'raise' }); sfx('win'); g.hydro.fx.spray(this.gd.x, 1.4, this.gd.z, { n: 30, s: 2.6, up: 4, c: ['#ffd23f', '#ffffff', '#c96b3c'], r: .07, life: 1.1 }); } } }); }
+  // 黄色い合羽の子を、追いかける
+  follow(s, dt) { const g = this.g, p = g.player, q = this.gd, L = this.left; if (!q) return true; q.ph2 += dt; if (s.hold) { q.v = 0; q.pose = 'cower'; if (L.length) { if (H(L[0].x - p.x, L[0].z - p.z) > 95) return '見うしなった'; return ['消しゴムたちを、追いはらう', `残り ${L.length}ひき`, null]; } s.hold = 0; q.pose = ''; s.k++; } const t = s.pts[s.k]; if (!t) return H(q.x - p.x, q.z - p.z) < 5 ? true : [s.text, '', [q.x, q.z]]; const dx = EX + t[0] - q.x, dz = t[1] - q.z, d = H(dx, dz), far = H(q.x - p.x, q.z - p.z); if (far > 11) { q.v = 0; q.pose = 'wave'; q.h = Math.atan2(p.x - q.x, p.z - q.z); } else { q.pose = ''; q.v = 5.6; q.h = Math.atan2(dx, dz); const m = Math.min(d, q.v * dt); q.x += dx / (d || 1) * m; q.z += dz / (d || 1) * m; q.ph += q.v * dt * 3.4; s.go += m; if (s.go > 1.15) { s.go = 0; g.yoh.add({ c: SK.ashi, x: q.x, z: q.z, w: .8, r: q.h + PI, flat: 1, col: '#c99a1c', k: 0, to: 1, v: 4, a: .85, life: 22 }); } if (d < .2) { if (t[2]) { s.hold = 1; this.band(t[2], t[0], t[1], s.lv || 1); g.story.lines.push({ who: '黄色い合羽の子', text: '…けしゴム、きた!' }); } else s.k++; } } return [s.text, `${Math.round(far)}m`, [q.x, q.z]]; }
+  finish() { this.gd = null; this.busy = 0; if (this.tr) { this.g.fleet.remove(this.tr); this.tr = null; } this.blank(3, null); const g = this.g; for (const q of g.peds) if (q.paper && q.job && !q.ko) q.dead = 1; this.mood(); }
   pull() { const g = this.g, s = g.story.step, p = g.player; if (!s || s.kind !== 'pull' || s.k >= 3 || this.g.time < (s.gap || 0)) return; s.k++; s.gap = g.time + .8; sfx('kick'); sfx('crash', .4); this.io.jolt(.2 + s.k * .1); p.h = Math.atan2(EX + ROCK.u - p.x, ROCK.v - p.z); g.ken.pose = { k: 'heave', t: .6, d: .6 }; g.villains.dust(EX + ROCK.u, heightAt(EX + ROCK.u, ROCK.v, 5), ROCK.v, 1.4 + s.k * .5); g.story.lines.push({ who: 'ナギ', text: ['んっ…! …ぴくりとも、しない。', 'せーのっ! …あ。いま、ちょっと動いた。岩が。', 'もう一回! …ふんぬぬぬ…!'][s.k - 1] }); if (s.k >= 3) g.hydro.later.push({ t: 1.6, f: () => { s.done = 1; } }); }
   // 転生トラック: 猛スピードで来て、かならずよける
   drive(s, dt) {
@@ -82,14 +109,15 @@ export class Kuni {
     if (!s.said && dz < 13) { s.said = 1; sfx('horn'); sfx('squeal'); const T = [['ムジコ', 'あぶなーい! …ふう。無事故、三十年!'], ['？？？', 'なんで よけるのよーっ!'], ['ムジコ', '人が いたら、よける! 当たり前でしょう!'], ['？？？', 'だから、そこで よけるなーっ!!']][s.pass % 4]; g.story.lines.unshift({ who: T[0], text: T[1] }); g.story.lineT = 0; for (let i = 0; i < 10; i++) this.io.puff(c.x + (R() - .5) * 2, .2, c.z, { s: 2, up: 1, r: .25, grow: 1.2, life: .8, c: '#d8d4cc' }); }
     if (dz < -38 || Math.abs(c.z) > 284) { g.fleet.remove(c); this.tr = null; s.pass++; s.wait = 1.6; if (s.pass >= s.n) return true; } return [s.text, `${s.pass}/${s.n}`, s.to]; }
   /* ---------- 毎こま ---------- */
-  step(dt) { const g = this.g, p = g.player; if (g.ehon.in !== this.inn0) { this.inn0 = g.ehon.in; g.guns.dress(); if (!g.ehon.in) { g.mamono.clear(); g.ken.reset(); } } for (const q of this.L) { q.ph2 += dt; if (q.tt > 0) q.tt -= dt; else q.h += S(q.h0 - q.h) * Math.min(1, dt * 2); }
+  step(dt) { const g = this.g, p = g.player; if (g.ehon.in && !g.story.cur && this.k0 !== this.key) this.mood(); if (this.solo && g.ehon.in && !this.park0 && g.state === 'play') { const c = this.park0 = g.vehicle('truck', EX + 11.5, MAOU.v + 9, 0, { col: '#f4f0e6' }); if (c) Object.assign(c, { hung: 1, mode: 'rival', keep: 1, y: heightAt(c.x, c.z, 30), vf: 0, vx: 0, vz: 0, ctl: { throttle: 0, steer: 0, hand: 1 } }); } else if (this.park0 && (!g.ehon.in || !this.solo || this.park0.gone)) { if (!this.park0.gone) g.fleet.remove(this.park0); this.park0 = null; } if (g.ehon.in !== this.inn0) { this.inn0 = g.ehon.in; g.guns.dress(); if (!g.ehon.in) { g.mamono.clear(); g.ken.reset(); if (this.mated) { g.allies.clear(); this.mated = null; } } }
+    { const m = g.ehon.in && !g.story.cur && g.state === 'play' ? this.mate : this.mated && g.story.cur ? null : this.mated; if (m && m !== this.mated) { g.allies.clear(); const a = g.allies.add(m, p.x - S(p.h) * 2, p.z - K(p.h) * 2, { free: 1 }); a.y = heightAt(a.x, a.z, p.y + .5); this.mated = m; } else if (!m && this.mated) this.mated = null; } for (const q of this.L) { q.ph2 += dt; if (q.tt > 0) q.tt -= dt; else q.h += S(q.h0 - q.h) * Math.min(1, dt * 2); }
     if (g.ehon.in) { for (const q of this.L) q.y ??= heightAt(q.x, q.z, q.yy ?? 3); if (!g.story.cur && g.state === 'play') { const u = p.x - EX; if (H(u, p.z - MAOU.v) < 14 && p.y > 20) g.trophy?.set('ex', 'top'); } }
     // 街に止まっている転生トラック
     if (!this.known || g.story.cur && this.busy) return; const near = !g.ehon.in && !g.cine.on && H(p.x - TRUCK[0], p.z - TRUCK[1]) < 130 && p.y < 60, c = this.park; if (near && (!c || c.gone)) { const c = this.park = g.vehicle('truck', TRUCK[0], TRUCK[1], TRUCK[2], { col: '#f4f0e6' }); if (c) Object.assign(c, { hung: 1, mode: 'rival', keep: 1, vf: 0, vx: 0, vz: 0, ctl: { throttle: 0, steer: 0, hand: 1 } }); } else if (!near && c && !c.gone) { g.fleet.remove(c); this.park = null; } }
   // 地図の印 (街の側)
-  get pins() { return this.known && !this.g.ehon.in && !this.g.story.cur ? [{ x: TRUCK[0], z: TRUCK[1], c: '#ff9ec4', r: 2.4, start: 1, l: '転' }] : this.g.ehon.in && !this.g.story.cur ? [{ x: EX + GATE[0], z: GATE[1], c: '#ff9ec4', r: 2.6, start: 1, l: '門' }] : []; }
+  get pins() { return this.known && !this.g.ehon.in && !this.g.story.cur ? [{ x: TRUCK[0], z: TRUCK[1], c: '#ff9ec4', r: 2.4, start: 1, l: '転' }] : this.g.ehon.in && !this.g.story.cur ? [this.solo ? { x: EX + 9, z: MAOU.v + 9, y: 30, c: '#ff9ec4', r: 2.2, start: 1, l: '転' } : { x: EX + GATE[0], z: GATE[1], c: '#ff9ec4', r: 2.6, start: 1, l: '門' }] : []; }
   // 左下の地図の印
-  marks(dot) { const g = this.g, d = this.d; if (!g.story.cur) { dot(EX + GATE[0], GATE[1], 4, '#ff6f9f', '門'); dot(EX + INN[0], INN[1], 4, '#d8643f', '宿'); dot(EX + SHOP[0], SHOP[1], 4, '#4f8a7a', '道'); } for (const q of g.peds) if (q.foe && !q.ko && !q.hide) dot(q.x, q.z, q.vil ? 4 : 2.4, '#e2452c'); for (const m of g.story.markers) dot(m.x, m.z, 4.5, m.c, m.l || '', m.goal); void d; }
+  marks(dot) { const g = this.g, d = this.d; if (this.solo) dot(EX + 9, MAOU.v + 9, 4, '#ff6f9f', '転'); else if (!g.story.cur) { dot(EX + GATE[0], GATE[1], 4, '#ff6f9f', '門'); dot(EX + INN[0], INN[1], 4, '#d8643f', '宿'); dot(EX + SHOP[0], SHOP[1], 4, '#4f8a7a', '道'); } for (const q of g.peds) if (q.foe && !q.ko && !q.hide) dot(q.x, q.z, q.vil ? 4 : 2.4, '#e2452c'); for (const m of g.story.markers) dot(m.x, m.z, 4.5, m.c, m.l || '', m.goal); void d; }
   kings(...a) { return king(...a); }
   get card() { const s = this.g.ken.s; return Object.keys(GOODS).map(k => [GOODS[k].name, s[k] || 0, GOODS[k].d]); }
 }
