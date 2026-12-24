@@ -2,7 +2,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { clamp, lerp, heightAt, pushOut, blocked } from './world.js';
 import { angDiff } from './actors.js';
-import { EX, rim, placeAt } from './ehon.js';
+import { EX, rim, placeAt, BLANK } from './ehon.js';
 import { sfx } from './audio.js';
 const S = Math.sin, K = Math.cos, R = Math.random, H = Math.hypot, TAU = Math.PI * 2;
 // hp 体力 / d 攻撃 / xp 経験 / tall 体力の棒の高さ / wide 当たりの太さ / yen 落とすお金

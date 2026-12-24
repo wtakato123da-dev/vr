@@ -14,7 +14,7 @@ export const SHIORI = { ...LOOK.uchikiri, skin: '#f5dcc4', fmask: null, fslit: n
 const CHILD = { ...MOBS.chibi }, FUTON = { skin: '#f8dcc4', hair: '#2a2523', top: '#ffd23f', sleeve: '#ffd23f', coat: '#ffd23f', hood: '#ffd23f', bot: '#e8b23a', shoe: '#ffd23f', eye: E, bag: null, hat: null, bun: '#2a2523' }, EIGHT = { skin: '#f3d0ae', hair: '#2a2523', bun: '#2a2523', top: '#8fc6e8', sleeve: '#8fc6e8', bot: '#5a6f9a', shoe: '#f0ead8', eye: E, bag: null, hat: null };
 const OBA = { ...CAST.obata.look, hair: '#5a4a42', bun: '#5a4a42', skin: '#ecbd96' };
 Object.assign(CAST, {
-  uchi: { name: 'ウチキリ', v: 185, look: LOOK.uchikiri, o: { scale: 1.12, rise: .16, cz: 1.16 } }, shio: { name: 'シオリ', v: 185, look: SHIORI, o: { scale: 1.12, rise: .1, cz: 1.14, face: 'calm' } }, chibin: { name: '黄色い合羽の子', v: 420, look: CHILD, o: { scale: .6 } }, conagi: { name: 'ちいさいナギ', v: 420, look: FUTON, o: { scale: .58, face: 'smile' } }, nagi8: { name: '八つのナギ', v: 390, look: EIGHT, o: { scale: .74 } }, obaw: { name: 'オバタ', v: 240, look: OBA, o: { face: 'smile' } } });
+  uchi: { name: 'ウチキリ', v: 185, look: LOOK.uchikiri, o: { scale: 1.12, rise: .4, cz: 1.24 } }, shio: { name: 'シオリ', v: 185, look: SHIORI, o: { scale: 1.12, rise: .26, cz: 1.22, face: 'calm' } }, chibin: { name: '黄色い合羽の子', v: 420, look: CHILD, o: { scale: .6 } }, conagi: { name: 'ちいさいナギ', v: 420, look: FUTON, o: { scale: .58, face: 'smile' } }, nagi8: { name: '八つのナギ', v: 390, look: EIGHT, o: { scale: .74 } }, obaw: { name: 'オバタ', v: 240, look: OBA, o: { face: 'smile' } } });
 /* ---------- 仲間 ---------- */
 // deco: 頭の上に出す点
 Object.assign(ALLY, {
@@ -25,8 +25,8 @@ Object.assign(ALLY, {
 const P = W => W.g.player, face = (q, to, dt, k = 12) => { const d = Math.atan2(S(to - q.h), K(to - q.h)); q.h += d * (1 - Math.exp(-k * dt)); }, word = (W, w, x, y, z, s, c, o) => W.g.ken.words.add({ w, x, y, z, s, c, ...o }), tell = (W, t) => { W.g.story.lines.unshift({ who: 'ウチキリ', text: t }); W.g.story.lineT = 0; };
 const say = (W, q, L) => { if (W.g.time < (q.crT || 0)) return; q.crT = W.g.time + 6; tell(W, L[(q.cr = (q.cr || 0) + 1) % L.length]); };
 Object.assign(VIL, {
-  uchikiri: { name: 'ウチキリ', title: '終わらせ屋', hp: 640, scale: 1.12, sp: 4.4, keep: 6.5, gap: .85, m: ['kan', 'kesu', 'oshi'], m2: ['tojiru', 'kan', 'kesu2'], mus: 'last', leash: 22, half: ['ウチキリ', '…まだ、読まれるのですか。もう、だれも 待っていませんのに。'], hint: '「完」の印は、外へ走る。押したあとが、ねらいどき' },
-  uchikiri2: { name: 'ウチキリ', title: '最終話の、そのあとに立つ者', hp: 900, scale: 1.12, sp: 5, keep: 6, gap: .7, m: ['kan', 'tojiru', 'kesu2', 'oshi'], m2: ['tojiru', 'kan3', 'oshi2', 'kesu2'], mus: 'last', leash: 13, fire: 0, half: ['ウチキリ', '終わらせて あげるのが、やさしさです! …そうで、なければ、わたくしは…!'], hint: 'ツヅークの近くで長く押すと、合体技「つづく!!」' } });
+  uchikiri: { name: 'ウチキリ', title: '終わらせ屋', hp: 950, scale: 1.12, sp: 4.4, keep: 6.5, gap: .85, m: ['kan', 'kesu', 'oshi'], m2: ['tojiru', 'kan', 'kesu2'], mus: 'last', leash: 22, half: ['ウチキリ', '…まだ、読まれるのですか。もう、だれも 待っていませんのに。'], hint: '「完」の印は、外へ走る。押したあとが、ねらいどき' },
+  uchikiri2: { name: 'ウチキリ', title: '最終話の、そのあとに立つ者', hp: 1350, scale: 1.12, sp: 5, keep: 6, gap: .7, m: ['kan', 'tojiru', 'kesu2', 'oshi'], m2: ['tojiru', 'kan3', 'oshi2', 'kesu2'], mus: 'last', leash: 13, fire: 0, half: ['ウチキリ', '終わらせて あげるのが、やさしさです! …そうで、なければ、わたくしは…!'], hint: 'ツヅークの近くで長く押すと、合体技「つづく!!」' } });
 const stampAt = (W, q, m, L) => { for (const b of L) { if (b.done) continue; const k = b.t - m.t; b.g.y = b.y + .9 + Math.max(0, k) / .95 * 11; if (k <= 0) { b.done = 1; b.g.hold = 0; b.g.t = 0; b.g.life = 1.1; b.g.up = 0; W.dust(b.x, b.y, b.z, 1.9); sfx('stamp'); if (D(P(W).x - b.x, P(W).z - b.z) < 2.3) W.strike({ x: b.x, z: b.z }, 15, 1, 0); } } };
 Object.assign(MOVES, {
   // 「完」の大きな判を、空から押す
