@@ -44,6 +44,8 @@ export function sfx(k, v = 1) {
   if (k === 'carve') hiss(t, .2, .12 * v, 2600, 'bandpass'); if (k === 'land') { hiss(t, .28, .32 * v, 900, 'lowpass'); tone(85, t, .14, .3 * v, 'sine', out, 45); } if (k === 'beep') tone(1760, t, .07, .12 * v, 'square'); if (k === 'rumble') { hiss(t, .5, .4 * v, 210, 'lowpass'); tone(44, t, .4, .25 * v, 'sine', out, 34); }
   if (k === 'stamp') { tone(98, t, 1.4, .6, 'sine', out, 30); hiss(t, .3, .4, 500, 'lowpass'); hiss(t + .02, 1.6, .05, 3000); tone(mid(50), t, 1.6, .1, 'sawtooth', out); tone(mid(51), t, 1.4, .07, 'sawtooth', out); } if (k === 'blade') { tone(3300, t, .5, .09 * v, 'triangle', out, 2100); hiss(t, .22, .22 * v, 4200, 'bandpass'); } if (k === 'thunder') { hiss(t, 2.2, .5, 240, 'lowpass'); hiss(t, .2, .2, 1600, 'bandpass'); } if (k === 'heart') { tone(70, t, .18, .5, 'sine', out, 40); tone(64, t + .24, .2, .4, 'sine', out, 38); }
   if (k === 'pulse') { tone(900, t, .4, .35, 'sine', out, 70); hiss(t, .3, .2, 900, 'bandpass'); }
+  if (k === 'ring') { tone(880, t, .1, .16 * v, 'triangle'); tone(1320, t + .07, .22, .16 * v, 'triangle'); }
+  if (k === 'go') { tone(660, t, .5, .2 * v, 'square'); tone(1320, t, .5, .08 * v, 'triangle'); }
   if (k === 'pick') [76, 83, 88].forEach((n, i) => tone(mid(n), t + i * .07, .3, .2)); if (k === 'win') [67, 71, 74, 79, 83, 86].forEach((n, i) => tone(mid(n), t + i * .11, .6, .2));
   if (k === 'fail') [62, 59, 55].forEach((n, i) => tone(mid(n), t + i * .2, .5, .2, 'square')); if (k === 'alert') [81, 76, 81].forEach((n, i) => tone(mid(n), t + i * .1, .14, .16, 'square'));
   if (k === 'nitro') { hiss(t, 1.1, .4, 700, 'bandpass'); tone(90, t, .8, .3, 'sawtooth', out, 260); }
