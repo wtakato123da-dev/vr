@@ -20,7 +20,7 @@ export class Ryu {
   // 輪をえがいて泳ぐ道
   static ring(cx, cy, cz, r, up = 5, wob = 12) { return s => { const a = s / r, e = r + wob * S(a * 3); return [cx + S(a) * e, cy + up * (1 + S(a * 5 + 1)) * .9 + S(s * .3) * .35, cz + K(a) * e]; }; }
   /* ---------- 課題 ---------- */
-  begin(s) { const [x, z] = s.at, y = heightAt(x, z, 60); this.path = Ryu.ring(x, y + 1.9, z, s.r || 58, 4.2); this.s = 60; this.pose(this.path); this.th = SPOT.slice(0, s.n || 6).map(i => { const q = this.seg[i], m = this.g.patrol.mark('thorn', q.x, q.z, { job: 1, y: q.y }); m.at = i; return m; }); this.cd = 3; this.spike = 0; this.gloom = 1; this.bump = 0; }
+  begin(s) { const [x, z] = s.at, y = heightAt(x, z, 60); this.path = Ryu.ring(x, y + 1.9, z, s.r || 58, 4.2); this.s = (s.r || 58) * 2.75; this.pose(this.path); this.th = SPOT.slice(0, s.n || 6).map(i => { const q = this.seg[i], m = this.g.patrol.mark('thorn', q.x, q.z, { job: 1, y: q.y }); m.at = i; return m; }); this.cd = 3; this.spike = 0; this.gloom = 1; this.bump = 0; }
   tick(s, dt) {
     const g = this.g, p = g.player, h = this.seg[0], L = this.th.filter(m => !m.off), d = Math.min(...this.seg.map(q => H(q.x - p.x, q.z - p.z))); if (!L.length) { this.th = []; return true; }
     this.s += dt * (d > 60 ? 5.5 : d > 34 ? 8.5 : 11.4) * (.86 + (6 - L.length) * .03); this.pose(this.path); this.gloom += (L.length / (s.n || 6) - this.gloom) * Math.min(1, dt * 2);

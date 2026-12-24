@@ -41,7 +41,7 @@ export class SkyLife {
     g.ui.task('輪をくぐって、海をひとまわり', `${r.n}/${RING.length} ・ ${r.t.toFixed(1)}秒`); }
   /* ---------- 毎こま ---------- */
   step(dt) {
-    const g = this.g, p = g.player; open.on = !!(g.save.side?.h6 || this.force); if (!open.on || g.state === 'title') return; if (this.run) this.lap(dt);
+    const g = this.g, p = g.player; open.on = !!(g.save.side?.h6 || this.force); if (!open.on || g.state === 'title') return; { const [x, y, z] = this.last || [p.x, p.y, p.z]; if (H(p.x - x, p.z - z) > 24 || Math.abs(p.y - y) > 24) this.air = 0; this.last = [p.x, p.y, p.z]; } if (this.run) this.lap(dt);
     if (this.lift) { const T = this.lift += dt; Object.assign(p, { x: this.x, z: this.z, vx: 0, vz: 0, vy: 9 + T * 13, climb: null, swim: false }); p.h += dt * 2.4; if (R() < dt * 60) g.hydro.fx.spray(p.x, p.y, p.z, { n: 2, s: 2.4, up: 3, w: .8, r: .08 }); if (T > 2.3) { this.lift = -1; this.io.through(() => this.land(1)); } if (this.lift < 0) this.lift = 0; return; }
     if (g.air || p.car || g.inside || g.cine.on) { this.air = 0; return; } const f = skyH(p.x, p.z, p.y);
     if (f !== null && p.y - f < 1.2) { this.air = 1; if (H(p.x - SKY.x, p.z - SKY.z) < SKY.r - 6 && H(p.x - SKY.x, p.z - SKY.z) > SKY.hole + 5) this.safe = [p.x, p.z, p.y]; if (!this.s.top && p.y > SKY.y + TOWER.top) { this.s.top = 1; g.trophy.set('sky', 'top'); g.ui.banner('星見の台', 'しずく +3 ・ 天ノ海の、いちばん高いところ'); sfx('win'); if (g.save.hero?.on) g.hydro.award(10, 3); g.store(); } }
