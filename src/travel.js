@@ -5,6 +5,7 @@ import { STOPS } from './inaka.js';
 import { SPOTS } from './outdoor.js';
 import { HOMES } from './home.js';
 import { DOOR, SHAFT, DESK as CUP } from './dune.js';
+import { ISLES, SKY, open } from './amano.js';
 import { sfx } from './audio.js';
 const $ = id => document.getElementById(id), city = (k, n) => [n || P[k].name, P[k].x, P[k].z];
 // [名前, x, z, 高さの手がかり]
@@ -14,7 +15,7 @@ export const areas = () => [ // 服屋などは街を作ったあとで決まる
   ['鳶ノ島', [['空港', 606, 24, 1], ['航空基地', 918, 160, 1]]],
   ['黒鉄島', [['黒鉄駐屯地の門', 745, -522, 1], ['戦車射場', 1000, -524, 1], ['灰谷の村', 1002, -931, 1], ['黒鉄橋', 572, -484, 1]]],
   ['砂潮ヶ原', [['砂渡り大橋', -60, -1364, 60], ['月ノ井の町', -88, -1662, 60], ['レースの受付', CUP.x, CUP.z + 3.4, 60], ['潮の神殿', DOOR.x, DOOR.z + 8, 60], ['鈴鳴り鉱山', SHAFT.x + 12, SHAFT.z + 3, 60], ['ヒナタ村', 280, -1946, 60], ['七つ井戸の宿', -300, -2166, 60], ['鉄砂砦の門前', 230, -2270, 60]]],
-  ['白嶺岳', STN.map(s => [s.n, s.x, 4, s.y])]];
+  ['白嶺岳', STN.map(s => [s.n, s.x, 4, s.y])], ...(open.on ? [['天ノ海', ISLES.map(i => [i.n, SKY.x + i.x + (i.k === 'fall' ? -17 : 0), SKY.z + i.z - (i.k === 'port' ? 8 : i.k === 'fair' ? 24 : i.k === 'stage' ? 26 : i.k === 'fall' ? 17 : i.k === 'room' ? 18 : 0), 200])]] : [])];
 export class Travel {
   constructor(g, io) { this.g = g; this.io = io; $('fast').onclick = () => this.show($('trav').hidden); }
   show(on) { $('trav').hidden = !on; $('map').hidden = $('mapt').hidden = $('maph').hidden = on; $('fast').textContent = on ? '地図にもどる' : 'ファストトラベル'; if (on) this.draw(); }

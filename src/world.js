@@ -38,6 +38,7 @@ const boxDist = (x, z, r) => Math.hypot(Math.max(r.x0 - x, x - r.x1, 0), Math.ma
 export const shoreDist = (x, z) => { if (x > INDOOR) return 0; if (z < -1130) return Math.min(boxDist(x, z, SAND), x > 430 ? boxDist(x, z, CAMP) : Math.hypot(Math.max(Math.abs(x) - EDGE, 0), -z - EDGE)); const c = Math.hypot(Math.max(Math.abs(x) - EDGE, 0), Math.max(Math.abs(z) - EDGE, 0)); return x > 430 ? Math.min(c, boxDist(x, z, ISL), z < -280 ? boxDist(x, z, CAMP) : 999) : x < -430 ? Math.min(c, boxDist(x, z, SNOW)) : c; };
 export const hook = { h: null, car: null, tune: null, rims: null, air: null, snow: null, grip: null }; // 隣町 (inaka.js) が地形と路面をつなぐ
 export function heightAt(x, z, y = 0) {
+  if (y > 100 && hook.sky) { const v = hook.sky(x, z, y); if (v !== null) return v; } // 天ノ海 (amano.js)
   if (x > INDOOR) return x > 7000 && hook.old ? hook.old(x, z, y) : hook.room ? hook.room(x, z, y) : 0;
   if (z < -EDGE && hook.h) { const v = hook.h(x, z, y); if (v !== null) return v; }
   if (x > 300 && hook.air) { const v = hook.air(x, z, y); if (v !== null) return v; }
@@ -496,7 +497,7 @@ export function buildSky(scene, low) {
   sun.shadow.mapSize.setScalar(low ? 1024 : 2048); const c = sun.shadow.camera, R = low ? 55 : 80; c.left = c.bottom = -R; c.right = c.top = R; c.near = 1; c.far = 420; sun.shadow.normalBias = .06; sun.shadow.bias = -.0004;
   scene.add(sun, sun.target, hemi); scene.fog = new T.Fog(0xffffff, 130, low ? 520 : 720);
   const dir = new T.Vector3(), f = new T.Vector3();
-  return { sea, sun, hemi, dome, haze: 0, hor: U.hor.value,
+  return { sea, sun, hemi, dome, haze: 0, hor: U.hor.value, U,
     update(hour, tide, time, cam, focus) {
       const e = Math.sin((hour - 6) / 12 * Math.PI), az = (hour - 6) / 12 * Math.PI; dir.set(Math.cos(az), 0, .45).normalize().multiplyScalar(Math.sqrt(1 - e * e * .92)); dir.y = e; dir.normalize();
       let i = 0; while (i < KEY.length - 2 && e > KEY[i + 1][0]) i++; const a = KEY[i], b = KEY[i + 1], t = clamp((e - a[0]) / (b[0] - a[0]), 0, 1), mix = (q, o) => o.copy(a[q]).lerp(b[q], t);

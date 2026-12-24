@@ -4,6 +4,7 @@ import { loop, main, riverZ } from './inaka.js';
 import { node, nm } from './actors.js';
 import { COURSES, STN, RACKS, BUS } from './alps.js';
 import { DESK } from './snowcup.js';
+import { SKY, open } from './amano.js';
 import { POSTS, DESK as CUP, DOOR, SHAFT } from './dune.js';
 const $ = id => document.getElementById(id), S = 960, K = 1.1; // 地図画像の大きさと 1m あたりの px
 const XT = 1400, mx = x => S / 2 + (x + XT) * K, ZT = 730, mz = z => S / 2 + (z + ZT) * K, HH = S + Math.round(ZT * K), WW = 3420; // 北の隣町まで入る縦長の地図。mz は地図上の縦位置
@@ -19,11 +20,11 @@ function drawBase() {
   g.fillStyle = '#17818c'; g.fillRect(mx(CANAL.x0), mz(-EDGE - 34), 40 * K, (EDGE + 34) * 2 * K); g.fillStyle = '#6d6a6c'; for (let i = 0; i <= N; i++) g.fillRect(mx(CANAL.x0) - 1, mz(line(i) - 7), 40 * K + 2, 14 * K); g.fillStyle = '#9a7f5e'; g.fillRect(mx(PIER.x - 6), mz(EDGE), 12 * K, 80 * K); g.fillRect(mx(PIER.x - 16), mz(380), 32 * K, 32 * K); g.lineJoin = 'round'; for (const [r, cl] of [[main, 0], [loop, 1]]) { g.beginPath(); r.forEach((s, i) => i ? g.lineTo(mx(s.x), mz(s.z)) : g.moveTo(mx(s.x), mz(s.z))); if (cl) g.closePath(); g.strokeStyle = '#6d6a6c'; g.lineWidth = 9 * K; g.stroke(); }
   g.strokeStyle = '#3f9db0'; g.lineWidth = 11 * K; g.lineCap = 'round'; g.beginPath(); for (let x = 4; x < 300; x += 6) g.lineTo(mx(x), mz(riverZ(x))); g.stroke(); g.beginPath(); g.arc(mx(4), mz(riverZ(4)), 13 * K, 0, 7); g.fillStyle = '#3f9db0'; g.fill(); g.strokeStyle = '#3a3634'; g.lineWidth = 4; g.beginPath(); g.moveTo(mx(-112), mz(-318)); g.lineTo(mx(-112), mz(-978)); g.stroke(); g.strokeStyle = '#f0ead8'; g.lineWidth = 2; g.setLineDash([7, 7]); g.stroke(); g.setLineDash([]); g.fillStyle = 'rgba(70,62,54,.45)'; for (const x of [-151, -117]) g.fillRect(mx(x), mz(-625), (x < -120 ? 14 : 10) * K, 185 * K); return c;
 }
-const BASE_AT = [975, 135], PAGES = [['潮時シティ', 0, 0], ['隣町・凪野', 0, -ZT], ['鳶ノ島', 850, 0], ['黒鉄島', 880, -765], ['白嶺岳', -1180, 0, .7], ['砂潮ヶ原', -200, -1945, .72]];
+const BASE_AT = [975, 135], PAGES = [['潮時シティ', 0, 0], ['隣町・凪野', 0, -ZT], ['鳶ノ島', 850, 0], ['黒鉄島', 880, -765], ['白嶺岳', -1180, 0, .7], ['砂潮ヶ原', -200, -1945, .72], ['天ノ海', SKY.x, SKY.z, 1.9]], last = () => PAGES.length - (open.on ? 0 : 1);
 export class UI {
-  constructor(g) { this.g = g; this.page = 0; $('mapt').onclick = () => { this.page = (this.page + 1) % PAGES.length; this.drawBig(); }; this.base = null; this.r = $('radar').getContext('2d'); this.big = $('map'); this.last = {}; this.bt = 0;
+  constructor(g) { this.g = g; this.page = 0; $('mapt').onclick = () => { this.page = (this.page + 1) % last(); this.drawBig(); }; this.base = null; this.r = $('radar').getContext('2d'); this.big = $('map'); this.last = {}; this.bt = 0;
     this.big.addEventListener('click', e => { const b = this.big.getBoundingClientRect(), x = ((e.clientX - b.left) / b.width * S - S / 2) / K / (PAGES[this.page][3] || 1) + PAGES[this.page][1], z = ((e.clientY - b.top) / b.height * S - S / 2) / K / (PAGES[this.page][3] || 1) + PAGES[this.page][2], w = g.way; g.way = w && Math.hypot(w[0] - x, w[1] - z) < 22 ? null : [x, z]; g.route(); this.drawBig(); }); }
-  pageAt(x, z) { return z < -1130 && x < 500 ? 5 : x < -430 ? 4 : x > 400 ? z < -330 ? 3 : 2 : z < -306 ? 1 : 0; }
+  pageAt(x, z) { return z > 600 && open.on ? 6 : z < -1130 && x < 500 ? 5 : x < -430 ? 4 : x > 400 ? z < -330 ? 3 : 2 : z < -306 ? 1 : 0; }
   set(id, v) { if (this.last[id] !== v) { this.last[id] = v; $(id).textContent = v; } }
   say(who, text) { const k = who ? who + text : ''; if (this.last.say === k) return; this.last.say = k; $('talk').hidden = !who; if (who) { $('who').textContent = nm(who); $('line').textContent = nm(text); } }
   pageName(x, z) { return PAGES[this.pageAt(x, z)][0]; }
@@ -49,9 +50,9 @@ export class UI {
     const cs = Math.cos(a), sn = Math.sin(a); this.icons(g, (x, zz, col, t, goal) => { let dx = (x - p.x) * K * z, dy = (zz - p.z) * K * z, X = dx * cs - dy * sn, Y = dx * sn + dy * cs + 26; const far = Math.max(Math.abs(X), Math.abs(Y)); if (far > 98) { if (!goal && t !== '話') return; X *= 98 / far; Y *= 98 / far; } c.fillStyle = col; c.strokeStyle = '#17323a'; c.lineWidth = 2.5; c.beginPath(); c.arc(W / 2 + X, W / 2 + Y, t ? 11 : 8, 0, 7); c.fill(); c.stroke(); if (t) { c.fillStyle = '#17323a'; c.font = 'bold 13px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, W / 2 + X, W / 2 + Y + 1); } });
     c.save(); c.translate(W / 2, W / 2 + 26); c.rotate(a + Math.PI - p.h); this.me(c); c.restore();
   }
-  sand(c, z) { if (z > -900) return; const s = this.duneMap ||= this.g.dune.chart(); c.drawImage(s, mx(SAND.x0), mz(SAND.z0), (SAND.x1 - SAND.x0) * K, (SAND.z1 - SAND.z0) * K); c.fillStyle = '#8b7c6a'; c.fillRect(mx(-67), mz(-1352), 14 * K, 305 * K); }
+  sand(c, z) { if (z > 500 && open.on) { const s = this.skyMap ||= this.g.amano.chart(), w = 440 * K; c.fillStyle = '#7fb4cc'; c.fillRect(mx(SKY.x) - w, mz(SKY.z) - w, w * 2, w * 2); return c.drawImage(s, mx(SKY.x) - w / 2, mz(SKY.z) - w / 2, w, w); } if (z > -900) return; const s = this.duneMap ||= this.g.dune.chart(); c.drawImage(s, mx(SAND.x0), mz(SAND.z0), (SAND.x1 - SAND.x0) * K, (SAND.z1 - SAND.z0) * K); c.fillStyle = '#8b7c6a'; c.fillRect(mx(-67), mz(-1352), 14 * K, 305 * K); }
   me(c) { c.fillStyle = '#fff'; c.strokeStyle = '#17323a'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, -13); c.lineTo(9, 10); c.lineTo(0, 5); c.lineTo(-9, 10); c.closePath(); c.stroke(); c.fill(); }
-  drawBig() { this.base ||= drawBase(); const g = this.g, c = this.big.getContext('2d'), p = g.at(); const G = PAGES[this.page], sc = G[3] || 1; $('mapt').textContent = PAGES[(this.page + 1) % PAGES.length][0] + 'を見る'; c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#0f5f6b'; c.fillRect(0, 0, S, S); c.translate(S / 2, S / 2); c.scale(sc, sc); c.translate(-mx(G[1]), -mz(G[2])); c.drawImage(this.base, 0, 0); this.sand(c, G[2]); this.path(c, g, 6);
+  drawBig() { this.base ||= drawBase(); const g = this.g, c = this.big.getContext('2d'), p = g.at(); const G = PAGES[this.page], sc = G[3] || 1; $('mapt').textContent = PAGES[(this.page + 1) % last()][0] + 'を見る'; c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#0f5f6b'; c.fillRect(0, 0, S, S); c.translate(S / 2, S / 2); c.scale(sc, sc); c.translate(-mx(G[1]), -mz(G[2])); c.drawImage(this.base, 0, 0); this.sand(c, G[2]); this.path(c, g, 6);
     this.icons(g, (x, z, col, t, goal) => { c.fillStyle = col; c.strokeStyle = '#17323a'; c.lineWidth = 3; c.beginPath(); c.arc(mx(x), mz(z), t ? 17 : 11, 0, 7); c.fill(); c.stroke(); if (t) { c.fillStyle = '#17323a'; c.font = 'bold 20px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, mx(x), mz(z) + 1); } }); c.save(); c.translate(mx(p.x), mz(p.z)); c.rotate(Math.PI - p.h); c.scale(1.4, 1.4); this.me(c); c.restore(); }
 }
 export function gridPath(x, z, tx, tz) { // 道なりの案内線
