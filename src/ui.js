@@ -43,6 +43,7 @@ export class UI {
   radar(g) {
     if (g.ruin.radar(this.r, 220)) { const c = this.r; c.save(); c.translate(110, 136); c.rotate(g.camYaw - g.player.h); this.me(c); c.restore(); return; } if (g.cart.radar(this.r, 220)) { const c = this.r; c.save(); c.translate(110, 136); this.me(c); c.restore(); return; }
     if (g.old.radar(this.r, 220)) { const c = this.r; c.save(); c.translate(110, 136); c.rotate(g.camYaw - g.player.h); this.me(c); c.restore(); return; }
+    if (g.ehon.radar(this.r, 220, d => g.kuni?.marks(d))) { const c = this.r; c.save(); c.translate(110, 136); c.rotate(g.camYaw - g.player.h); this.me(c); c.restore(); return; }
     if (g.wreck.radar(this.r, 220)) { const c = this.r; c.save(); c.translate(110, 126); c.rotate(g.camYaw - g.player.h); this.me(c); c.restore(); return; }
     if (g.tv.radar(this.r, 220)) { const c = this.r; c.save(); c.translate(110, 126); c.rotate(g.camYaw - g.player.h); this.me(c); c.restore(); return; }
     this.base ||= drawBase(); const c = this.r, W = 220, p = g.at(), z = g.air ? .55 : p.car ? 1.05 : 1.5, a = g.camYaw - Math.PI; c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#0f5f6b'; c.fillRect(0, 0, W, W); c.save(); c.translate(W / 2, W / 2 + 26); c.rotate(a); c.scale(z, z); c.translate(-mx(p.x), -mz(p.z)); c.drawImage(this.base, 0, 0); this.sand(c, p.z);
