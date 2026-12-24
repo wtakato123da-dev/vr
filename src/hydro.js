@@ -15,7 +15,7 @@ export const COST = [0, 3, 6, 10, 15], FAME = [[0, '見習いヒーロー'], [60
 // 主人公の衣装。髪と顔と体つきは、いつものまま
 export const SUIT = { top: '#0f6fa6', sleeve: '#0f6fa6', bot: '#123c5c', lleg: '#e9fbff', vest: '#19a7c8', shoe: '#e9fbff', scarf: '#c9f7ff', sash: '#ffd23f', domino: '#0d6c9c', coat: '#0c4f78', bag: null, hat: null, shades: null, specs: null, skirt: null, robe: null, hood: null, shirt: null, tie: null, mask: null, mantle: null, collar: '#0c4f78' };
 export const PAINT = []; // 敵の技など、ほかの所が描き足すもの
-const COMBO = { tomo: ['湯けむり大花火', '#ffb43a'], tsumuji: ['竜巻の大波', '#9dffd0'], nabe: ['津波どんぶり返し', '#ffd23f'], tsuki: ['凍る月', '#cfe6ff'], hachi: ['おにぎり大漁波', '#ffffff'] };
+export const COMBO = { tomo: ['湯けむり大花火', '#ffb43a'], tsumuji: ['竜巻の大波', '#9dffd0'], nabe: ['津波どんぶり返し', '#ffd23f'], tsuki: ['凍る月', '#cfe6ff'], hachi: ['おにぎり大漁波', '#ffffff'] };
 export class Hydro {
   constructor(g, scene, io, low) { this.g = g; this.io = io; this.fx = new Aqua(scene, low); this.on = false; this.w = 100; this.ult = 0; this.shots = []; this.whirls = []; this.waves = []; this.cols = []; this.fires = []; this.marks = []; this.later = []; this.key = {}; this.t = 0; this.cool = this.wcd = this.run = this.sh = this.back = this.tf = 0; this.hopn = 0; this.lend = 0; this.hud = {}; }
   get s() { return this.g.save.hero ||= { fame: 0, drop: 0, lv: { shot: 1, shield: 1, surf: 1, whirl: 1, wave: 1 }, n: {} }; }
