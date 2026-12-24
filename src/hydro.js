@@ -1,4 +1,5 @@
 // 水の力: 変身、水弾、盾、波乗り、水柱、うず、大波。本編のあとの「ヒーロー編」で目覚める
+import { bare } from './clothes.js';
 import { clamp, lerp, heightAt, blocked, shoreDist, pushOut } from './world.js';
 import { angDiff, nm } from './actors.js';
 import { Aqua, WATER, DEEP, PALE } from './aqua.js';
@@ -30,7 +31,7 @@ export class Hydro {
   /* ---------- 変身 ---------- */
   toggle() { const g = this.g; if (g.state !== 'play') return; if (g.wing.on) return g.ui.toast('飛んでいるあいだは、もどれない'); if (!this.on && this.no) return g.ui.toast(this.no); this.set(!this.on); }
   set(v, quiet) { const g = this.g, p = g.player; if (this.on === !!v) return; this.on = !!v; this.sh = this.run = 0; this.surf = false; this.face = null; this.key = {}; if (v) { g.guns.equip(null, 1); this.w = Math.max(this.w, 60); } g.guns.dress(); document.body.classList.toggle('hero', this.on); if (quiet) return; if (v) { this.tf = .75; sfx('splash'); sfx('rush'); this.io.jolt(.18); this.cols.push({ x: p.x, z: p.z, y: p.y, t: 0, len: .8, r: 1.1, h: 3.4, me: 1 }); this.fx.spray(p.x, p.y + .3, p.z, { n: 46, s: 4, up: 7, w: 1.2, r: .08 }); if (!this.told) { this.told = 1; g.ui.toast(nm('変身 ── アオナミ!')); } } else { sfx('splash'); this.fx.spray(p.x, p.y + 1, p.z, { n: 22, s: 2, up: 1.5, w: .8 }); } }
-  suit(L) { if (this.on && !this.mute) Object.assign(L, SUIT); }
+  suit(L) { if (this.on && !this.mute) Object.assign(bare(L), SUIT); }
   /* ---------- 力の出し入れ ---------- */
   pay(v) { if (this.w < v) { if (!(this.dry > this.g.time)) { this.dry = this.g.time + 3; this.g.ui.toast('水が足りない。少し待つか、水辺へ'); } return false; } this.w -= v; return true; }
   gain(d) { if (!this.on) return; const was = this.ult; this.ult = Math.min(100, this.ult + d * .17); if (was < 100 && this.ult >= 100) { sfx('reach'); this.g.ui.toast(document.body.classList.contains('touch') ? '力が満ちた! 赤い「大波」を押そう' : '力が満ちた! R で大波'); } }

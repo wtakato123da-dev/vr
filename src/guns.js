@@ -1,4 +1,5 @@
 // 銃: 持ち替え、構え、弾の行き先、撃ち返してくる相手、身につける品
+import { bare, HEADK } from './clothes.js';
 import * as T from '../vendor/three.module.min.js';
 import { Builder, clamp, lerp, heightAt, near, blocked, pushOut, shoreDist } from './world.js';
 import { LOOKS, angDiff, knock, scare } from './actors.js';
@@ -91,7 +92,7 @@ export class Guns {
   give(k) { const b = this.bag; if (GUNS[k]) { if (b.own.includes(k)) return false; b.own.push(k); } else { if (b.wear.includes(k)) return false; b.wear.push(k); b.on.push(k); this.dress(); } this.g.store(); return true; }
   wearName(k) { return (GUNS[k] || WEAR[k]).name; }
   reward(k, wait = 4200) { if (!this.give(k)) return; const w = GUNS[k] || WEAR[k]; setTimeout(() => { this.g.ui.banner(w.name, `特別報酬 ・ ${w.does || w.kind}`); sfx('rush'); }, wait); }
-  dress() { this.g.mirror?.base(); const L = LOOKS.player, h = k => this.has(k); L.vest = h('vest') ? '#2f3a48' : null; if (h('shades')) L.shades = '#15181d'; if (h('scarf')) L.scarf = '#e2452c'; if (h('bear')) L.ears = '#4a3226'; if (h('kaze')) L.shoe = '#ffcf3a'; if (h('crown')) { L.crown = '#ffcf3a'; L.hat = L.ears = null; } if (this.g.disguise) Object.assign(L, this.g.disguise); this.g.hydro?.suit(L); this.g.ken?.suit(L); }
+  dress() { this.g.mirror?.base(); const L = LOOKS.player, h = k => this.has(k); if (h('vest')) L.vest = '#2f3a48'; if (h('shades')) L.shades = '#15181d'; if (h('scarf')) L.scarf = '#e2452c'; if (h('bear')) L.ears = '#4a3226'; if (h('kaze')) L.shoe = '#ffcf3a'; if (h('crown')) { L.crown = '#ffcf3a'; L.hat = L.ears = null; for (const k of HEADK) L[k] = null; } if (this.g.disguise) Object.assign(bare(L), this.g.disguise); this.g.hydro?.suit(L); this.g.ken?.suit(L); }
   equip(k, quiet) { this.eq = k; this.aiming = false; this.rel = 0; this.zoom = 0; this.cd = .15; if (k) this.ammo[k] ??= this.cap(k); if (!quiet) { sfx('ui'); this.g.ui.toast(k ? `${GUNS[k].kind}「${GUNS[k].name}」` : '素手'); } }
   cycle(d = 1) { const g = this.g; if (g.state !== 'play') return; const L = [...(g.perch || this.stage?.keep ? [] : [null]), ...this.list().filter(k => !this.only || this.only.includes(k))]; if (!this.list().length) return g.ui.toast('銃はまだない。東の海辺の射撃場へ行こう'); if (!L.length) return; this.equip(L[(L.indexOf(this.eq) + d + L.length) % L.length]); }
   aim(v) { if (!this.armed || this.g.player.car) { this.aiming = false; return; } this.aiming = v ?? !this.aiming; if (!this.aiming) this.zoom = 0; }

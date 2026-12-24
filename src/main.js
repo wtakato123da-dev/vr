@@ -24,6 +24,7 @@ import { War } from './war.js';
 import { OldTown } from './oldtown.js';
 import { Ehon, EX, inEhon, placeAt } from './ehon.js';
 import { Tune, effect, RIMS } from './tune.js';
+import { iro } from './iro.js';
 import { Fight } from './fight.js';
 import { Arena } from './arena.js';
 import { Gym, body, TRACK } from './gym.js';
@@ -178,7 +179,7 @@ const goHome = f => { if (ehon.in) { mamono.clear(); ken.reset(); } tv.abort(); 
 document.addEventListener('visibilitychange', () => { if (document.hidden) { arcade.quit(); if (g.state === 'arms') range.close(); if (g.state === 'play') pause(); else if (g.state !== 'title') g.store(); suspend(true); } else if (g.state !== 'pause') suspend(false); });
 // Android アプリの「戻る」: 地図を閉じる → メニュー → アプリを閉じる
 window.appBack = () => { const r = back(); console.info('shiodoki:back=' + g.state); return r; };
-const back = () => { if (g.state === 'cine') cine.skip(); else if (g.state === 'film') cine.close(); else if (g.state === 'game') arcade.quit(); else if (g.state === 'music') music(false); else if (g.state === 'arms') range.close(); else if (g.state === 'gym') gym.close(); else if (g.state === 'cup') arena.back(); else if (g.state === 'bout') bout.quit(); else if (g.state === 'map') openMap(); else if (g.state === 'garage') tune.close(); else if (g.state === 'dress') mirror.close(); else if (g.state === 'home') home.close(); else if (g.state === 'hall') hall.back(); else if (g.state === 'folk') folk.shut(); else if (g.state === 'tv' || g.state === 'quiz') tv.back(); else if (g.state === 'chat') $('chatL').lastElementChild?.click(); else if (g.state === 'play') pause(); else if (g.state !== 'out' && g.state !== 'door') { if (g.state === 'pause') g.store(); return 'exit'; } return ''; };
+const back = () => { if (iro.now) iro.now.back(); else if (g.state === 'cine') cine.skip(); else if (g.state === 'film') cine.close(); else if (g.state === 'game') arcade.quit(); else if (g.state === 'music') music(false); else if (g.state === 'arms') range.close(); else if (g.state === 'gym') gym.close(); else if (g.state === 'cup') arena.back(); else if (g.state === 'bout') bout.quit(); else if (g.state === 'map') openMap(); else if (g.state === 'garage') tune.close(); else if (g.state === 'dress') mirror.close(); else if (g.state === 'home') home.close(); else if (g.state === 'hall') hall.back(); else if (g.state === 'folk') folk.shut(); else if (g.state === 'tv' || g.state === 'quiz') tv.back(); else if (g.state === 'chat') $('chatL').lastElementChild?.click(); else if (g.state === 'play') pause(); else if (g.state !== 'out' && g.state !== 'door') { if (g.state === 'pause') g.store(); return 'exit'; } return ''; };
 const buzz = ms => { if (touch) try { navigator.vibrate?.(ms); } catch {} };
 
 /* ---------- 乗り降りと行動 ---------- */
