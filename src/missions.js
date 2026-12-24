@@ -12,6 +12,7 @@ import './skytale.js';
 import './dunetale.js';
 import './herotale.js';
 import './amatale.js';
+import { JOBS as WORDS } from './kotoba.js';
 import { DOOR, SHAFT, SALT } from './dune.js';
 import { SLUICES } from './villains.js';
 import { via, at as sky, SKY } from './amano.js';
@@ -313,12 +314,15 @@ SIDES.push(
     cine('in1'), scene(23.2, -31, 5, NORTH, { with: ['tomo', 'tsumuji', 'nabe', 'tsuki'], f: g => { g.amano.mood = 1; } }), { t: 'hero', kind: 'rain', at: [-33, 2], r: 17, n: 20, lim: 6, text: '黒いしずくを、街に落ちる前に撃つ' }, cine('io'), { t: 'do', cp: 1, f: g => { g.setHour(23.7); put(g, PIER.x, 398, 0); g.hydro.lend = 1; g.hydro.set(1, 1); g.amano.mood = 1; g.skylife.rise(1); } }, { t: 'hero', kind: 'lift' },
     { t: 'go', x: spot('room', 4, -24).x, z: spot('room', 4, -24).z, r: 9, foot: 1, text: '鏡の海をわたり、西の「凪の岬」へ' }, cine('ip'), scene(0.2, SKY.x - 62, SKY.z + 8, 0, { y: 160, full: 1, f: g => { g.amano.mood = 1; foe('oyodomi', SKY.x - 62, SKY.z + 22, Math.PI, { y: 160 })(g); } }), { t: 'beat', mercy: 'oyodomi', text: '「さよなら」を、ぜんぶ受けとめる' },
     { t: 'do', f: g => { g.amano.mood = 0; } }, cine('iq'), cine('ir'), cine('is'), prize(150, 20), { t: 'do', f: g => { put(g, ...sky('stage', 0, -30), 0, 160); g.setHour(18.4); } }, say('ナギ', '(さて。…つぎの出前、行きますか!)')] },
+  /* ことばの出前 (kotoba.js) */
+  ...WORDS.map(w => ({ id: w.id, once: 1, sub: 'ことばの出前', name: `ことばの出前 ${'一二三四五六七八'[w.n]}　${w.item}`, at: spot('lost', 6, 14), after: w.after, and: w.id === 'w7' ? 'h12' : 0, pay: 3000 + w.n * 500, l: '届', free: 1, wear: w.id === 'w8' ? ['nagagutsu', '黄色い長ぐつ'] : undefined, steps: [
+    say(...w.talk), { t: 'go', x: w.at[0], z: w.at[1], r: 5, foot: 1, y: w.at[2], text: w.text }, cine(w.id), prize(w.id === 'w8' ? 30 : 8, w.id === 'w8' ? 5 : 1), ...(w.id === 'w7' ? [say('オキザリ', '「また くる」。…うん。…くまきちと、まってる。')] : [])] })),
   { id: 'hx', name: '黒幕座、再演', at: { x: -74, z: 122 }, after: 'h6', pay: 4500, l: '幕', steps: [
     { t: 'ask', fate: 1, who: 'カガリ', job: '大道芸人 (元・黒幕座の花形)', look: CAST.kagari.look, text: '「今夜は、だれも燃やさねえ、けがもさせねえ、本物の芝居だ。…相手役、だれがいい?」', opts: [['火吹きのカガリ', 'kagari'], ['からくり師ネジマキ', 'nejimaki'], ['夢売りウツツ', 'utsutsu'], ['氷の座頭コゴエ', 'kogoe'], ['大ぜんまい', 'daizen'], ['ヨドミの影', 'yodomi']], more: g => g.save.side?.h12 ? [['オキザリ', 'okizari'], ['カゲナミ', 'kagenami'], ['作者トバリ', 'tobari']] : [] },
     { t: 'do', f: g => { put(g, -31, 7, NORTH); g.hydro.lend = 1; g.hydro.set(1, 1); g.kuro.boss(g, g.story.fate, -31, -5, 0); } }, { t: 'beat', text: '舞台の上で、本気の勝負' }, prize(15, 2, g => g.trophy.set('hre', g.story.fate)), say('カガリ', '拍手、聞こえるか? …ああ。いい音だな、拍手ってのは。')] });
 export class Story {
   static sides = SIDES;
-  get sides() { const m = this.g.save.mission || 0, L = SIDES.filter(s => (!s.need || m >= s.need) && (!s.after || this.g.save.side?.[s.after]) && !(s.once && this.g.save.side?.[s.id])); if (m > MISSIONS.indexOf(LAST) && m < MISSIONS.length) L.push(AGAIN); return L; }
+  get sides() { const m = this.g.save.mission || 0, L = SIDES.filter(s => (!s.need || m >= s.need) && (!s.after || this.g.save.side?.[s.after]) && (!s.and || this.g.save.side?.[s.and]) && !(s.once && this.g.save.side?.[s.id])); if (m > MISSIONS.indexOf(LAST) && m < MISSIONS.length) L.push(AGAIN); return L; }
   constructor(g) { this.g = g; this.i = g.save.mission || 0; this.cur = null; this.step = null; this.lines = []; this.lineT = 0; this.streak = 0; this.cool = 0; const f = g.save.film ||= {}, see = M => M.steps.forEach(s => { if (s.t === 'cine' && (!s.end || (g.save.ends || { [g.save.end]: 1 })[s.end])) f[s.id] = 1; }); MISSIONS.slice(0, this.i).forEach(see); SIDES.filter(s => g.save.side?.[s.id]).forEach(see); } // 前の版で終えた話の場面も、名場面から見られる
   get main() { return MISSIONS[this.i] || AGAIN; } // 完結したあとは、終章をもう一度遊べる
   get markers() { // 地図と世界に出す目印
