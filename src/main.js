@@ -346,7 +346,7 @@ function draw(dt) {
   guide.frame(cam); cockpit.rear(renderer, cam, ratio > .9 ? 3 : ratio > .6 ? 4 : 6); renderer.render(scene, cam); if (g.shot && g.shot.t > 1.1 && !g.shot.done && g.state === 'play') folk.keep(renderer.domElement);
 }
 // 場所の名前 (地面の上)
-g.areaAt = (x, z, y = 60) => skyName(x, z, y) || z < -1060 && duneName(x, z) || (inRegion(x, z) ? placeName(x, z, y) : campName(x, z) || placeOf(x, z) || alpName(x, z, y) || (shoreDist(x, z) > 60 ? '潮時の沖' : districtAt(x, z)));
+g.areaAt = (x, z, y = 60) => inEhon(x) && `アルトコロ王国 ${ehonAt(x - EX, z, y)}` || skyName(x, z, y) || z < -1060 && duneName(x, z) || (inRegion(x, z) ? placeName(x, z, y) : campName(x, z) || placeOf(x, z) || alpName(x, z, y) || (shoreDist(x, z) > 60 ? '潮時の沖' : districtAt(x, z)));
 // メニューに載せる写真: 人と車だけを層 5 に写し、横に置いたレンズで撮る。最後に、もとの景色を描き直す
 const LENS = new T.PerspectiveCamera(30, 1, .1, 200), PAPER = new T.Color('#2c6470'), show5 = o => o?.traverse(q => q.layers.enable(5)); LENS.layers.set(5);
 g.shots = L => {
