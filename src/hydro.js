@@ -24,7 +24,7 @@ export class Hydro {
   lv(k) { return this.g.save.hero?.lv?.[k] || 1; } val(k) { return ARTS[k].v[this.lv(k) - 1]; }
   get rank() { const f = this.g.save.hero?.fame || 0; return FAME.filter(q => f >= q[0]).length - 1; }
   // 変身できないときは、その理由
-  get no() { const g = this.g; if (!this.own) return 'まだ力に目覚めていない'; if (g.old.in || g.ruin.in || g.cart.in) return 'ここでは、水が答えてくれない'; if (g.guns.stage || g.perch) return 'いまは、銃の仕事の途中だ'; if (g.tv.show || g.arena.live) return '試合や番組では、力は使わない'; if (g.sport) return '遊んでいるあいだは、変身しない'; if (g.air || g.ride) return '降りてから変身しよう'; return ''; }
+  get no() { const g = this.g; if (!this.own) return 'まだ力に目覚めていない'; if (g.old.in || g.ruin.in || g.cart.in || g.ehon?.in) return 'ここでは、水が答えてくれない'; if (g.guns.stage || g.perch) return 'いまは、銃の仕事の途中だ'; if (g.tv.show || g.arena.live) return '試合や番組では、力は使わない'; if (g.sport) return '遊んでいるあいだは、変身しない'; if (g.air || g.ride) return '降りてから変身しよう'; return ''; }
   get live() { const g = this.g; return this.on && g.state === 'play' && !g.player.car && !g.inside && !g.air && !g.sport && !g.ride && !g.perch; }
   get wet() { const p = this.g.player; return p.swim || this.g.tide - heightAt(p.x, p.z, p.y) > .1 || this.rain || shoreDist(p.x, p.z) > 0 || p.x > 8 && p.x < 64 && p.z > -300; }
   /* ---------- 変身 ---------- */
@@ -116,7 +116,7 @@ export class Hydro {
       for (const f of PAINT) f(g, A, t); if (!g.cine.on) g.skylife.draw(dt); }
     A.end(dt, t, night, null, !show); this.gui(); }
   // 画面の表示: 水の量、大波のたまり具合、ボタン
-  gui() { const H = this.hud, g = this.g, L = this.live, set = (k, v, f) => { if (H[k] !== v) { H[k] = v; f(v); } }; set('own', this.own && !g.inside && !g.air && !g.sport && !g.ride && g.state === 'play', v => $('tHero').hidden = !v); set('lab', this.on ? 'もどる' : '変身', v => $('tHero').textContent = v); set('on', L, v => { $('aqua').hidden = !v; $('charge').hidden = v; $('tSh').hidden = !v; document.body.classList.toggle('hv', v); }); if (!L) { set('fly', false, v => this.label(v)); return; } set('fly', !!g.wing.on, v => this.label(v)); set('w', Math.round(this.w), v => $('aqW').style.width = v + '%'); set('u', Math.round(this.ult), v => { $('aqU').style.width = v + '%'; $('tGun').style.setProperty('--u', v + '%'); $('tGun').classList.toggle('full', v >= 100); }); set('low', this.w < 18, v => $('aqua').classList.toggle('low', v)); }
+  gui() { if (this.g.ken?.ui) return; const H = this.hud, g = this.g, L = this.live, set = (k, v, f) => { if (H[k] !== v) { H[k] = v; f(v); } }; set('own', this.own && !g.ehon?.in && !g.inside && !g.air && !g.sport && !g.ride && g.state === 'play', v => $('tHero').hidden = !v); set('lab', this.on ? 'もどる' : '変身', v => $('tHero').textContent = v); set('on', L, v => { $('aqua').hidden = !v; $('charge').hidden = v; $('tSh').hidden = !v; document.body.classList.toggle('hv', v); }); if (!L) { set('fly', false, v => this.label(v)); return; } set('fly', !!g.wing.on, v => this.label(v)); set('w', Math.round(this.w), v => $('aqW').style.width = v + '%'); set('u', Math.round(this.ult), v => { $('aqU').style.width = v + '%'; $('tGun').style.setProperty('--u', v + '%'); $('tGun').classList.toggle('full', v >= 100); }); set('low', this.w < 18, v => $('aqua').classList.toggle('low', v)); }
   label(v) { $('tJump').innerHTML = v ? '昇る' : '跳ぶ<br>滑る'; $('tAct').innerHTML = v ? '降りる' : '乗降<br>話す'; }
   // 仕事が終わったとき、置いたものを片づける
   clear() { this.shots.length = this.whirls.length = this.waves.length = this.fires.length = this.marks.length = this.later.length = this.cols.length = 0; this.rain = 0; this.fx.clear(); }
