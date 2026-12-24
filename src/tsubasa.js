@@ -22,6 +22,8 @@ const V = new T.Vector3(), M1 = new T.Matrix4(), M2 = new T.Matrix4(), Q1 = new 
 export class Tsubasa {
   constructor(g, io) { this.g = g; this.io = io; this.on = 0; this.f = 0; this.t = 0; this.held = 0; this.lend = 0; this.dn = 0; this.vx = this.vz = 0; this.fl = 0; this.bank = 0; this.rush = 0; this.dive = null; this.run = null; this.oku = null; this.cast = null; this.host = { x: HOST[0], z: HOST[1], y: 0, h: .6, h0: .6, look: CAST.tsumuji.look, v: 0, ph: 0, ph2: 2, pose: '', face: 2, scale: 1 }; PAINT.push((g, A, t) => this.paint(A, t)); }
   get own() { const s = this.g.save; return !!(this.lend || s.side?.f1 && s.hero?.on); }
+  // 波乗りの輪くぐりと、水の柱に乗っているあいだは、ひらかない
+  get shut() { const s = this.g.skylife; return !!(s.run || s.lift); }
   get lv() { return this.g.hydro.lv('wing'); }
   get sea() { const p = this.g.player; return !inSky(p.x, p.z, p.y) && this.g.tide - heightAt(p.x, p.z, p.y) > .3; }
   get boss() { const p = this.g.player; return this.g.fight.foes().some(q => q.vil && !q.ko && H(q.x - p.x, q.z - p.z) < 55); }
@@ -29,7 +31,7 @@ export class Tsubasa {
   get rate() { const p = this.g.player; if (inSky(p.x, p.z, p.y)) return 22; const use = 100 / ARTS.wing.v[this.lv - 1] * (this.dive ? .4 : this.fast > .25 ? 1 : .55) * (this.boss ? 2 : 1); return this.g.hydro.rain ? -use * .4 : this.sea && p.y - this.g.tide < 10 ? 20 : -use; }
   /* ---------- ひらく、とじる ---------- */
   // 空中で「跳ぶ」を押しつづけると、ひらく
-  hop(p, jump, onG, dt) { const h = this.g.hydro; if (onG || !jump || p.climb || p.swim || p.downT > 0 || !this.own) { this.held = 0; return; } if ((this.held += dt) < .36 || h.w < 8) return; this.open(p); }
+  hop(p, jump, onG, dt) { const h = this.g.hydro; if (onG || !jump || p.climb || p.swim || p.downT > 0 || !this.own || this.shut) { this.held = 0; return; } if ((this.held += dt) < .36 || h.w < 8) return; this.open(p); }
   open(p = this.g.player) { const g = this.g, h = g.hydro; if (this.on) return; this.on = 1; this.t = this.held = this.dn = this.rush = 0; this.dive = null; this.fast = 0; this.vx = p.vx || 0; this.vz = p.vz || 0; this.dir = p.h; p.vy = Math.max(p.vy, 6.5); p.act = null; h.surf = false; h.run = 0; sfx('splash'); sfx('rush', .7); sfx('whoosh', .6); this.io.jolt(.14); this.fl = 0; h.fx.spray(p.x, p.y + 1.2, p.z, { n: 50, s: 6, up: 4, w: 1.6, r: .07 }); if (this.lv > 4 && h.area(p.x, p.z, 5.5, 30, p.h, 1)) h.fx.prop({ k: 'ring', x: p.x, y: p.y + .2, z: p.z, s: [5.5, 1, 5.5], c: '#bff6ff', grow: .2, life: .45, o: { u: .5 } });
     if (!g.save.fly) { g.save.fly = 1; const c = document.body.classList.contains('touch'); g.ui.toast(c ? '「昇る」で上へ、「降りる」で下へ。見上げて進んでも昇れる' : 'Space で上へ、E で下へ。見上げて進んでも昇れる'); } }
   close(land) { const g = this.g, p = g.player, h = g.hydro; if (!this.on) return; this.on = 0; this.dive = null; this.dn = 0; p.roll = 0; p.mh = null; const v = H(this.vx, this.vz); p.v = v; if (v > 1) p.h = this.dir; if (land) { if (v > 9) h.run = .8; sfx('land', .3); h.fx.spray(p.x, p.y + .2, p.z, { n: 22, s: 4, up: 2.4 }); h.fx.prop({ k: 'ring', x: p.x, y: p.y + .1, z: p.z, s: [2.6, 1, 2.6], c: '#dffaff', grow: .2, life: .4, o: { u: .4 } }); } }
@@ -61,7 +63,7 @@ export class Tsubasa {
     this.vx *= .25; this.vz *= .25; p.vy = 9.5; this.t = 0; return true; }
   /* ---------- 毎こま ---------- */
   step(dt) {
-    const g = this.g, p = g.player, h = g.hydro; if (this.on && (!h.live || g.cine.on)) this.close(); if (!this.on) this.fast = 0; this.f = ease(this.f, this.on, this.on ? 7 : 9, dt); if (this.f < .02 && !this.on) this.f = 0; this.host.ph2 += dt; if (this.run) this.lap(dt); if (h.marks.some(m => m.fly)) this.flock(dt); if (this.oku) this.reign(dt); }
+    const g = this.g, p = g.player, h = g.hydro; if (this.on && (!h.live || g.cine.on || this.shut)) this.close(); if (!this.on) this.fast = 0; this.f = ease(this.f, this.on, this.on ? 7 : 9, dt); if (this.f < .02 && !this.on) this.f = 0; this.host.ph2 += dt; if (this.run) this.lap(dt); if (h.marks.some(m => m.fly)) this.flock(dt); if (this.oku) this.reign(dt); }
   /* ---------- 空の輪くぐり ---------- */
   prompt(p) { const g = this.g; if (!g.save.side?.f1 || g.story.cur || this.run || p.car || H(p.x - HOST[0], p.z - HOST[1]) > 2.6 || p.y > 5) return null; return ['ツムジと空あそび', () => this.menu()]; }
   menu() { const g = this.g, s = g.save.wing ||= {}, q = this.host, L = Object.entries(COURSES).map(([k, c]) => [`${c.n}${s[k] ? ` ── ${s[k].toFixed(1)}秒 ${'金銀銅'[c.m.findIndex(v => s[k] <= v)] || ''}` : ''}`, k]); q.h = Math.atan2(g.player.x - q.x, g.player.z - q.z); g.folk.chat({ crew: 1, look: q.look, f: { name: 'ツムジ', job: '風のヒーロー', o: {}, age: 24 } }, '「風より速いって、うわさじゃん? どの空で、ためす?」', [...L, ['きょうは、やめておく', 0]], v => { if (v) this.io.through(() => this.race(v)); }); }
