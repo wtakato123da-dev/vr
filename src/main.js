@@ -7,7 +7,7 @@ import { Arcade } from './arcade.js';
 import { buildPark } from './park.js';
 import { duneName, wayNorth, inSand, grip as sandGrip } from './dune.js';
 import { buildDune } from './oasis.js';
-import { SkySea, inSky, skyName } from './amano.js';
+import { SkySea, inSky, skyName, open, SKY, UP, DOWN } from './amano.js';
 import { SkyLife } from './skylife.js';
 import { Ryu } from './ryu.js';
 import './kuromaku2.js';
@@ -90,7 +90,7 @@ g.setHour = h => { g.hour = h; g.tide = tideOf(h); };
 g.vehicle = (type, x, z, h, o = {}) => { const q = g.gangCar; if (q && !q.gone && q.flee && Math.hypot(q.x - x, q.z - z) < 6) { x -= Math.sin(q.h) * 8; z -= Math.cos(q.h) * 8; } for (const c of [...g.cars]) if (c !== player.car && !(c === q && c.flee) && Math.hypot(c.x - x, c.z - z) < 5) fleet.remove(c); return fleet.spawn(type, x, z, h, 'parked', { keep: 1, ...o }); };
 g.bossFlee = () => { const c = g.gangCar, b = g.boss; g.peds = g.peds.filter(p => p !== b); if (!c || c.gone || c === player.car || c.hp < 50) g.gangCar = g.vehicle('sedan', 270, 157, Math.PI / 2, { col: '#15171c' }); Object.assign(g.gangCar, { mode: 'rival', keep: 1, flee: 1, sp: .6, k: 0, goal: null, crew: 0, hp: 100 }); if (!player.car) { const v = g.vehicle('sport', player.x + Math.cos(g.camYaw) * 4, player.z - Math.sin(g.camYaw) * 4, Math.PI, { col: '#17a2a8' }); if (v) ui.toast('そばの車で追いかけろ!'); } };
 g.bossOut = () => { const c = g.gangCar; c.mode = 'loose'; c.flee = 0; c.t = 0; c.hp = Math.max(20, c.hp); c.ctl = { throttle: 0, steer: 0, hand: 1 }; c.vx *= .2; c.vz *= .2; const s = heightAt(c.x + Math.cos(c.h) * 2, c.z - Math.sin(c.h) * 2, c.y) < c.y - 1 ? -1 : 1; g.boss = g.fight.add('boss', c.x + Math.cos(c.h) * 2 * s, c.z - Math.sin(c.h) * 2 * s, c.h, { mode: 'brawl' }); };
-g.route = () => { const m = story.markers.find(m => m.goal), n = !m && !g.way && g.guide?.next, t = m ? [m.x, m.z] : g.way || (n ? [n.x, n.z] : null); const p = g.at(); g.path = !t || old.in ? null : g.air ? [[p.x, p.z], t] : wayNorth(p.x, p.z, ...t, (q, r, s, u) => wayWest(q, r, s, u, (a, b, c, d) => wayOver(a, b, c, d, wayTo))); };
+g.route = () => { const m = story.markers.find(m => m.goal), n = !m && !g.way && g.guide?.next, t = m ? [m.x, m.z] : g.way || (n ? [n.x, n.z] : null); const p = g.at(), sky = skylife.here, up = t && open.on && Math.hypot(t[0] - SKY.x, t[1] - SKY.z) < SKY.r; g.path = !t || old.in ? null : g.air || sky ? [[p.x, p.z], sky && !up ? DOWN : t] : wayNorth(p.x, p.z, ...(up ? UP : t), (q, r, s, u) => wayWest(q, r, s, u, (a, b, c, d) => wayOver(a, b, c, d, wayTo))); };
 
 /* ---------- 粒子と目印 ---------- */
 const PN = 260, parts = [], pm = new T.InstancedMesh(new T.IcosahedronGeometry(1, 1), new T.MeshLambertMaterial({ transparent: true, opacity: .62, depthWrite: false }), PN); pm.frustumCulled = false; scene.add(pm);
@@ -243,7 +243,7 @@ function walk(dt, u) {
   // 岸壁をよじ登る
   if (!p.climb) { const fx = Math.sin(p.h), fz = Math.cos(p.h), t = heightAt(p.x + fx * .9, p.z + fz * .9, p.y) - p.y; if (u.jump && t > .65 && t < 5) p.climb = { y: p.y + t + .1, x: fx, z: fz }; }
   if (p.climb) { p.y += 5.2 * dt; p.vy = 0; p.pose = 'air'; if (p.y >= p.climb.y) { p.x += p.climb.x * .95; p.z += p.climb.z * .95; p.climb = null; } return; }
-  const f = heightAt(p.x, p.z, p.y), fl = p.swim ? Math.max(f, g.tide - 1.25) : hydro.surf ? Math.max(f, g.tide + .04) : f, onG = p.y <= fl + .06; if (onG && u.jump && !p.jumped && !p.swim && p.downT <= 0) { p.vy = guns.has('kaze') || hydro.surf ? 8.8 : 6.4; p.jumped = true; } hydro.hop(p, !!u.jump, onG, dt); if (!u.jump) p.jumped = false; p.vy -= 18 * dt; if (p.vy < -2.6 && !p.swim && mirror.o.top === 'hagoromo') p.vy = -2.6; p.y += p.vy * dt; if (p.y < fl) { if (p.vy < -13 && !guns.has('kaze') && !hydro.on) { hurt((-p.vy - 12) * 5); } p.y = fl; p.vy = 0; } else if (p.vy < 0 && p.y - fl < .3 && onG) p.y = fl;
+  const f = heightAt(p.x, p.z, p.y), fl = p.swim ? Math.max(f, g.tide - 1.25) : hydro.surf ? Math.max(f, g.tide + .04) : f, onG = p.y <= fl + .06; if (onG && u.jump && !p.jumped && !p.swim && p.downT <= 0) { p.vy = guns.has('kaze') || hydro.surf ? 8.8 : 6.4; p.jumped = true; } hydro.hop(p, !!u.jump, onG, dt); if (!u.jump) p.jumped = false; p.vy -= 18 * dt; if (p.vy < -2.6 && !p.swim && /^(hagoromo|amaori)$/.test(mirror.o.top)) p.vy = -2.6; p.y += p.vy * dt; if (p.y < fl) { if (p.vy < -13 && !guns.has('kaze') && !hydro.on) { hurt((-p.vy - 12) * 5); } p.y = fl; p.vy = 0; } else if (p.vy < 0 && p.y - fl < .3 && onG) p.y = fl;
   if (!p.wasSwim && p.swim) { sfx('splash'); for (let i = 0; i < 12; i++) puff(p.x, g.tide, p.z, { s: 5, up: 3, g: 9, r: .1, c: '#e8ffff' }); } p.wasSwim = p.swim; p.ph += (p.swim ? 5 : p.v * (p.v > 5.5 ? 1.75 : 2.2)) * dt; p.at = p.act ? p.act.t / p.act.m.len : 0; p.pose = g.shot ? 'wave' : hydro.tf > 0 && hydro.on ? 'raise' : p.swim ? 'swim' : p.act ? p.act.k : p.guardT > 0 ? 'stagger' : p.v < 1 && fight.hot > 0 ? 'fists' : hydro.up ? 'guard' : p.y > fl + .35 ? 'air' : p.aim > 0 ? 'aim' : hydro.surf ? 'board' : '';
 }
 // 電柱: 遅ければ止められ、速ければへし折って勢いを失う。端で当たると、当たった側へ車が振られる

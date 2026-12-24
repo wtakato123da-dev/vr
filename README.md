@@ -56,7 +56,8 @@ npm start        # http://localhost:8080 (Node.js だけで動く。インスト
 - `src/race.js` レースの十二コース、対戦・一騎打ち・杯・タイムアタック、道の読み上げ。`COURSES` に足すと増やせる
 - `src/ruin.js` 地下遺跡「潮の神殿」の八つの罠と石板 / `src/cart.js` 鉱山のトロッコ (追撃、四台レース、計時)
 - `src/war.js` 拠点の旗を取り返す紛争制圧、狙撃手カゲロウ、鉄砂砦、首領シャクドウ / `src/dunetale.js` 砂の章「乾いた海の心臓」の台本
-- `src/hydro.js` 本編のあとの水の力 (変身、五つの技と段、合わせ技、評判) / `src/aqua.js` 水の見た目 / `src/kuromaku.js` 仲間のヒーローと「黒幕座」のヴィラン / `src/patrol.js` 街の事件とヒーロー編の仕掛け / `src/herotale.js` ヒーロー編の台本
+- `src/hydro.js` 本編のあとの水の力 (変身、五つの技と段、合わせ技、評判) / `src/aqua.js` 水の見た目 / `src/kuromaku.js` 仲間のヒーローと「黒幕座」のヴィラン / `src/patrol.js` 街の事件とヒーロー編の仕掛け / `src/herotale.js` ヒーロー編の台本 (第1〜6話)
+- `src/amano.js` 空の上の海「天ノ海」の地形と建物 / `src/skylife.js` その行き来、住人、波乗り輪くぐり / `src/ryu.js` 水の竜アマリュウ / `src/kuromaku2.js` 後編のヴィラン / `src/amatale.js` ヒーロー編 後編の台本 (第7〜12話) / `src/kotoba.js` 「ことばの出前」八つの短い物語
 - `src/guide.js` 次の仕事と目的地の案内
 - `src/travel.js` ファストトラベルの行き先と移動
 - `src/tv.js` テレビ局の番組 (クイズ、大追跡、玉合戦、ランキング)、`src/tvset.js` 建物とセット、`src/quizbook.js` クイズの問題
