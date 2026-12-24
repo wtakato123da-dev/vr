@@ -20,7 +20,7 @@ export class Travel {
   constructor(g, io) { this.g = g; this.io = io; $('fast').onclick = () => this.show($('trav').hidden); }
   show(on) { $('trav').hidden = !on; $('map').hidden = $('mapt').hidden = $('maph').hidden = on; $('fast').textContent = on ? '地図にもどる' : 'ファストトラベル'; if (on) this.draw(); }
   // 行けないときは、その理由
-  get no() { const g = this.g, c = g.story.cur; if (g.tv.show) return '番組の途中は使えない'; if (g.arena.live) return '試合の途中は使えない'; if (g.level) return '警戒中は使えない。先に姿を隠そう'; if (g.old.in) return '海の道を歩いてもどると使える'; if (c && !c.pal && !c.free) return '仕事の途中は使えない'; if (g.air) return '着陸して、機体から降りると使える'; if (g.sport) return g.sport.kind === 'snow' ? '板を外すと使える' : '今していることを終えると使える'; if (g.ride || g.perch) return '降りると使える'; if (g.player.downT > 0) return '起き上がってから使える'; return ''; }
+  get no() { const g = this.g, c = g.story.cur; if (g.tv.show) return '番組の途中は使えない'; if (g.arena.live) return '試合の途中は使えない'; if (g.level) return '警戒中は使えない。先に姿を隠そう'; if (g.old.in) return '海の道を歩いてもどると使える'; if (g.ehon.in) return 'しおりの門から、潮時へもどると使える'; if (c && !c.pal && !c.free) return '仕事の途中は使えない'; if (g.air) return '着陸して、機体から降りると使える'; if (g.sport) return g.sport.kind === 'snow' ? '板を外すと使える' : '今していることを終えると使える'; if (g.ride || g.perch) return '降りると使える'; if (g.player.downT > 0) return '起き上がってから使える'; return ''; }
   // いま特別に出す行き先: デートの目的地か、次の仕事
   get now() { const g = this.g, s = g.story, S = s.step; if (s.cur?.free) return S?.t === 'go' ? [['届け先', S.x, S.z, S.y]] : []; if (s.cur) return s.cur.pal && S?.pos && !S.car && !g.inside ? [['お出かけの目的地', ...S.pos]] : []; const n = g.guide.target || g.guide.next; return n && !n.way ? [[n.name, n.x, n.z]] : []; }
   draw() {

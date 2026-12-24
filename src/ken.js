@@ -3,6 +3,7 @@ import * as T from '../vendor/three.module.min.js';
 import { clamp, lerp, heightAt, blocked, canvas, tex, FONT } from './world.js';
 import { angDiff, nm } from './actors.js';
 import { sfx } from './audio.js';
+import { deco } from './tenten.js';
 const $ = id => document.getElementById(id), S = Math.sin, K = Math.cos, R = Math.random, H = Math.hypot;
 export const SPELL = {
   fire: { name: 'ゴウゴウ', b: 'ゴウ<br>ゴウ', mp: 5, w: 0, c: '#ff8a3a', d: 'もえる音をぶつける。ねらった相手と、まわりにも当たる。紙の魔物によく効く' },
@@ -24,8 +25,10 @@ export class Words {
   add(q) { if (this.L.length > 44) this.L.shift(); q = { t: 0, life: .7, s: 1, up: 1.1, r: 0, c: '#fff', ...q }; this.L.push(q); return q; }
   num(n, x, y, z, c = '#fff', s = .5) { const t = String(Math.round(n)); this.add({ n: [...t], x: x + (R() - .5) * .5, y, z: z + (R() - .5) * .5, s, c, life: .75, up: 1.8 }); }
   render(dt, still) { let n = 0; const put = (x, y, z, r, w, h, a, cell, c, d = .3) => { if (n >= MAX) return; this.P.setXYZW(n, x, y, z, r); this.S.setXYZW(n, w, h, a, d); this.C.setXYZW(n, ...cell); this.c.set(c); this.K.setXYZ(n++, this.c.r, this.c.g, this.c.b); };
-    this.L = this.L.filter(q => q.hold || q.t < q.life); for (const q of this.L) { if (!still) q.t += dt; const k = q.t / q.life, pop = q.hold ? 1 : q.t < .1 ? lerp(.3, 1.25, q.t / .1) : q.t < .18 ? lerp(1.25, 1, (q.t - .1) / .08) : 1, a = q.hold ? 1 : clamp((1 - k) * 3.5, 0, 1), y = q.y + (q.hold ? 0 : q.up * k * (2 - k)); if (q.n) { q.n.forEach((d, i) => { const e = '0123456789+!'.indexOf(d), w = q.s * .62; put(q.x, y, q.z, 0, q.s * pop, q.s * pop, a, [e % 8 / 8, 1 - (7 + (e / 8 | 0)) / 8, .125, .125], q.c, .4); const o = (i - (q.n.length - 1) / 2) * w; this.off(n - 1, o); }); } else put(q.x, y, q.z, q.r, q.s * 2 * pop, q.s * pop, a, [q.w % 4 / 4, 1 - ((q.w / 4 | 0) + 1) / 8, .25, .125], q.c); }
+    this.L = this.L.filter(q => !q.shown && (q.hold || q.t < q.life)); for (const q of this.L) { if (q.once) q.shown = 1; if (!still) q.t += dt; const k = q.t / q.life, pop = q.hold ? 1 : q.t < .1 ? lerp(.3, 1.25, q.t / .1) : q.t < .18 ? lerp(1.25, 1, (q.t - .1) / .08) : 1, a = q.hold ? 1 : clamp((1 - k) * 3.5, 0, 1), y = q.y + (q.hold ? 0 : q.up * k * (2 - k)); if (q.n) { q.n.forEach((d, i) => { const e = '0123456789+!'.indexOf(d), w = q.s * .62; put(q.x, y, q.z, 0, q.s * pop, q.s * pop, a, [e % 8 / 8, 1 - (7 + (e / 8 | 0)) / 8, .125, .125], q.c, .4); const o = (i - (q.n.length - 1) / 2) * w; this.off(n - 1, o); }); } else put(q.x, y, q.z, q.r, q.s * 2 * pop, q.s * pop, a, [q.w % 4 / 4, 1 - ((q.w / 4 | 0) + 1) / 8, .25, .125], q.c); }
     this.m.geometry.instanceCount = n; this.m.visible = n > 0; for (const a of [this.P, this.S, this.C, this.K]) a.needsUpdate = true; }
+  // この一枚だけ出す
+  now(w, x, y, z, s, c, r = 0) { this.L.push({ w, x, y, z, s, c, r, t: 0, life: 1, hold: 1, once: 1 }); }
   // 数字を画面の横方向へずらす
   off(i, o) { const e = this.right; if (!e) return; this.P.setX(i, this.P.getX(i) + e.x * o); this.P.setZ(i, this.P.getZ(i) + e.z * o); }
 }
@@ -39,9 +42,9 @@ export class Ken {
   get on() { return this.own && !this.off && this.g.ehon.in; }
   get live() { const g = this.g; return this.on && g.state === 'play' && !g.player.car; }
   get stat() { return STAT(this.s.lv); }
-  get might() { return 1 + (this.s.lv - 1) * .1; }
+  get might() { return (1 + (this.s.lv - 1) * .1) * (1 + (this.s.fusen || 0) * .08); }
   // 受けるダメージ (体力の割合) は、レベルが上がるほど軽くなる
-  guard(v) { v /= 1 + (this.s.lv - 1) * .065; const p = this.g.player; this.words.num(v / 100 * this.stat.hp, p.x, p.y + 1.9, p.z, '#ff7a6a', .5); return v; }
+  guard(v) { v /= (1 + (this.s.lv - 1) * .065) * (1 + (this.s.nori || 0) * .075); const p = this.g.player; this.words.num(v / 100 * this.stat.hp, p.x, p.y + 1.9, p.z, '#ff7a6a', .5); return v; }
   suit(L) { if (this.own && !this.off && (this.g.ehon.in || this.show)) Object.assign(L, { ken: '#fff8e6', tsuka: '#e8b23a', iwa: this.g.save.ken.iwa === 0 ? null : '#9a958c' }); else L.ken = L.tsuka = L.iwa = null; }
   take() { const s = this.s; s.got = 1; this.mp = this.stat.mp; this.g.guns.dress(); }
   learn(k) { this.s.sp[k] = 1; this.mp = this.stat.mp; sfx('win'); this.g.ui.banner(`魔法「${SPELL[k].name}」をおぼえた`, SPELL[k].d); this.g.trophy?.set('spell', k); this.g.store(); }
@@ -75,7 +78,7 @@ export class Ken {
     for (const s of this.shots) { s.t += dt; if (s.tgt && !s.tgt.ko) { const h = Math.atan2(s.tgt.x - s.x, s.tgt.z - s.z); s.h += angDiff(h, s.h) * (1 - Math.exp(-7 * dt)); s.y += (s.tgt.y + 1 * (s.tgt.scale || 1) - s.y) * (1 - Math.exp(-5 * dt)); } s.x += S(s.h) * 17 * dt; s.z += K(s.h) * 17 * dt; s.y = Math.max(s.y, heightAt(s.x, s.z, s.y) + .5); Object.assign(s.w, { x: s.x, y: s.y, z: s.z, r: S(s.t * 26) * .16, s: 1.25 + S(s.t * 31) * .12 }); if (R() < dt * 50) g.hydro.fx.spray(s.x, s.y, s.z, { n: 1, s: 1.4, up: 1.6, c: ['#ff6a1c', '#ffd23f'], r: .1, life: .5 }); const q = g.fight.foes().find(q => !q.hide && H(q.x - s.x, q.z - s.z) < 1 * (q.scale || 1) + .35 && s.y > q.y - .4 && s.y < q.y + 2.3 * (q.scale || 1) + .4); if (q || s.t > 1.5 || blocked(s.x, s.y, s.z)) this.burst(s, q); } this.shots = this.shots.filter(s => !s.dead); }
   // 描く: 燃えている相手、こおった相手、剣の軌跡
   draw(dt, cam) {
-    const g = this.g, p = g.player, A = g.hydro.fx, t = g.time; this.words.right = this.v.set(1, 0, 0).applyQuaternion(cam.quaternion); const show = g.ehon.live && g.state !== 'title'; if (!show) { this.words.L.length = 0; this.words.m.visible = false; return; } this.words.render(dt, g.state !== 'play' && g.state !== 'cine');
+    const g = this.g, p = g.player, A = g.hydro.fx, t = g.time; this.words.right = this.v.set(1, 0, 0).applyQuaternion(cam.quaternion); const show = g.ehon.live && g.state !== 'title'; if (!show) { this.words.L.length = 0; this.words.m.visible = false; if (this.ui) this.gui(); return; } deco(g, this.words); this.words.render(dt, g.state !== 'play' && g.state !== 'cine');
     for (const q of g.fight.foes()) { if (q.fz > t) A.put('ice', q.x, q.y + .1, q.z, 1.05 * (q.scale || 1), 1.7 * (q.scale || 1), 1.05 * (q.scale || 1), '#d8f4ff', { h: q.x * 3 }); if (q.burn > t) A.flame(q.x, q.y + .3, q.z, .9 * (q.scale || 1), t, q.x); }
     const a = p.act; if (g.state === 'play' && this.on && a && KEN[a.k]) { const k = clamp(a.t / a.m.len, 0, 1), y = p.y + 1; if (a.k === 'kens') { const h = p.h + a.t * 19; for (let i = 0; i < 3; i++) A.put('arc', p.x, y - .1 + i * .06, p.z, 2.7, 1, 2.7, '#fff6d8', { h: h - i * .55, a: .95 - i * .25 }); } else if ((a.k === 'ken1' || a.k === 'ken2') && k > .2 && k < .8) { const s = a.k === 'ken1' ? 1 : -1, e = (k - .2) / .6; A.put('arc', p.x, y + .1, p.z, 2.5, 1, 2.5, '#fffdf0', { h: p.h + s * lerp(1.1, -1.1, e), a: 1.1 * (1 - e) + .1, r: s * .12 }); } }
     this.gui(); }
