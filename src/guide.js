@@ -2,13 +2,14 @@
 import * as T from '../vendor/three.module.min.js';
 import { clamp, heightAt } from './world.js';
 import { MISSIONS } from './missions.js';
+import { via } from './amano.js';
 const $ = id => document.getElementById(id), V = new T.Vector3();
 export class Guide {
   constructor(g, scene) {
     this.g = g; const m = this.beam = new T.Mesh(new T.CylinderGeometry(1, 1, 1, 16, 1, true).translate(0, .5, 0), new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, fog: false, uniforms: { c: { value: new T.Color('#ffd23f') }, a: { value: .5 } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform vec3 c;uniform float a;varying vec2 u;void main(){gl_FragColor=vec4(c,a*pow(1.-u.y,1.4));\n#include <colorspace_fragment>\n}' })); m.frustumCulled = false; m.renderOrder = 3; m.visible = false; scene.add(m);
     const b = $('guideb'), t = () => b.textContent = `行き先の案内: ${g.save.noguide ? '切' : '入'}`; b.onclick = () => { g.save.noguide = g.save.noguide ? 0 : 1; t(); g.route(); g.store(); }; t(); }
   // 次に受ける仕事。物語が先、終わったらまだの仕事を近い順に
-  get next() { const g = this.g, S = g.story, M = MISSIONS[S.i]; if (S.cur || g.save.noguide) return null; if (M) return { x: M.at.x, z: M.at.z, name: `次の話「${M.name}」` }; const p = g.at(), d = g.save.side || {}, h = S.sides.find(s => /^h\d+$/.test(s.id) && !d[s.id]); if (h) return { x: h.at.x, z: h.at.z, name: `「${h.name}」` }; let b = null, bd = 1e9; for (const s of S.sides) { if (!s.id || d[s.id]) continue; const D = Math.hypot(s.at.x - p.x, s.at.z - p.z); if (D < bd) { bd = D; b = s; } } return b && { x: b.at.x, z: b.at.z, name: `仕事「${b.name}」` }; }
+  get next() { const g = this.g, S = g.story, M = MISSIONS[S.i]; if (S.cur || g.save.noguide) return null; if (M) return { x: M.at.x, z: M.at.z, name: `次の話「${M.name}」` }; const p = g.at(), d = g.save.side || {}, h = S.sides.find(s => /^h\d+$/.test(s.id) && !d[s.id]); if (h) { const q = via(g.player, h.at); return { x: q.x, z: q.z, name: `「${h.name}」` }; } let b = null, bd = 1e9; for (const s of S.sides) { if (!s.id || d[s.id]) continue; const D = Math.hypot(s.at.x - p.x, s.at.z - p.z); if (D < bd) { bd = D; b = s; } } return b && { x: b.at.x, z: b.at.z, name: `仕事「${b.name}」` }; }
   get target() { const g = this.g, m = g.story.markers.find(m => m.goal); if (g.story.cur) return m && !g.save.noguide ? { x: m.x, z: m.z, name: '目的地', go: 1 } : null; if (g.way) return { x: g.way[0], z: g.way[1], name: '印の場所', way: 1 }; return this.next; }
   frame(cam) {
     const g = this.g, e = $('guide'), show = g.state === 'play' && !g.inside && !(g.old.in && !g.story.cur) && !g.perch && g.sport?.kind !== 'dive' && g.sport?.kind !== 'fish' && !(g.air && g.wings.stage) && g.ride?.kind !== 'gondola' && (!g.sport || g.story.cur || g.way), t = show ? this.target : null, p = g.player, D = t ? Math.hypot(t.x - p.x, t.z - p.z) : 0; this.beam.visible = false; if (!t || D < 9) { e.hidden = true; return; }

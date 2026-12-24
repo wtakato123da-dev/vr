@@ -1,6 +1,6 @@
 // 天ノ海: 空へのぼった海。鏡のような水の上に島が浮かび、水が下から上へ流れる。地形、建物、見た目
 import * as T from '../vendor/three.module.min.js';
-import { Builder, addSolid, dropSolid, canvas, tex, FONT, clamp, lerp, rng, hook } from './world.js';
+import { Builder, addSolid, dropSolid, canvas, tex, FONT, clamp, lerp, rng, hook, PIER } from './world.js';
 const PI = Math.PI, S = Math.sin, K = Math.cos, H = Math.hypot, ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 // まん中の位置と水面の高さ、海の広さ、まん中の穴
 export const SKY = { x: -200, z: 850, y: 150, r: 190, hole: 15 };
@@ -15,17 +15,20 @@ export const inSky = (x, z, y) => open.on && y > SKY.y - 14 && H(x - SKY.x, z - 
 // 地面の高さ。空の海の上でなければ null
 export function skyH(x, z, y) {
   if (!open.on || y < SKY.y - 5) return null; const u = x - SKY.x, v = z - SKY.z, d = H(u, v); if (d > SKY.r) return null;
-  let b = -1; for (const p of PADS) if (p.y > b && y > SKY.y + p.y - 1.6 && H(u - p.x, v - p.z) < p.r) b = p.y; if (b >= 0) return SKY.y + b; if (d < SKY.hole) return null;
+  let b = -1; for (const p of PADS) if (p.y > b && y > SKY.y + p.y - 1.6 && H(u - p.x, v - p.z) < p.r) b = p.y; if (b >= 0) return SKY.y + b; if (d < SKY.hole) return null; if (Math.abs(u) < 2.7 && v > -186 && v < -164) return SKY.y + 1.2;
   let h = 0; for (const i of ISLES) { const e = H(u - i.x, v - i.z); if (e < i.r) h = Math.max(h, i.h * ss(i.r, i.r - 4 - i.h * 1.3, e)); } return SKY.y + h; }
 hook.sky = skyH;
 export const skyName = (x, z, y) => { if (!inSky(x, z, y)) return ''; const u = x - SKY.x, v = z - SKY.z, i = ISLES.find(i => H(u - i.x, v - i.z) < i.r + 3); return i ? i.n : H(u, v) < SKY.hole + 12 ? '天の窓' : '天ノ海'; };
+export const UP = [PIER.x, 398], DOCK = at('port', 0, -26), DOWN = at('port', 0, -33);
+// 空と地上をまたぐ行き先は、のぼり潮か、くだり潮を通る
+export const via = (p, a) => { if (!open.on) return a; const s = a.y > 100; return s === inSky(p.x, p.z, p.y) ? a : s ? { x: UP[0], z: UP[1], far: 1 } : inSky(p.x, p.z, p.y) ? { x: DOWN[0], z: DOWN[1], y: SKY.y + 3, far: 1 } : a; };
 const NOISE = `float h2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
 float fb(vec2 p){return ns(p)*.6+ns(p*2.1+3.7)*.28+ns(p*4.3+9.1)*.12;}`, END = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}';
 const VP = 'varying vec3 w;varying vec2 u2;void main(){u2=uv;vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}';
 export class SkySea {
   constructor(scene, sky, low) {
-    this.low = low; this.scene = scene; this.sky = sky; const all = this.all = new T.Group(), far = this.far = new T.Group(); all.visible = far.visible = false; scene.add(all, far); this.ready = false; this.solids = []; this.boards = [];
+    this.low = low; this.scene = scene; this.sky = sky; const all = this.all = new T.Group(), far = this.far = new T.Group(); all.visible = far.visible = false; scene.add(all, far); this.ready = false; this.solids = []; this.boards = []; this.mood = 0;
     const U = this.U = { t: { value: 0 }, night: { value: 0 }, top: sky.U.top, hor: sky.U.hor, sun: sky.U.sun, sunC: sky.U.sunC, star: sky.U.star, me: { value: new T.Vector4(0, 0, 0, 0) }, mood: { value: 0 }, isl: { value: ISLES.map(i => new T.Vector3(SKY.x + i.x, SKY.z + i.z, i.r)) }, fade: { value: 1 } };
     /* 遠くから見える、空にうかぶ海の影 */
     { const g = new T.LatheGeometry([[0, -16], [60, -15], [130, -9], [182, -2], [190, 0], [0, 0]].map(q => new T.Vector2(...q)), 48); const m = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: U, vertexShader: VP, fragmentShader: `uniform vec3 top,hor;uniform float t,night,fade;varying vec3 w;varying vec2 u2;${NOISE}void main(){float n=fb(w.xz*.05+t*.06),k=smoothstep(-16.,0.,w.y-${SKY.y}.);vec3 c=mix(mix(hor,vec3(.35,.82,.95),.55),vec3(.92,1.,1.),smoothstep(.5,.8,n)*.6+k*k*.35)*mix(1.,.5,night);gl_FragColor=vec4(c,fade*(.34+k*.34+n*.12));${END}` })); m.position.set(SKY.x, SKY.y, SKY.z); m.renderOrder = 1; far.add(m); this.farM = m; }
@@ -111,7 +114,7 @@ export class SkySea {
     { const w = this.whale = new T.Group(), b = new Builder(), lathe = pts => new T.LatheGeometry(pts.map(q => new T.Vector2(...q)), 16).rotateX(PI / 2); b.geo(lathe([[0, 13], [2.2, 12.4], [4.4, 10], [5.4, 6], [5.4, 1], [4.2, -5], [2.2, -11], [.9, -15], [0, -15.6]]).scale(1, .86, 1), '#4f86a8'); b.geo(lathe([[0, 12.6], [2.2, 11.8], [4.2, 9.6], [5.1, 6], [5.1, 1], [3.8, -5], [0, -8]]).scale(.98, .8, 1).translate(0, -.62, 0), '#e6f4f6'); for (const s of [-1, 1]) { b.geo(new T.SphereGeometry(.42, 8, 6), '#17323a', s * 4.5, .5, 8.4); b.geo(new T.SphereGeometry(.13, 6, 5), '#ffffff', s * 4.86, .68, 8.6); } b.geo(new T.ConeGeometry(.8, 1.6, 6), '#4f86a8', 0, 4.9, -3); const body = new T.Mesh(b.build(), std), f = new Builder(); f.geo(new T.SphereGeometry(1, 10, 6).scale(3.4, .3, 1.5).translate(3, 0, 0), '#4f86a8'); const fin = new T.Mesh(f.build(), std), fin2 = fin.clone(); fin2.rotation.z = PI; const q = new Builder(); for (const s of [-1, 1]) q.geo(turn(new T.SphereGeometry(1, 10, 6).scale(2.8, .26, 1.2).translate(2.2, 0, 0), s > 0 ? .5 : PI - .5), '#4f86a8'); const tail = new T.Mesh(q.build(), std); fin.position.set(4.4, -2, 4); fin2.position.set(-4.4, -2, 4); tail.position.set(0, .2, -15); w.add(body, fin, fin2, tail); this.wp = [fin, fin2, tail]; all.add(w); }
   }
   render(g, cam, night, dt, show) {
-    const on = open.on && show, p = g.player, d = H(cam.position.x - SKY.x, cam.position.z - SKY.z), U = this.U; U.t.value = g.time; U.night.value = night;
+    const on = open.on && show, p = g.player, d = H(cam.position.x - SKY.x, cam.position.z - SKY.z), U = this.U; U.t.value = g.time; U.night.value = night; U.mood.value += (this.mood - U.mood.value) * Math.min(1, dt * .8);
     if (on && d < 760) this.grow(d < 330 || g.cine.on); const near = on && this.ready && d < 700; this.all.visible = near; const f = near ? ss(380, 640, d) : 1; this.far.visible = on && f > .02; U.fade.value = f * (d > 1500 ? 0 : 1); if (!near) return; this.cloud.emissiveIntensity = lerp(.35, .12, night);
     const here = inSky(p.x, p.z, p.y); U.me.value.set(p.x, p.z, here ? clamp(p.v * .16 + .12, 0, 1) * (p.y - (skyH(p.x, p.z, p.y) ?? 0) < .6 ? 1 : 0) : 0, 0); this.glow.color.setScalar(lerp(.92, 1.35, night));
     { const a = g.time * .035, r = 158, y = SKY.y + 46 + S(g.time * .21) * 7, w = this.whale; w.position.set(SKY.x + S(a) * r, y, SKY.z + K(a) * r); w.rotation.set(-K(g.time * .21) * .1, a + PI / 2, S(g.time * .3) * .08); const s = S(g.time * 1.1); this.wp[0].rotation.z = s * .35; this.wp[1].rotation.z = PI - s * .35; this.wp[2].rotation.x = s * .3; }
