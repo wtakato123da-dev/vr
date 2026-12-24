@@ -22,7 +22,7 @@ import { Ruin } from './ruin.js';
 import { Cart } from './cart.js';
 import { War } from './war.js';
 import { OldTown } from './oldtown.js';
-import { Ehon, EX, placeAt } from './ehon.js';
+import { Ehon, EX, inEhon, placeAt } from './ehon.js';
 import { Tune, effect, RIMS } from './tune.js';
 import { Fight } from './fight.js';
 import { Arena } from './arena.js';
@@ -166,7 +166,7 @@ hold('tGun', () => g.air ? wings.missile() : tanks.on ? tanks.mg = true : ken.li
  hold('tNos', () => nosBtn = true, () => nosBtn = false); hold('tAct', () => act(), () => wing.dn = 0); $('prompt').addEventListener('click', () => act()); $('tMap').onclick = () => openMap(); $('tView').onclick = () => g.eye(); $('tPause').onclick = () => pause();
 document.body.classList.toggle('touch', touch); addEventListener('touchstart', () => document.body.classList.add('touch'), { once: true, passive: true });
 function radio() { radioNext(); ui.toast('♪ ' + stationName()); }
-function openMap() { if (ruin.in || cart.in) return ui.toast('地の底では、地図は役に立たない'); if ((old.in || ehon.in) && g.state === 'play') return ui.toast(ehon.in ? 'この国の地図は、左下だけ' : 'この町の地図は、左下だけ'); travel.show(false); if (g.state === 'map') { g.state = 'play'; $('mapbox').hidden = true; } else if (g.state === 'play') { g.state = 'map'; $('mapbox').hidden = false; document.exitPointerLock?.(); $('mapbox').focus?.(); ui.page = ui.pageAt(player.x, player.z); ui.drawBig(); } }
+function openMap() { if (ruin.in || cart.in) return ui.toast('地の底では、地図は役に立たない'); if (old.in && g.state === 'play') return ui.toast('この町の地図は、左下だけ'); travel.show(false); if (g.state === 'map') { g.state = 'play'; $('mapbox').hidden = true; } else if (g.state === 'play') { g.state = 'map'; $('mapbox').hidden = false; document.exitPointerLock?.(); $('mapbox').focus?.(); ui.page = ui.pageAt(player.x, player.z); ui.drawBig(); } }
 function pause() { if (g.state === 'pause') { g.state = 'play'; $('pause').hidden = true; suspend(false); } else if (g.state === 'play') { document.exitPointerLock?.(); g.state = 'pause'; $('gohome').hidden = !save.nest; menu.open(); suspend(true); where('musicb'); g.store(); } }
 // 起動テスト用にボタンの位置を知らせる
 const where = g.where = id => { setTimeout(() => { const e = $(id); if (!e) return; const r = e.getBoundingClientRect(), k = devicePixelRatio; console.info(`shiodoki:at-${id}=${Math.round((r.x + r.width / 2) * k)},${Math.round((r.y + r.height / 2) * k)}`); }, 300); };
@@ -346,7 +346,7 @@ function draw(dt) {
   guide.frame(cam); cockpit.rear(renderer, cam, ratio > .9 ? 3 : ratio > .6 ? 4 : 6); renderer.render(scene, cam); if (g.shot && g.shot.t > 1.1 && !g.shot.done && g.state === 'play') folk.keep(renderer.domElement);
 }
 // 場所の名前 (地面の上)
-g.areaAt = (x, z, y = 60) => inEhon(x) && `アルトコロ王国 ${ehonAt(x - EX, z, y)}` || skyName(x, z, y) || z < -1060 && duneName(x, z) || (inRegion(x, z) ? placeName(x, z, y) : campName(x, z) || placeOf(x, z) || alpName(x, z, y) || (shoreDist(x, z) > 60 ? '潮時の沖' : districtAt(x, z)));
+g.areaAt = (x, z, y = 60) => inEhon(x) && `アルトコロ王国 ${placeAt(x - EX, z, y)}` || skyName(x, z, y) || z < -1060 && duneName(x, z) || (inRegion(x, z) ? placeName(x, z, y) : campName(x, z) || placeOf(x, z) || alpName(x, z, y) || (shoreDist(x, z) > 60 ? '潮時の沖' : districtAt(x, z)));
 // メニューに載せる写真: 人と車だけを層 5 に写し、横に置いたレンズで撮る。最後に、もとの景色を描き直す
 const LENS = new T.PerspectiveCamera(30, 1, .1, 200), PAPER = new T.Color('#2c6470'), show5 = o => o?.traverse(q => q.layers.enable(5)); LENS.layers.set(5);
 g.shots = L => {

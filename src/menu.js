@@ -1,4 +1,7 @@
 // メニュー: 主人公、技、乗り物、物語、仕事、トロフィー、記録、設定を、分類ごとに切り替えて見る
+import { TRUCK } from './kuni.js';
+import { SPELL, STAT, TOP, need as kneed } from './ken.js';
+import { MONO, BOX } from './mamono.js';
 import { MAIN, PARTS, TALES, TALE, JOBS, PLAY, HELP } from './digest.js';
 import { MISSIONS, SIDES } from './missions.js';
 import { TYPES, nm, ME } from './actors.js';
@@ -54,8 +57,8 @@ export class Menu {
   btn(t, f, c = 's') { const b = el('button', 'b ' + c, t); b.onclick = f; return b; }
   go(name, x, z, hint) { if (this.no) { sfx('fail'); return this.say(this.no); } this.io.close(); this.g.travel.go([name, x, z, hint]); }
   mark(name, x, z) { const g = this.g; sfx('pick'); g.way = [x, z]; g.route(); this.say(`地図の「${name}」に印をつけた。桃色の線が道案内になる`); }
-  where(x, z) { const g = this.g, a = g.ui.pageName(x, z), b = g.areaAt(x, z), d = Math.hypot(x - g.player.x, z - g.player.z); return `${a}${b && b !== a ? ` ・ ${b}` : ''}${g.inside || g.player.x > 4000 ? '' : ` ・ ここから${d > 950 ? (d / 1000).toFixed(1) + 'km' : Math.round(d / 10) * 10 + 'm'}`}`; }
-  ways(name, x, z, hint) { return el('div', 'mw', '', this.btn('印をつける', () => this.mark(name, x, z)), this.btn('すぐに行く', () => this.go(name, x, z, hint))); }
+  where(x, z) { if (x > 12000) return `異世界 ・ ${this.g.areaAt(x, z)}${this.g.ehon.in ? '' : ' ・ 転生トラックで行く'}`; const g = this.g, a = g.ui.pageName(x, z), b = g.areaAt(x, z), d = Math.hypot(x - g.player.x, z - g.player.z); return `${a}${b && b !== a ? ` ・ ${b}` : ''}${g.inside || g.player.x > 4000 ? '' : ` ・ ここから${d > 950 ? (d / 1000).toFixed(1) + 'km' : Math.round(d / 10) * 10 + 'm'}`}`; }
+  ways(name, x, z, hint) { const g = this.g; if (g.ehon.in) return x > 12000 ? null : el('small', '', 'しおりの門から、潮時へもどると行ける'); if (x > 12000) { x = TRUCK[0]; z = TRUCK[1]; name = '転生トラック'; } return el('div', 'mw', '', this.btn('印をつける', () => this.mark(name, x, z)), this.btn('すぐに行く', () => this.go(name, x, z, hint))); }
   item({ i, c, t, d, r, on, off, w, big, ex }) { const e = el('div', 'mi' + (on ? ' on' : '') + (off ? ' off' : '') + (big ? ' big' : '')), s = i !== undefined && el('i', '', i); if (c && s) s.style.background = c; const L = el('div', '', '', el('b', '', nm(t))); for (const q of [].concat(d || [])) if (q) L.append(typeof q === 'string' ? el('small', '', nm(q)) : q); e.append(...[s, L].filter(Boolean)); if (r) e.append(el('em', '', r)); if (ex) e.append(ex); if (w) e.append(w); return e; }
   bar(n, v, max, t, d) { const u = el('u'); u.style.width = Math.min(100, Math.max(0, v / max * 100)) + '%'; return el('div', 'mb', '', el('b', '', n), el('span', '', '', u), el('em', '', t), d && el('small', '', d)); }
   h(t) { return el('h3', '', t); }
@@ -65,7 +68,7 @@ export class Menu {
     const g = this.g, s = g.save, S = g.story, n = s.mission || 0, top = [], M = MISSIONS[n], z = PARTS.findIndex(p => n >= p[2] && n < p[3]), tales = this.tales().filter(q => q.now).slice(0, 3), h = Math.floor(g.hour), side = SIDES.filter(q => !q.once), done = side.filter(q => s.side?.[q.id]).length, zu = FISH.filter(f => s.fish?.[f.id]).length + HAUL.filter(q => s.loot?.[q.id]).length + len(s.ruin?.tab);
     if (S.cur) { const c = S.cur, t = $('goal').textContent; top.push(this.item({ big: 1, i: '仕', c: '#b9e08a', t: c.name || '仕事の途中', d: [c.sub, t && `つぎにやること ── ${t}`, 'やめるときは「帰る」を押す'] })); }
     else if (M) top.push(this.item({ big: 1, i: '話', c: '#ffd23f', t: M.name, d: [el('small', 'k', `つぎの物語 ・ ${PARTS[z][0]}「${PARTS[z][1]}」第${n + 1}話`), MAIN[n][0], this.where(M.at.x, M.at.z)], w: this.ways(M.name, M.at.x, M.at.z) }));
-    else if (tales[0]?.k === 'hero') { const q = tales.shift(), m = q.now; top.push(this.item({ big: 1, i: m.l, c: '#8fe9ff', t: m.name, d: [el('small', 'k', `本編のあとの物語 ・ ヒーロー編 ${q.done + 1}/${q.ids.length}`), TALE[m.id][0], this.where(m.at.x, m.at.z)], w: this.ways(m.name, m.at.x, m.at.z) })); }
+    else if (['hero', 'isekai'].includes(tales[0]?.k)) { const q = tales.shift(), m = q.now; top.push(this.item({ big: 1, i: m.l, c: '#8fe9ff', t: m.name, d: [el('small', 'k', `本編のあとの物語 ・ ${q.n} ${q.done + 1}/${q.ids.length}`), TALE[m.id][0], this.where(m.at.x, m.at.z)], w: this.ways(m.name, m.at.x, m.at.z) })); }
     else top.push(this.item({ big: 1, i: '了', c: '#ffd23f', t: '物語は、すべて見届けた', d: tales.length ? '連作の物語が、まだ残っている' : '終章「百年潮」は、灯台の桟橋でもう一度遊べる' }));
     const list = [], st = el('div', 'ms'); for (const [k, t, a, b] of [['story', '物語', n, MISSIONS.length], ['job', '仕事', done, side.length], ['cup', 'トロフィー', g.trophy.n, TROPHIES.length], ['log', '図鑑', zu, FISH.length + HAUL.length + SLABS.length]]) { const u = el('u'), e = el('button', '', '', el('span', '', t), el('b', '', `${a}`, el('small', '', `/${b}`)), el('i', '', '', u)); u.style.width = a / b * 100 + '%'; e.onclick = () => { sfx('ui'); this.show(k); }; st.append(e); } list.push(st);
     if (!S.cur && tales.length) list.push(this.h('つづきのある物語'), ...tales.map(q => { const m = q.now; return this.item({ i: m.l, c: '#ffd9a0', t: m.name, d: [TALE[m.id][0], this.where(m.at.x, m.at.z)], w: this.ways(m.name, m.at.x, m.at.z) }); }));
@@ -84,8 +87,8 @@ export class Menu {
     return { s: '', top, list }; }
   /* ---------- スキル ---------- */
   p_skill() {
-    const g = this.g, s = g.save, B = body(s), G = g.guns, chips = [['body', '鍛錬の技'], ['rank', '階級'], ['gear', '品の効き目'], ['gun', '銃']]; chips.splice(s.hero?.on ? 0 : 4, 0, ['hero', '水の力']); const sel = this.pick('skill', chips), list = []; let sum = '';
-    if (sel === 'hero') sum = this.hero(list);
+    const g = this.g, s = g.save, B = body(s), G = g.guns, chips = [['body', '鍛錬の技'], ['rank', '階級'], ['gear', '品の効き目'], ['gun', '銃']]; chips.splice(s.hero?.on ? 0 : 4, 0, ['hero', '水の力']); if (s.side?.h12) chips.splice(s.side.i1 || s.ken?.got ? 0 : 1, 0, ['ken', '剣と魔法']); const sel = this.pick('skill', chips), list = []; let sum = '';
+    if (sel === 'hero') sum = this.hero(list); if (sel === 'ken') sum = this.ken(list);
     if (sel === 'body') { sum = `鍛錬 ${B.pow + B.box + B.wre}/${MAX * 3}`; const P = g.gymAt; list.push(this.item({ i: '攻', c: '#ffb3a3', t: '連続技', d: [COMBO[Math.min(3, B.box)], `走って攻撃 ── ${B.wre > 1 ? 'ドロップキック' : 'キック'} ・ 跳んで攻撃 ── 跳び蹴り${B.wre ? ` ・ 長押し ── ${B.wre > 2 ? 'ジャイアントスイング' : '投げ'}` : ''}`] }), this.item({ i: '波', c: '#6ff0e2', t: `衝撃波 ${3 + (s.cap || 0)}発`, d: (s.cap || 0) < 2 ? '街の電化の店で、5発まで増やせる' : '最大まで増設ずみ' }));
       for (const k in TRACK) { const t = TRACK[k], lv = B[k], ol = el('ol', 'ml'); t.learn.slice(1).forEach((q, i) => ol.append(el('li', i < lv ? 'on' : i === lv ? 'nx' : '', q))); list.push(this.item({ i: { pow: '力', box: '拳', wre: '投' }[k], c: '#ffb3a3', t: `${t.name} Lv${lv}`, r: dots(lv, MAX), d: [lv < MAX ? `つぎまで ${Math.max(0, Math.ceil(need(lv) - (B.xp[k] || 0)))} ・ ${t.stat}` : `きわめた ・ ${t.stat}`, `鍛え方 ── ${t.how}`], ex: ol })); }
       list.push(this.item({ i: '鍛', c: '#ffd23f', t: '潮騒ジム', d: ['鍛錬と試合の場所', this.where(P[0], P[1])], w: this.ways('潮騒ジム', P[0], P[1]) })); }
@@ -96,6 +99,12 @@ export class Menu {
     if (sel === 'gear') { const b = G.bag, L = Object.keys(WEAR).sort((x, y) => b.wear.includes(y) - b.wear.includes(x)); sum = `持っている品 ${b.wear.length}/${L.length}`; for (const k of L) { const w = WEAR[k], own = b.wear.includes(k), on = b.on.includes(k); list.push(this.item({ i: own ? '品' : '？', c: on ? '#ffd23f' : own ? '#cfdcdc' : '#5f8087', t: w.name, d: [w.does, own ? '' : `もらえる所 ── ${w.from}`], r: on ? '身につけ中' : own ? '持っている' : '', off: !own })); } }
     if (sel === 'gun') { const b = G.list(), L = Object.keys(GUNS).sort((x, y) => b.includes(y) - b.includes(x)); sum = `銃 ${b.length}/${L.length}`; for (const k of L) { const w = GUNS[k], own = b.includes(k), P = el('div', 'mg s'); P.append(this.bar('威力', w.d * (w.n || 1), 150, w.n ? `${w.d}×${w.n}` : `${w.d}`), this.bar('連射', 1 / w.rate, 18, `毎秒${(1 / w.rate).toFixed(1)}`), this.bar('射程', w.range, 520, `${w.range}m`)); list.push(this.item({ i: own ? '銃' : '？', c: own ? '#cfdcdc' : '#5f8087', t: `${w.name} (${w.kind})`, d: own ? `弾 ${w.mag}発` : `手に入る所 ── ${w.from || `射撃場 ${yen(w.yen)}`}`, off: !own, ex: P })); } }
     return { s: sum, chips, sel, list, c2: sel === 'gear' || sel === 'gun' }; }
+  // 剣と魔法: レベル、四つの魔法、道具、紙の魔物の図鑑
+  ken(list) {
+    const g = this.g, q = g.save.ken, st = g.ken.stat; if (!q?.got) { list.push(this.item({ i: '？', c: '#5f8087', off: 1, t: '聖剣', d: ['西の丘の岩に、ささっているらしい', '潮見食堂の「剣」の印から、異世界編が始まる'] })); return ''; }
+    const P = el('div', 'mg s'); P.append(this.bar('経験', q.lv >= TOP ? 1 : q.exp, q.lv >= TOP ? 1 : kneed(q.lv), q.lv >= TOP ? 'いちばん上' : `${q.exp}/${kneed(q.lv)}`), this.bar('体力', st.hp, STAT(TOP).hp, `${st.hp}`), this.bar('魔力', st.mp, STAT(TOP).mp, `${st.mp}`), this.bar('威力', g.ken.might, 3.4, `×${g.ken.might.toFixed(2)}`)); list.push(this.item({ i: '剣', c: '#ffd23f', t: `聖剣「いわお」(岩つき) Lv${q.lv}`, d: `異世界でだけ使える。${g.touch ? '赤い「剣」の連打で三段、長押しで回転斬り' : 'F の連打で三段、長押しで回転斬り'}`, ex: P }), this.h('四つの魔法'));
+    for (const [k, key, how] of [['fire', 'Z', '紙の魔物によく効く。まわりにも燃えうつる'], ['ice', 'Q', '相手を、しばらく こおらせる'], ['bolt', 'R', 'まわりの敵を、まとめて うつ'], ['heal', 'V', '体力を 回復する']]) { const a = SPELL[k], on = q.sp[k]; list.push(this.item({ i: on ? { fire: '炎', ice: '氷', bolt: '雷', heal: '癒' }[k] : '？', c: on ? a.c : '#5f8087', off: !on, t: on ? a.name : '？？？', d: on ? [how, `魔力 ${a.mp}${g.touch ? '' : ` ・ ${key} キー`}`] : '物語を進めると、おぼえる' })); }
+    list.push(this.h('道具屋の品'), ...g.kuni.card.map(([n, v, d]) => this.item({ i: '品', c: v ? '#a8d68a' : '#5f8087', off: !v, t: `${n} ${v}`, d })), this.h(`紙の魔物 ${len(q.ko)}/${len(MONO)}`), ...Object.keys(MONO).map(k => { const n = q.ko?.[k]; return this.item({ i: '紙', c: n ? '#fffdf4' : '#5f8087', off: !n, t: n ? MONO[k].name : '？？？', d: n ? MONO[k].sub : 'まだ見ぬ魔物', r: n ? `${n}ひき` : '' }); })); return `Lv${q.lv} ・ 宝箱 ${len(q.box)}/${BOX.length}`; }
   // 水の力: 評判、六つの技の段、合わせ技、街の事件の知らせ
   hero(list) {
     const g = this.g, s = g.save, H = g.hydro, h = s.hero; if (!h?.on) { const n = s.mission || 0; list.push(this.item({ i: '？', c: '#5f8087', off: 1, t: '水の力', d: ['海から昇った雫が、いちばん強い願いを力に変える', n < MISSIONS.length ? `本編 全${MISSIONS.length}話を終えると、ヒーロー編が始まる` : '灯台の桟橋の「波」の印から、ヒーロー編が始まる'] })); return ''; }
