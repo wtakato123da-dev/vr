@@ -65,7 +65,7 @@ hook.car = (c, dt, g) => { const r = roadAt(c.x, c.z, 14); if (!r) { if (!inTunn
 // 道なりに走る AI。c.road / c.ri / c.dir / c.lane
 export function follow(c, dt, want, o = {}) {
   const r = c.road, d = c.dir || 1, D = i => { const s = r[next(r, i)]; return Math.hypot(s.x - c.x, s.z - c.z); }; let i = c.ri; for (let k = 0; k < 8 && D(i + d) < D(i); k++) i = next(r, i + d); c.ri = i;
-  const v = Math.abs(c.vf || 0), a = r[next(r, i + d * Math.round((6 + v * .5) / 3))], L = (c.lane ?? 1.9) * d, tx = a.x + Math.cos(a.h) * L, tz = a.z - Math.sin(a.h) * L; let lim = want; for (let k = 0; k < 3 + v * .55; k++) { const s = r[next(r, i + d * k)]; lim = Math.min(lim, Math.sqrt((o.grip || 9) / Math.max(s.k, 1e-3)) + k * .45); }
+  const v = Math.abs(c.vf || 0), a = r[next(r, i + d * Math.round((6 + v * .5) / 3))], L = (c.lane ?? 1.9) * d, tx = a.x + Math.cos(a.h) * L, tz = a.z - Math.sin(a.h) * L; let lim = want; for (let k = 0; k < 3 + v * .55; k++) { const s = r[next(r, i + d * k)]; lim = Math.min(lim, Math.sqrt((o.grip || 9) / Math.max(s.k, s.sk || 0, 1e-3)) + k * .45); }
   const u = c.ctl, e = angDiff(Math.atan2(tx - c.x, tz - c.z), c.h); u.hand = 0; if (c.rev > 0) { c.rev -= dt; u.throttle = -1; u.steer = clamp(e * 2, -1, 1); return; } u.steer = clamp(-e * 2.4, -1, 1); u.throttle = v < lim ? 1 : v > lim + 1.5 ? -.8 : 0;
   c.stuck = v < 1 && u.throttle > 0 && want > 2 && !c.stall ? (c.stuck || 0) + dt : 0; if (c.stuck > 1.6) { c.stuck = 0; c.rev = 1; } }
 // 道案内: 街の格子 → 本道 → 周回路 → 目的地
