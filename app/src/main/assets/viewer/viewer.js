@@ -5182,6 +5182,8 @@ void main() {
 #pr-hud [hidden]{display:none}
 #pr-side{position:fixed;right:10px;bottom:calc(env(safe-area-inset-bottom) + 200px);z-index:7;display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none}
 #pr-tools{display:flex;gap:8px;pointer-events:none}
+#pr-side[hidden],#pr-hud[hidden]{display:none}
+body:not(.in-stroll) #pr-side,body:not(.in-stroll) #pr-hud,body:not(.in-stroll) #pr-inv,body:not(.in-stroll) #pr-pop{display:none}
 #pr-tools[hidden]{display:none}
 #pr-tools button,#pr-act,#pr-deco{pointer-events:auto;touch-action:none;height:44px;border-radius:22px;padding:0 14px;border:2px solid rgba(255,255,255,.6);color:#fff;font:800 13px sans-serif;white-space:nowrap}
 #pr-act{background:rgba(255,120,170,.88)}
