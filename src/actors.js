@@ -160,7 +160,7 @@ export function stepCar(c, dt, g) {
   const ox = c.x, oz = c.z; c.x += c.vx * dt; c.z += c.vz * dt; const sp = Math.hypot(c.vx, c.vz) || 1, tip = t.L * .45;
   const ng = heightAt(c.x, c.z, c.y - under), tg = heightAt(c.x + c.vx / sp * tip, c.z + c.vz / sp * tip, c.y - under);
   if (ng - c.y > .75 || tg - c.y > 1.2) { c.x = ox; c.z = oz; g.crash?.(c, sp); c.vx *= -.3; c.vz *= -.3; }
-  const sd = shoreDist(c.x, c.z); if (c.z < -EDGE - 60 && c.x < 430 && c.z > -1240 && c.y < 5 && !roads.tun(c.x, c.z, c.y)) { if (c.z < -1035 && Math.abs(c.x + 60) < 12) ; else { const k = 1.5 * dt; c.vx += (Math.max(0, -390 - c.x) - Math.max(0, c.x - 360)) * k; c.vz += (Math.max(0, -1120 - c.z)) * k; } } else if (sd > 150) { const k = (sd - 150) * 1.5 * dt; c.vx -= Math.sign(c.x) * k * (Math.abs(c.x) > EDGE ? 1 : 0); c.vz -= Math.sign(c.z) * k * (Math.abs(c.z) > EDGE ? 1 : 0); }
+  const sd = shoreDist(c.x, c.z); if (c.z < -EDGE - 60 && c.x < 430 && c.z > -1240) { if (c.z < -1035 && Math.abs(c.x + 60) < 12) ; else { const k = 1.5 * dt; c.vx += (Math.max(0, -390 - c.x) - Math.max(0, c.x - 360)) * k; c.vz += (Math.max(0, -1120 - c.z)) * k; } } else if (sd > 150) { const k = (sd - 150) * 1.5 * dt; c.vx -= Math.sign(c.x) * k * (Math.abs(c.x) > EDGE ? 1 : 0); c.vz -= Math.sign(c.z) * k * (Math.abs(c.z) > EDGE ? 1 : 0); }
   // 上下
   const gr = heightAt(c.x, c.z, c.y - under), base = floating ? Math.max(gr, g.tide - .12 + Math.sin(g.time * 2 + c.x) * .06) : gr;
   if (c.air <= 0) { const dy = base - c.y; if (dy < -.32 || (c.vy > 2.2 && dy < .02)) c.air = .001; else { // 坂をのぼり続けた車だけが飛ぶ。縁石のような一段は、車輪が乗りこえて終わり
@@ -291,7 +291,7 @@ function fit(m, k, B) { if (!B) return m; const at = AT[k]; FM.copy(m); if (at =
 const NM = new T.Matrix4(), ARMS = new Set(['cane', 'blade', 'knife', 'hammer', 'ken', 'tsuka', 'iwa', 'enp']);
 // 胴を短くして首を見せる (全員)。首は縮めたあとに足す
 for (const k in PARTS) if (AT[k] === 'spine') PARTS[k] = [PARTS[k][0].clone().scale(1, .74, 1), ...PARTS[k].slice(1)];
-PARTS.neck = [new T.CylinderGeometry(.052, .06, .12, 10).translate(0, .475, 0), 1, 'skin']; AT.neck = 'spine';
+PARTS.nape = [new T.CylinderGeometry(.052, .06, .12, 10).translate(0, .475, 0), 1, 'skin']; AT.nape = 'spine';
 // 腕と脚は先へ細くし、肘と膝で太さをそろえてつなぎ目をなめらかに
 for (const [k, a, b, L] of [['uarm', .06, .047, .27], ['larm', .047, .034, .25], ['uleg', .084, .06, .4], ['lleg', .06, .042, .39]]) PARTS[k] = [new T.LatheGeometry([[0, -L - b * .9], [b * .7, -L - b * .7], [b, -L], [(a + b) / 2 * 1.04, -L / 2], [a, 0], [a * .7, a * .7], [0, a * .9]].map(p => new T.Vector2(p[0], p[1])), 12), ...PARTS[k].slice(1)];
 export class Crowd {
