@@ -277,7 +277,11 @@ export class Stroll {
       S.sitK = Math.max(0, S.sitK - dt * 5);
       // 座れる場所のそば？
       let near = null;
-      for (const s of g.map.seats) if (!g.air && Math.hypot(s.x - g.pos.x, s.z - g.pos.z) < 1.1 * Math.max(1, u) && Math.abs(g.pos.y) < 0.3) near = s;
+      let nd = 1.1 * Math.max(1, u);
+      for (const s of g.map.seats) {
+        const d = Math.hypot(s.x - g.pos.x, s.z - g.pos.z);
+        if (!g.air && d < nd && g.pos.y < s.y) ((near = s), (nd = d));
+      }
       if (near !== g.nearSeat) {
         g.nearSeat = near;
         this.updateSitBtn();
