@@ -1,5 +1,5 @@
 // 効果音とラジオ。音源ファイルは使わず、すべてその場で合成する
-let A, out, eng, engG, engF, skid, skidG, sir, sirG, waveG, radG, windG;
+let A, whine, whineG, out, eng, engG, engF, skid, skidG, sir, sirG, waveG, radG, windG;
 import { SONGS } from './citypop.js';
 import * as my from './mymusic.js';
 export const STATIONS = [{ name: 'ラジオ切' }, ...SONGS.map(s => ({ name: s.name, on: 1 })), { name: 'マイ・ミュージック', on: 1, my: 1 }], MINE = STATIONS.length - 1;
@@ -26,7 +26,7 @@ export function startAudio() {
   noise = A.createBuffer(1, A.sampleRate * 2, A.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   const G = v => { const g = A.createGain(); g.gain.value = v; return g; }, F = (t, f, q = 1) => { const x = A.createBiquadFilter(); x.type = t; x.frequency.value = f; x.Q.value = q; return x; }, L = () => { const s = A.createBufferSource(); s.buffer = noise; s.loop = true; s.start(); return s; };
   engF = F('lowpass', 500, 2); engG = G(0); eng = [1, .5, 1.505].map((m, i) => { const o = A.createOscillator(); o.type = i ? 'square' : 'sawtooth'; o.frequency.value = 40 * m; const g = G(i ? .3 : .5); o.connect(g).connect(engF); o.start(); return [o, m]; }); engF.connect(engG).connect(out);
-  skidG = G(0); skid = F('bandpass', 1500, 5); L().connect(skid).connect(skidG).connect(out);
+  whineG = G(0); whine = [1, 1.503].map(m => { const o = A.createOscillator(); o.type = 'sine'; o.frequency.value = 900 * m; o.connect(whineG); o.start(); return [o, m]; }); whineG.connect(out); skidG = G(0); skid = F('bandpass', 1500, 5); L().connect(skid).connect(skidG).connect(out);
   sir = A.createOscillator(); sir.type = 'triangle'; sirG = G(0); sir.connect(sirG).connect(out); sir.start(); waveG = G(.03); L().connect(F('lowpass', 420, .6)).connect(waveG).connect(out); windG = G(0); L().connect(F('bandpass', 900, .5)).connect(windG).connect(out); radG = G(0); radG.connect(out); songG = G(0); songG.connect(out); mineG = G(0); mineG.connect(out); scoG = G(0); scoG.connect(out); scoIn = G(1); scoIn.connect(scoG); { const d = A.createDelay(1), f = G(.34), l = F('lowpass', 1700); d.delayTime.value = .31; scoIn.connect(d); d.connect(l).connect(f).connect(d); f.connect(scoG); } my.attach(A, mineG, () => audio.shuffle); audio.on = true;
 }
 export function wind(v) { if (A && windG) windG.gain.setTargetAtTime(v * v * .5, A.currentTime, .12); }
@@ -48,6 +48,7 @@ export function sfx(k, v = 1) {
   if (k === 'go') { tone(660, t, .5, .2 * v, 'square'); tone(1320, t, .5, .08 * v, 'triangle'); }
   if (k === 'pick') [76, 83, 88].forEach((n, i) => tone(mid(n), t + i * .07, .3, .2)); if (k === 'win') [67, 71, 74, 79, 83, 86].forEach((n, i) => tone(mid(n), t + i * .11, .6, .2));
   if (k === 'fail') [62, 59, 55].forEach((n, i) => tone(mid(n), t + i * .2, .5, .2, 'square')); if (k === 'alert') [81, 76, 81].forEach((n, i) => tone(mid(n), t + i * .1, .14, .16, 'square'));
+  if (k === 'blow') { hiss(t, .34 * v + .1, .42 * v, 2600, 'bandpass'); hiss(t + .02, .22, .2 * v, 5200); tone(2100, t, .22, .05 * v, 'sine', out, 700); } if (k === 'spool') { tone(1500, t, .3, .045 * v, 'sine', out, 3300); hiss(t, .25, .1 * v, 1800, 'bandpass'); }
   if (k === 'nitro') { hiss(t, 1.1, .4, 700, 'bandpass'); tone(90, t, .8, .3, 'sawtooth', out, 260); }
   if (k === 'cheer') for (let i = 0; i < 5; i++) hiss(t + i * .09, .7 + Math.random() * .5, .07 * v, 700 + Math.random() * 900, 'bandpass'); if (k === 'cheer' && v > .7) for (let i = 0; i < 4; i++) tone(500 + Math.random() * 420, t + Math.random() * .3, .5, .02 * v, 'triangle', out, 700 + Math.random() * 400);
   // 拍子木、つけ打ち、掛け声
@@ -86,6 +87,7 @@ function play(t) { const k = SCORE[audio.score] ? audio.score : null; if (k !== 
 const mid = n => 440 * 2 ** ((n - 69) / 12);
 export function audioFrame(car, siren, tideNear, shop = 0) {
   if (!A || A.state !== 'running') return; const t = A.currentTime, set = (p, v, k = .06) => p.setTargetAtTime(v, t, k);
+  { const b = car && car.hp > 0 ? car.bst || 0 : 0; for (const [o, m] of whine) set(o.frequency, (900 + b * 2500) * m, .08); set(whineG.gain, b * b * .016, .08); }
   if (car && car.hp > 0) { const s = Math.abs(car.vf || 0), g = car.type.max / 4.2, r = .35 + (s % g) / g * .65, f = (car.type.two ? 62 : 38) * (1 + r * 1.9) * (s < 1 ? .62 : 1); for (const [o, m] of eng) set(o.frequency, f * m); set(engF.frequency, 260 + r * 700 + Math.abs(car.ctl.throttle) * 500); set(engG.gain, .1 + Math.abs(car.ctl.throttle) * .06); set(skidG.gain, car.air <= 0 && !car.type.boat ? Math.min(.2, Math.max(0, (car.slip || 0) - 3.5) * .03) : 0); } else { set(engG.gain, 0); set(skidG.gain, 0); }
   set(sir.frequency, 700 + Math.sin(t * 5) * 210, .02); set(sirG.gain, siren * .07, .2); set(waveG.gain, .02 + tideNear * .14, .3);
   // 音楽: ラッシュ中だけは専用の曲にゆずる

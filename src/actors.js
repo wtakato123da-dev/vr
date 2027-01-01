@@ -21,6 +21,7 @@ export function profile(pts, w, bev = .07) {
 }
 
 /* ---------- 車種 ---------- */
+export const mods = () => ({ eng: 0, tur: 0, tire: 0, brk: 0, body: 0, nos: 0, low: 0, wing: 0, neon: 0, rim: 0, nc: 0 });
 export const TYPES = {
   compact: { name: 'ハマグリ', L: 3.7, W: 1.7, max: 29, acc: 10, grip: 7.5, mass: 1, wr: .32, axle: 1.18, colors: ['#e8b23a', '#7fc4bd', '#f0ead8', '#d9674a', '#a9c46c'],
     body: [[-1.75, .32], [-1.8, .85], [-1.6, 1], [.75, 1], [1.65, .82], [1.78, .6], [1.72, .32]], cab: [[-1.62, .95], [-1.35, 1.58], [.25, 1.62], [.95, .95]] },
@@ -40,6 +41,13 @@ export const TYPES = {
     body: [[-1.5, .42], [-1.55, .82], [-.3, .86], [.5, .74], [1.6, .72], [1.72, .52], [1.6, .42]], cab: [[-1.4, .8], [-.75, 1.72], [.15, 1.72], [.8, .8]] },
   gt: { name: 'ツバメウオ', L: 4.5, W: 2, max: 60, acc: 22, grip: 11, mass: 1.1, wr: .36, axle: 1.42, colors: ['#e2452c', '#17a2a8', '#f4c430', '#f2efe9', '#5a4ad0'], spoiler: 1, wing: 1,
     body: [[-2.16, .2], [-2.22, .72], [-2.02, .9], [-1.1, .9], [.55, .74], [1.95, .48], [2.24, .32], [2.2, .2]], cab: [[-1.3, .84], [-.66, 1.14], [-.02, 1.16], [.92, .7]] },
+  // ターボを積んで生まれた車。turbo は、はじめから付いている段
+  hatch: { name: 'メバル・ターボ', L: 3.9, W: 1.76, max: 36, acc: 14.5, grip: 8.8, mass: 1, wr: .33, axle: 1.2, colors: ['#f4f1e8', '#d8332a', '#22262e', '#2459a8'], turbo: 1, roof: 1,
+    body: [[-1.86, .3], [-1.92, .86], [-1.78, 1.02], [.72, 1.02], [1.72, .9], [1.92, .7], [1.86, .3]], cab: [[-1.76, .96], [-1.5, 1.55], [.2, 1.57], [.95, .97]] },
+  kaku: { name: 'カジキ・ターボ', L: 4.6, W: 1.86, max: 48, acc: 18, grip: 9.8, mass: 1.25, wr: .37, axle: 1.42, colors: ['#eef0f2', '#8d9499', '#1d2126', '#b3202a', '#2459a8'], turbo: 2, spoiler: 1, wing: 1, flare: 1,
+    body: [[-2.2, .28], [-2.26, .88], [-2.12, 1.04], [-1.05, 1.05], [.85, 1], [2.1, .88], [2.28, .72], [2.24, .28]], cab: [[-1.5, .99], [-.98, 1.45], [.25, 1.47], [1, .97]] },
+  shark: { name: 'シュモク・ツインターボ', L: 4.66, W: 2.04, max: 58, acc: 22.5, grip: 11.4, mass: 1.12, wr: .37, axle: 1.44, colors: ['#f4c430', '#17191d', '#e2452c', '#7df0c8', '#f2efe9'], turbo: 3, spoiler: 1, wing: 1, flare: 1, hammer: 1,
+    body: [[-2.24, .18], [-2.3, .76], [-2.1, .95], [-1.2, .96], [.3, .8], [1.9, .44], [2.3, .28], [2.26, .18]], cab: [[-1.25, .88], [-.62, 1.11], [.02, 1.13], [1.08, .68]] },
   scooter: { name: '出前号', L: 1.9, W: .7, max: 32, acc: 13, grip: 9, mass: .45, wr: .3, axle: .66, colors: ['#1f9aa3', '#d8432f', '#f0ead8'], two: 1 },
   tank: { name: '戦車オオガメ', L: 6.2, W: 3.3, max: 14.5, acc: 8, grip: 12, mass: 7, wr: 0, axle: 0, colors: ['#6f7a58'], tank: 1, armor: 4 },
   jet: { name: 'アメンボ', L: 2.9, W: 1.1, max: 33, acc: 14, grip: 2.6, mass: .6, wr: 0, axle: 0, colors: ['#f2b632', '#e2452c', '#f0ead8'], boat: 1, two: 1 },
@@ -70,6 +78,8 @@ function carGeo(t) {
     trim.push([box(W * .96, .2, t.L * .97, 0, .34, 0), '#23282b'], [box(W * .5, .16, .06, 0, .5, L), '#2b3236'], [box(.36, .16, .05, 0, .5, -L), '#f4f2ea']);
     if (t.bed) { for (const s of [-1, 1]) paint.push([box(.06, .3, 2.6, s * (W / 2 - .06), .88, -.7), '#fff']); paint.push([box(W, .3, .06, 0, .88, -2), '#fff']); trim.push([box(1, .5, .8, 0, 1, -.4), '#b98a55'], [box(.7, .4, .7, .2, .95, -1.4), '#a37745']); }
     if (t.spoiler) { const y = t.pods ? 1.6 : t.wing ? 1.2 : 1.18, h = t.pods ? .5 : t.wing ? .34 : .2; paint.push([box(W * .9, .05, .3, 0, y, -1.95), '#fff'], [box(.06, h, .1, .6, y - h / 2, -1.92), '#fff'], [box(.06, h, .1, -.6, y - h / 2, -1.92), '#fff']); }
+    if (t.roof) paint.push([box(W * .82, .05, .4, 0, yt + .07, a - .26), '#fff']); if (t.flare) for (const s of [-1, 1]) for (const z of [-t.axle, t.axle]) paint.push([box(.16, .17, 1.02, s * (W / 2 + .01), t.key === 'shark' ? .74 : .8, z), '#fff'], [box(.14, .2, .2, s * (W / 2 + .01), .64, z - .47), '#fff'], [box(.14, .2, .2, s * (W / 2 + .01), .64, z + .47), '#fff']);
+    if (t.hammer) { trim.push([box(W * 1.1, .05, .5, 0, .17, L + .06), '#17191d']); for (const s of [-1, 1]) trim.push([box(.05, .2, .46, s * W * .55, .25, L + .06), '#17191d'], [box(.05, .3, 1.1, s * (W / 2 + .03), .55, -.35), '#17191d']); }
     if (t.stripe) trim.push([box(W + .02, .14, t.L * .8, 0, .72, 0), t.stripe]);
     if (t.sign) lamp.push([box(.6, .2, .22, 0, 1.68, -.2), t.sign]);
     if (t.bar) { lamp.push([box(.5, .14, .24, .36, 1.62, -.2), '#ff7a2f'], [box(.5, .14, .24, -.36, 1.62, -.2), '#45d6ff']); }
@@ -93,7 +103,7 @@ export class Fleet {
   }
   spawn(type, x, z, h, mode = 'parked', o = {}) {
     if (this.cars.filter(c => c.type.key === type).length >= CAP) return null;
-    const t = TYPES[type], c = { type: t, x, z, y: 0, h, vx: 0, vz: 0, vy: 0, mode, col: pick(t.colors), hp: 100, pitch: 0, roll: 0, lean: 0, spin: 0, steer: 0, stall: 0, air: 0, ctl: { throttle: 0, steer: 0, hand: 0 }, stuck: 0, rev: 0, crew: 1, t: 0, ...o };
+    const t = TYPES[type], c = { type: t, x, z, y: 0, h, vx: 0, vz: 0, vy: 0, mode, col: pick(t.colors), hp: 100, pitch: 0, roll: 0, lean: 0, spin: 0, steer: 0, stall: 0, air: 0, ctl: { throttle: 0, steer: 0, hand: 0 }, stuck: 0, rev: 0, crew: 1, t: 0, ...o }; if (t.turbo && !c.mods) c.mods = { ...mods(), tur: t.turbo };
     c.y = heightAt(x, z, 0); this.cars.push(c); return c;
   }
   remove(c) { const i = this.cars.indexOf(c); if (i >= 0) this.cars.splice(i, 1); c.gone = true; }
@@ -108,7 +118,7 @@ export class Fleet {
       }
       if (!t.boat && c.mode !== 'parked' && c.hp > 0) { const on = c.y > -.5; this.glow.setMatrixAt(gl++, on ? m : ZERO); }
     }
-    for (const k in this.sets) for (const o of this.sets[k]) { o.count = (n[k] ?? -1) + 1; o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true; }
+    for (const k in this.sets) for (const o of this.sets[k]) { o.count = (n[k] ?? -1) + 1; o.visible = o.count > 0; o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true; }
     this.wheels.count = w; this.wheels.instanceMatrix.needsUpdate = true; if (this.wheels.instanceColor) this.wheels.instanceColor.needsUpdate = true; this.glow.count = gl; this.glow.instanceMatrix.needsUpdate = true;
   }
 }

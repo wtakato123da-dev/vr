@@ -9,6 +9,7 @@ import { sfx } from './audio.js';
 const $ = id => document.getElementById(id), PI = Math.PI, W = 14, D = 9.5, H = 5, HOUSE = 16, NAME = 'しおさいガレージ';
 export const HALL = 20;
 const SAY = {
+  hatch: '小さいのに、いちばん元気。「プシュッ」と鳴くのが、ごきげんの合図', kaku: '角を丸めなかった時代の、頑固で速い四角', shark: '左右に張った鼻は、どこから見ても かくしようがない',
   compact: '小さくて、狭い路地も坂もへっちゃら。買い出しの相棒', sedan: '潮時でいちばん見かける、落ち着いた一台', taxi: '屋根の灯りに、街じゅうの行き先が詰まっている', sport: '低く、長く、とがった一台。朝の海沿いで回したくなる', truck: '荷台の傷は働きもののしるし。魚も家具もどんと来い',
   guard: '警備隊の払い下げ、ということにしておこう', limo: '幌のない、長い一台。乗っているだけで話が通る', rally: '砂も泥も置いてきぼり。目玉は四つ', buggy: '骨組みと、エンジンと、風。砂丘の人気者', gt: '港の直線で、いちばん先に消える影', scooter: 'おかもち一つで、街の裏道をぜんぶ知っている' };
 const el = (t, c, x, ...k) => { const e = document.createElement(t); if (c) e.className = c; if (x) e.textContent = x; e.append(...k.filter(Boolean)); return e; };
@@ -87,9 +88,9 @@ export class Showroom {
   rev() { const c = this.cars.find(c => c.i === this.on); if (c) this.motor = { type: c.type, hp: 100, vf: 1, air: 0, slip: 0, ctl: { throttle: 1 }, still: 1, t: 0 }; }
   msg(t) { $('shM').textContent = t; }
   draw() {
-    const g = this.g, G = g.tune.cars, q = G[this.on], t = TYPES[q.type], [got, all, L, m] = this.full(q), e = effect({ mods: m }, 0), now = this.on === (g.save.gi || 0), k = this.cars.findIndex(c => c.i === this.on), bar = (n, v, max, s) => { const u = el('u'); u.style.width = clamp(v / max * 100, 4, 100) + '%'; return el('div', 'shb', '', el('span', '', n), el('i', '', '', u), el('b', '', s)); };
+    const g = this.g, G = g.tune.cars, q = G[this.on], t = TYPES[q.type], [got, all, L, m] = this.full(q), e = effect({ mods: m, bst: 1 }, 0), now = this.on === (g.save.gi || 0), k = this.cars.findIndex(c => c.i === this.on), bar = (n, v, max, s) => { const u = el('u'); u.style.width = clamp(v / max * 100, 4, 100) + '%'; return el('div', 'shb', '', el('span', '', n), el('i', '', '', u), el('b', '', s)); };
     $('show').classList.toggle('wide', !!this.wide); $('show').classList.toggle('one', this.cars.length < 2); $('shN').textContent = `${k + 1} / ${this.cars.length}台`; $('shT').textContent = t.name; $('shO').hidden = !now; this.msg(SAY[q.type] || '');
-    $('shB').replaceChildren(bar('最高速度', t.max * e.max, 74, `${Math.round(t.max * e.max * 3.6)}km/h`), bar('加速', t.acc * e.acc, 34, (t.acc * e.acc).toFixed(1)), bar('曲がり', t.grip * e.grip, 18, (t.grip * e.grip).toFixed(1)), bar('改造度', got, all, `${got}/${all}`)); const on = L.filter(k => m[k]); $('shP').replaceChildren(...(on.length ? on.map(k => el('span', '', PARTS[k].name + (PARTS[k].yen.length > 1 ? ` ${m[k]}段` : ''))) : ['改造なし。素のまま']));
+    $('shB').replaceChildren(bar('最高速度', t.max * e.max, 90, `${Math.round(t.max * e.max * 3.6)}km/h`), bar('加速', t.acc * e.acc, 46, (t.acc * e.acc).toFixed(1)), bar('曲がり', t.grip * e.grip, 18, (t.grip * e.grip).toFixed(1)), bar('改造度', got, all, `${got}/${all}`)); const on = L.filter(k => m[k]); $('shP').replaceChildren(...(on.length ? on.map(k => el('span', '', PARTS[k].name + (PARTS[k].yen.length > 1 ? ` ${m[k]}段` : ''))) : ['改造なし。素のまま']));
     $('shU').hidden = now; $('shD').textContent = this.dark ? '灯りをつける' : '灯りを落とす'; $('shW').textContent = this.wide ? 'もどす' : 'ひろく見る'; }
   camera(cam, look, dt) {
     const s = matchMedia('(pointer:coarse)').matches ? .0034 : .0026, up = cam.aspect < 1, port = up ? 1 : 0; if (look.x || look.y) this.rest = 2.5; this.yaw -= look.x * s; this.pit = clamp(this.pit + look.y * s, up ? .16 : .02, .62); look.x = look.y = 0; const c = this.cars.find(c => c.i === this.on), l = c ? c.type.L : 4, d = (up ? 8.2 : this.wide ? 5.6 : 6.4) * clamp(.55 + l * .1, .8, 1.12), n = port || this.wide ? 0 : d * .26, a = this.yaw, y = .72 + Math.sin(this.pit) * d, r = Math.cos(this.pit) * d;
