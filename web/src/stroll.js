@@ -100,6 +100,14 @@ export class Stroll {
     };
     this.g.pos.y = this.groundAt(this.g.pos.x, this.g.pos.z, 10);
     this.active = true;
+    // 背景ごとの「おさんぽ専用の見た目」：もとの背景を隠して、空の色や霧を変える
+    this.savedLook = null;
+    if (map.hideStage || map.bg != null) {
+      this.savedLook = { bg: c.scene.background, fog: c.scene.fog };
+      if (map.hideStage && c.hideStage) c.hideStage(true);
+      if (map.bg != null) c.scene.background = new THREE.Color(map.bg);
+      if (map.fog) c.scene.fog = new THREE.Fog(map.fog[0], map.fog[1], map.fog[2]);
+    }
     Object.assign(S, { move: 0, run: 0, phase: 0, air: 0, sitK: 0, sitFn: (c.motion('chairsit') || {}).fn || null });
     if (c.partnerVrm && c.partnerVrm()) c.partnerVrm().scene.visible = false;
     c.setMotion(STROLL_MOTION);
@@ -120,13 +128,16 @@ export class Stroll {
     $('sr-top').hidden = false;
     $('sr-title').textContent = '🚶 おさんぽ　' + (c.stageLabel() || '');
     const help = $('sr-help');
-    help.innerHTML = map.full
+    help.innerHTML = map.help
+      ? map.help
+      : map.full
       ? 'スティック／WASD で歩く・Shift か「走る」で走る・Space か「ジャンプ」<br>段差や階段はそのまま、高い台はジャンプで乗れるよ。ベンチの前で「座る」'
       : 'スティック／WASD で歩く・Shift で走る・Space でジャンプ<br>この背景は、まだ歩くだけ（乗れる物は準備中）';
     help.hidden = false;
     clearTimeout(this._helpT);
-    this._helpT = setTimeout(() => (help.hidden = true), 8000);
+    this._helpT = setTimeout(() => (help.hidden = true), map.help ? 11000 : 8000);
     this.updateSitBtn();
+    if (map.attach) map.attach(this);
   }
 
   stop() {
@@ -134,6 +145,13 @@ export class Stroll {
     const c = this.ctx;
     this.active = false;
     const g = this.g;
+    if (g && g.map && g.map.detach) g.map.detach(this);
+    if (this.savedLook) {
+      c.scene.background = this.savedLook.bg;
+      c.scene.fog = this.savedLook.fog;
+      if (c.hideStage) c.hideStage(false);
+      this.savedLook = null;
+    }
     if (g && g.root) {
       c.scene.remove(g.root);
       g.root.traverse((o) => {
@@ -296,6 +314,7 @@ export class Stroll {
     // 床にもぐらない
     const floorY = this.groundAt(c.camera.position.x, c.camera.position.z, c.camera.position.y) + 0.25;
     if (c.camera.position.y < floorY) c.camera.position.y = floorY;
+    if (g.map.tick) g.map.tick(dt, this);
   }
   place(vrm) {
     const g = this.g;
@@ -320,6 +339,8 @@ export class Stroll {
     g.seat = null;
     // ベンチの前へ一歩
     g.pos.set(s.x + Math.sin(s.yaw) * 0.6, 0, s.z + Math.cos(s.yaw) * 0.6);
+    this.pushOut(g.pos);
+    g.pos.y = this.groundAt(g.pos.x, g.pos.z, s.y);
     this.updateSitBtn();
   }
   updateSitBtn() {
@@ -421,6 +442,10 @@ export class Stroll {
     // キーボード
     window.addEventListener('keydown', (e) => {
       if (!this.active || /INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || '')) return;
+      if (!e.repeat && this.g && this.g.map.onKey && this.g.map.onKey(e.code, this)) {
+        e.preventDefault();
+        return;
+      }
       if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyE', 'Escape'].includes(e.code)) e.preventDefault();
       if (e.code === 'Space' && !e.repeat) this.input.jump = true;
       else if (e.code === 'KeyE' && !e.repeat) this.g && this.g.seat ? this.standUp() : this.sitDown();

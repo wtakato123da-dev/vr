@@ -4279,6 +4279,9 @@ const stroll = new Stroll({
   motion: (id) => [...MOTIONS, ...ACTION_MOTIONS].find((m) => m && m.id === id) || null,
   stageId: () => currentStage,
   stageLabel: () => (STAGES.find((st) => st.id === currentStage) || {}).label || '',
+  hideStage: (on) => {
+    if (stageObj) stageObj.group.visible = !on;
+  },
   onExit: () => {
     reaction = null;
     if (partner.vrm) applyDuoLayout();

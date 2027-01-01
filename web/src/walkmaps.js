@@ -6,6 +6,7 @@
 //   seats:  [{ x, z, y, yaw }]   座れる場所（y = 座面の高さ、yaw = 座ったときに向く方向）
 //   spawn:  { x, z, yaw }        はじめに立つ場所（yaw = 0 で +z を向く、π で -z を向く）
 import * as THREE from 'three';
+import { popRoomMap } from './poproom.js';
 
 // 黄色と黒のしま（通行止めの柵）
 let STRIPE = null;
@@ -105,6 +106,10 @@ function kit(root) {
 }
 
 export const WALKMAPS = {
+  // 🎀 ポップな部屋：ドラマのセット（壁2面）＋スタジオ。ミニゲーム・ガチャ・もようがえ
+  poproom(root) {
+    return popRoomMap(root, kit(root));
+  },
   // 🌇 夕焼け屋上：南（-z）の手すりの向こうに夕日。塔屋（階段の小屋）の屋根まで階段でのぼれる
   sunset(root) {
     const K = kit(root);
