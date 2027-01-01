@@ -21,6 +21,7 @@ export const GUNS = {
   roar: { name: '山鳴り', kind: '猟銃', m: 'shot', tint: '#e0a060', d: 18, n: 10, rate: .35, mag: 2, rel: 1.1, sp: .032, range: 60, kick: .045, s: 2, from: '「畑荒らしのイノシシ」' },
   fire: { name: 'オオタマヤ', kind: '花火砲', m: 'fire', d: 120, boom: 7, rate: 1.1, mag: 3, rel: 2.2, sp: .004, range: 120, kick: .05, s: 4, from: '「絶叫の三秒」' },
   wadatsumi: { name: 'ワダツミ', kind: '海神の水砲', m: 'fire', tint: '#6fd6ff', d: 95, boom: 5.5, sea: 1, rate: .45, mag: 6, rel: 1.6, sp: .004, range: 120, kick: .03, s: 4, from: 'トロフィー42個' },
+  senrin: { name: '千輪の大筒', kind: '花火砲', does: '引き金をひくたび、夜空いっぱいの千輪菊。当たる広さは花火砲でいちばん', m: 'fire', tint: '#ff8ad8', d: 150, boom: 10, rate: .7, mag: 6, rel: 1.9, sp: .003, range: 140, kick: .05, s: 4, from: '遊技場の景品交換所' },
 };
 export const WEAR = {
   goggle: { name: '砂潮のゴーグル', does: '砂の上でも車がすべりにくい', from: '「砂の大波」' },
@@ -56,6 +57,10 @@ export const WEAR = {
   kaze: { name: '風切りの靴', does: '金色の靴。高く跳べて、落ちてもけがをしない', from: 'トロフィー14個' },
   niji: { name: '虹うろこの塗料', does: 'マイカーが虹色に輝く', from: 'トロフィー20個' },
   awa: { name: '泡の小手', does: '衝撃波が二倍以上の速さでたまる', from: 'トロフィー27個' },
+  shioneko: { name: '招き潮猫', does: 'スロットとパチンコが、いつでも満潮の当たりやすさになる', from: '遊技場の景品交換所' },
+  kozuchi: { name: '打ち出の小づち', does: '敵を倒すたび、小判 (¥60〜140) がこぼれる', from: '遊技場の景品交換所' },
+  sora: { name: '空踏みの足袋', does: '空中で、もう一度だけ跳べる。高い所から落ちても間に合う', from: '遊技場の景品交換所' },
+  kinito: { name: '金の釣り糸', does: '釣った魚が、二倍の値で売れる', from: '遊技場の景品交換所' },
   crown: { name: '潮時の王冠', does: 'かせぐ力 +20。体力がひとりでに全快まで戻る', from: 'トロフィーをすべて' },
 };
 const HOT = '#ffb43a';
