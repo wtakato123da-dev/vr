@@ -747,6 +747,7 @@ export function popRoomMap(root, K) {
       s.textContent = CSS;
       document.head.append(s);
     }
+    removeUI();
     const hud = document.createElement('div');
     hud.id = 'pr-hud';
     hud.innerHTML = '<span id="pr-coin"></span><span id="pr-time" hidden></span>';
@@ -786,10 +787,7 @@ export function popRoomMap(root, K) {
     inv.addEventListener('pointerdown', (e) => e.stopPropagation());
   }
   function removeUI() {
-    for (const id of ['pr-hud', 'pr-side', 'pr-inv', 'pr-pop']) {
-      const el = $(id);
-      if (el) el.remove();
-    }
+    for (const id of ['pr-hud', 'pr-side', 'pr-inv', 'pr-pop']) document.querySelectorAll('#' + id).forEach((el) => el.remove());
   }
   const coinText = () => {
     const el = $('pr-coin');
@@ -1056,14 +1054,18 @@ export function popRoomMap(root, K) {
       removeUI();
       st = null;
     },
+    // ほかのモードへ：ボタンは隠すのではなく、画面から取りのぞく（もどったら作り直す）
     onSuspend() {
       if (mode === 'game') endGame();
       endPlace();
-      toggleInv(false);
-      for (const id of ['pr-hud', 'pr-side']) if ($(id)) $(id).hidden = true;
+      removeUI();
+      act = null;
     },
     onResume() {
-      for (const id of ['pr-hud', 'pr-side']) if ($(id)) $(id).hidden = false;
+      removeUI();
+      buildUI();
+      coinText();
+      act = null;
     },
     onKey(code) {
       if (mode === 'place') {

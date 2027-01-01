@@ -85,7 +85,10 @@ class MainActivity : ComponentActivity() {
             allowFileAccess = false
             allowContentAccess = false
             mediaPlaybackRequiresUserGesture = true
+            // アプリを更新したとき、古いビューアを使い続けないように（中身はアプリ内のファイルなので、毎回読んでも速い）
+            cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
         }
+        webView.clearCache(true)
         webView.setBackgroundColor(Color.parseColor("#2B2F3A"))
         webView.addJavascriptInterface(Bridge(), "AndroidBridge")
         webView.webChromeClient = WebChromeClient()
