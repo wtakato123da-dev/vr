@@ -238,12 +238,7 @@ export class Affection {
     if ((now - this.lastInteract) / 1000 > this.nextIdle) {
       this.lastInteract = now;
       this.nextIdle = 30 + Math.random() * 30;
-      const lv = this.level();
-      this.say(this.line('idle'), 3);
-      if (lv >= 2 && Math.random() < 0.6) {
-        const acts = lv >= 4 ? ['heart', 'kiss', 'wave', 'bye'] : lv >= 3 ? ['wave', 'heart', 'peace'] : ['wave', 'tilt'];
-        this.deps.playOneShot(pick(acts), 2.6);
-      }
+      this.say(this.line('idle'), 3); // ひとりごとは吹き出しだけ（いまの動きやポーズは止めない）
     }
   }
 

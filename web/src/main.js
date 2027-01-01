@@ -900,7 +900,9 @@ function headScreenPos() {
 }
 
 function playOneShot(id, seconds) {
-  if (!vrm || vrmaAction || shooter.active || stealth.active || brawler.active || stroll.active) return;
+  if (!vrm || vrmaAction || shooter.active || stealth.active || brawler.active || stroll.active || jk || battle) return;
+  // 待機中だけ。ほかのモーションやポーズの途中に、急に立ち姿をはさまない
+  if (!motion || !['idle', 'armsup'].includes(motion.id) || Object.keys(poseOffsets).length) return;
   const m = [...MOTIONS, ...ACTION_MOTIONS].find((x) => x.id === id);
   if (!m || m === motion) return;
   const saved = motion;
