@@ -362,3 +362,4 @@ export function walkMapFor(id, root) {
   if (WALKMAPS[id]) return { ...WALKMAPS[id](root), full: true };
   return { bounds: { x0: -6, x1: 6, z0: -5, z1: 6 }, boxes: [], seats: [], spawn: { x: 0, z: 0, yaw: Math.PI }, full: false };
 }
+walkMapFor.has = (id) => !!WALKMAPS[id];

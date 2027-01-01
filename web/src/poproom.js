@@ -1054,6 +1054,15 @@ export function popRoomMap(root, K) {
       removeUI();
       st = null;
     },
+    onSuspend() {
+      if (mode === 'game') endGame();
+      endPlace();
+      toggleInv(false);
+      for (const id of ['pr-hud', 'pr-side']) if ($(id)) $(id).hidden = true;
+    },
+    onResume() {
+      for (const id of ['pr-hud', 'pr-side']) if ($(id)) $(id).hidden = false;
+    },
     onKey(code) {
       if (mode === 'place') {
         if (code === 'KeyR') rotateGhost();

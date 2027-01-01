@@ -260,6 +260,7 @@ async function loadVRMData(buf, rec) {
     aff.onModelLoaded(currentModelId);
     renderFaceAdj();
     renderProfile();
+    autoStroll();
     if (lastVrmaUrl) await loadVRMA(lastVrmaUrl, true);
   } catch (err) {
     console.error(err);
@@ -2841,6 +2842,30 @@ function showBanner(text) {
 
 // ---------- stages ----------
 let currentStage = 'none';
+// 🚶「その場で」：おさんぽで動いた場所を原点にするため、背景のほうをずらす
+const anchor = { on: false, x: 0, y: 0, z: 0, yaw: 0 };
+var strollRef = null; // var: setStage can run before the stroll below is made
+function applyAnchor() {
+  const objs = [stageObj && stageObj.group, strollRef && strollRef.g ? strollRef.g.root : null];
+  const th = -anchor.yaw;
+  const c = Math.cos(th);
+  const sn = Math.sin(th);
+  for (const o of objs) {
+    if (!o) continue;
+    if (anchor.on) {
+      o.rotation.y = th;
+      o.position.set(-(c * anchor.x + sn * anchor.z), -anchor.y, -(-sn * anchor.x + c * anchor.z));
+    } else {
+      o.rotation.y = 0;
+      o.position.set(0, 0, 0);
+    }
+  }
+}
+function setAnchor(a) {
+  if (a) Object.assign(anchor, a, { on: true });
+  else anchor.on = false;
+  applyAnchor();
+}
 var stageObj = null; // var: read by updateMotionButtons before this line runs
 const baseLook = { hemiColor: hemi.color.clone(), hemiGround: hemi.groundColor.clone() };
 function setStage(id, remember = true) {
@@ -2875,6 +2900,8 @@ function setStage(id, remember = true) {
   }
   renderStageChips();
   updateSitButton();
+  if (anchor.on) applyAnchor();
+  if (strollRef) strollRef.onStage(id);
 }
 // 💺 a seat under her while a sitting motion plays (the stage's own seat style if it has one)
 let seatObj = null;
@@ -4234,7 +4261,13 @@ const shooter = new Shooter({
   },
   motion: (id) =>
     [...MOTIONS, ...ACTION_MOTIONS, ...Object.values(BATTLE_MOTIONS), ...Object.values(FG)].find((m) => m && m.id === id) || MOTIONS[0],
+  // おさんぽの「その場で」から始めたら、いまの背景と、その場の障害物のまま
+  obstacles: () => (anchor.on && stroll.g ? stroll.anchoredBoxes() : null),
   prepareStage: (id) => {
+    if (anchor.on && currentStage !== 'none') {
+      shooterAutoStage = false;
+      return;
+    }
     shooterAutoStage = currentStage;
     let pickId = id;
     if (!pickId || pickId === 'random' || !STAGES.some((st) => st.id === pickId)) {
@@ -4267,6 +4300,24 @@ const shooter = new Shooter({
   },
 });
 // ---------- 🚶 おさんぽ ----------
+// おさんぽが基本：モデルを開いたら、おさんぽから始める（設定で切りかえ。ほかのページに埋めこまれているときはしない）
+function strollIsBase() {
+  try {
+    return localStorage.getItem('vrmviewer.strollBase') !== '0';
+  } catch {
+    return true;
+  }
+}
+function autoStroll() {
+  if (window.self !== window.top || !strollIsBase()) return;
+  setTimeout(() => {
+    if (!vrm || jk || battle || shooter.active || stealth.active || brawler.active || vrmaAction) return;
+    if (stroll.active) stroll.stop(true);
+    else if (stroll.suspended) stroll.stop(true);
+    if (!currentStage || currentStage === 'none') setStage('sunset');
+    stroll.start();
+  }, 400);
+}
 const stroll = new Stroll({
   scene,
   camera,
@@ -4282,12 +4333,46 @@ const stroll = new Stroll({
   hideStage: (on) => {
     if (stageObj) stageObj.group.visible = !on;
   },
+  setStage: (id) => setStage(id),
+  stages: () => STAGES,
+  setAnchor,
+  openPanel: (k) => {
+    const p = $(`${k}-panel`);
+    if (p && p.hidden) togglePanel(p);
+  },
+  // 「その場で」へ：ふつうのビューアの状態にもどす（背景はずらしてある）
+  onSuspend: () => {
+    reaction = null;
+    applyDuoLayout();
+    frameModel();
+    selectMotion(MOTIONS[0]);
+  },
+  // おさんぽへもどる前に：遊んでいるゲームがあれば、もどれない
+  beforeResume: () => {
+    if (jk || battle || shooter.active || stealth.active || brawler.active) {
+      setStatus('いまのゲームを終えてから、おさんぽにもどってね', true);
+      return false;
+    }
+    if (vrmaAction) stopVRMA();
+    panels.forEach((p) => (p.hidden = true));
+    setStatus('');
+    return true;
+  },
   onExit: () => {
     reaction = null;
     if (partner.vrm) applyDuoLayout();
     frameModel();
     selectMotion(MOTIONS[0]);
   },
+});
+strollRef = stroll;
+$('opt-stroll-base').checked = strollIsBase();
+$('opt-stroll-base').addEventListener('change', (e) => {
+  try {
+    localStorage.setItem('vrmviewer.strollBase', e.target.checked ? '1' : '0');
+  } catch {
+    /* ignore */
+  }
 });
 let stealthPrevStage = null;
 const stealth = new Stealth({
@@ -4395,6 +4480,7 @@ $('btn-play-stroll').addEventListener('click', () => {
   if (vrmaAction) stopVRMA();
   if (jk) return setStatus('いまのゲームを終えてから、おさんぽしてね', true);
   panels.forEach((p) => (p.hidden = true));
+  if (stroll.suspended) return stroll.resume();
   // 背景が「なし」なら、夕焼け屋上へ
   if (!currentStage || currentStage === 'none') setStage('sunset');
   stroll.start();
@@ -4664,6 +4750,11 @@ window.viewer = {
   // for testing
   _shooter: () => shooter,
   _stroll: () => stroll,
+  _partnerBuf: async (buf) => {
+    await partner.load(loader, buf, { id: 't-partner', unsaved: true, title: 'あいて', fileName: 'p.vrm' }, camera);
+    partner.setMotion(MOTIONS[0]);
+    applyDuoLayout();
+  },
   _stealth: () => stealth,
   _brawler: () => brawler,
   _select: (id) => selectMotion(MOTIONS.find((m) => m.id === id)),

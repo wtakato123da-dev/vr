@@ -635,6 +635,18 @@ export class Shooter {
     const ar = map ? Math.min(this.opts.arena || 30, (map.size / 2) * 0.92) : this.opts.arena || 13;
     this.g.R = ar * u;
     if (map) this.buildMap(map, u, root);
+    // おさんぽの「その場で」から：その場の壁や台を、見えない障害物にする
+    const ex = !map && c.obstacles ? c.obstacles() : null;
+    if (ex) {
+      this.g.R = Math.min(this.g.R, ex.R * u);
+      for (const b of ex.boxes) {
+        const grp = new THREE.Group();
+        grp.position.set(b.x, 0, b.z);
+        grp.userData = { half: Math.max(b.hx, b.hz), hx: b.hx, hz: b.hz, h: Math.min(b.h, 6) };
+        root.add(grp);
+        this.g.crates.push(grp);
+      }
+    }
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(this.g.R - 0.4 * u, this.g.R, 160),
       new THREE.MeshBasicMaterial({ color: 0xff5050, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
@@ -642,7 +654,7 @@ export class Shooter {
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.01;
     root.add(ring);
-    const nCr = map ? 4 : Math.round(7 * (ar / 13) ** 2 * 0.6) || 7;
+    const nCr = ex ? 0 : map ? 4 : Math.round(7 * (ar / 13) ** 2 * 0.6) || 7;
     for (let i = 0; i < nCr; i++) {
       const cr = makeCrate(u);
       const a = (i / nCr) * TAU + rand(-0.3, 0.3);

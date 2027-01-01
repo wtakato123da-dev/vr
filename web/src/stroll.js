@@ -57,6 +57,16 @@ const CSS = `
 #sr-top{position:fixed;top:calc(env(safe-area-inset-top) + 10px);right:10px;z-index:8;display:flex;gap:8px;align-items:center}
 #sr-top span{color:#fff;font:700 13px sans-serif;text-shadow:0 1px 3px #000;background:rgba(20,22,30,.5);padding:6px 10px;border-radius:14px}
 #sr-top button{border-radius:16px;padding:7px 14px;border:1px solid rgba(255,255,255,.5);background:rgba(30,34,44,.7);color:#fff;font:700 13px sans-serif}
+#sr-top{flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 150px)}
+#sr-top button.hi{background:rgba(255,130,180,.8)}
+#sr-back{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 8px);transform:translateX(-50%);z-index:8;border-radius:18px;padding:8px 16px;border:2px solid #fff;background:rgba(90,180,120,.92);color:#fff;font:800 14px sans-serif;box-shadow:0 3px 10px rgba(0,0,0,.3)}
+#sr-back[hidden],body.in-battle #sr-back{display:none}
+#sr-stages{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 56px);transform:translateX(-50%);z-index:9;width:min(560px,94vw);max-height:60vh;overflow:auto;background:rgba(24,26,36,.94);border-radius:16px;padding:10px;color:#fff;font:700 13px sans-serif}
+#sr-stages[hidden]{display:none}
+#sr-stages .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px;margin-top:8px}
+#sr-stages button{border-radius:12px;padding:8px 4px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;font:700 12px sans-serif}
+#sr-stages button.cur{background:rgba(255,130,180,.6)}
+#sr-stages button i{font-style:normal;font-size:10px;color:#9fe0b0;display:block}
 #sr-help{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 56px);transform:translateX(-50%);z-index:8;max-width:92vw;color:#fff;font:600 12px sans-serif;text-align:center;background:rgba(20,22,30,.62);padding:8px 14px;border-radius:12px;pointer-events:none;line-height:1.6}
 `;
 
@@ -68,6 +78,7 @@ export class Stroll {
     this.input = { mx: 0, my: 0, run: false, runToggle: false, jump: false };
     this.keys = new Set();
     this._ui = false;
+    this.suspended = false; // 「その場で」モード中（キャラは動いた場所のまま、ふつうのビューアの操作ができる）
   }
 
   // ---------- はじまりと、おわり ----------
@@ -75,7 +86,8 @@ export class Stroll {
     const c = this.ctx;
     const vrm = c.vrm();
     if (!vrm) return;
-    if (this.active) this.stop();
+    if (this.suspended) return this.resume();
+    if (this.active) this.stop(true);
     this.buildUI();
     const u = c.hipsY() / 0.9;
     const root = new THREE.Group();
@@ -88,6 +100,7 @@ export class Stroll {
       u,
       root,
       map,
+      stageId,
       pos: new THREE.Vector3(sp.x, 0, sp.z),
       vy: 0,
       air: false,
@@ -99,7 +112,6 @@ export class Stroll {
       bodyH: 1.5 * u,
     };
     this.g.pos.y = this.groundAt(this.g.pos.x, this.g.pos.z, 10);
-    this.active = true;
     // 背景ごとの「おさんぽ専用の見た目」：もとの背景を隠して、空の色や霧を変える
     this.savedLook = null;
     if (map.hideStage || map.bg != null) {
@@ -108,6 +120,16 @@ export class Stroll {
       if (map.bg != null) c.scene.background = new THREE.Color(map.bg);
       if (map.fog) c.scene.fog = new THREE.Fog(map.fog[0], map.fog[1], map.fog[2]);
     }
+    this.enter(true);
+    if (map.attach) map.attach(this);
+  }
+  // おさんぽの操作を始める（はじめて／「その場で」からもどったとき）
+  enter(first) {
+    const c = this.ctx;
+    const vrm = c.vrm();
+    const map = this.g.map;
+    const u = this.g.u;
+    this.active = true;
     Object.assign(S, { move: 0, run: 0, phase: 0, air: 0, sitK: 0, sitFn: (c.motion('chairsit') || {}).fn || null });
     if (c.partnerVrm && c.partnerVrm()) c.partnerVrm().scene.visible = false;
     c.setMotion(STROLL_MOTION);
@@ -126,24 +148,143 @@ export class Stroll {
     document.body.classList.add('in-battle', 'in-stroll');
     $('sr-pad').hidden = false;
     $('sr-top').hidden = false;
-    $('sr-title').textContent = '🚶 おさんぽ　' + (c.stageLabel() || '');
+    $('sr-back').hidden = true;
+    $('sr-title').textContent = '🚶 ' + (c.stageLabel() || 'おさんぽ');
+    this.updateSitBtn();
+    if (!first) return;
     const help = $('sr-help');
     help.innerHTML = map.help
       ? map.help
       : map.full
-      ? 'スティック／WASD で歩く・Shift か「走る」で走る・Space か「ジャンプ」<br>段差や階段はそのまま、高い台はジャンプで乗れるよ。ベンチの前で「座る」'
-      : 'スティック／WASD で歩く・Shift で走る・Space でジャンプ<br>この背景は、まだ歩くだけ（乗れる物は準備中）';
+      ? 'スティック／WASD で歩く・Shift か「走る」で走る・Space か「ジャンプ」<br>段差や階段はそのまま、高い台はジャンプで乗れるよ。ベンチの前で「座る」<br>🎭 その場で＝ここでポーズ・モーション　🎮 あそぶ＝ここでゲーム　🏞 背景を変える'
+      : 'スティック／WASD で歩く・Shift で走る・Space でジャンプ<br>この背景は、まだ歩くだけ（乗れる物は準備中）<br>🎭 その場で＝ここでポーズ・モーション　🎮 あそぶ＝ここでゲーム';
     help.hidden = false;
     clearTimeout(this._helpT);
-    this._helpT = setTimeout(() => (help.hidden = true), map.help ? 11000 : 8000);
-    this.updateSitBtn();
-    if (map.attach) map.attach(this);
+    this._helpT = setTimeout(() => (help.hidden = true), map.help ? 11000 : 9000);
   }
 
-  stop() {
+  // ---------- 「その場で」：キャラが動いた場所を中心に、ふつうのビューアにもどる ----------
+  // 背景（とおさんぽの地図）のほうをずらして、キャラの立っている所を原点にする。
+  // そうすれば、モーション・ポーズ・ゲームなどは、ふだんどおり原点で動かせる。
+  suspend() {
     if (!this.active) return;
     const c = this.ctx;
+    const g = this.g;
+    if (g.seat) this.standUp();
     this.active = false;
+    this.suspended = true;
+    this.keys.clear();
+    Object.assign(this.input, { mx: 0, my: 0, run: false, jump: false });
+    // カメラのあった側（物がないとわかっている側）へ振りむく。90°ごと（当たり判定の四角がそのまま使える）
+    const cp = c.camera.position;
+    const yaw = Math.round(Math.atan2(cp.x - g.pos.x, cp.z - g.pos.z) / (Math.PI / 2)) * (Math.PI / 2);
+    g.yaw = yaw;
+    this.anchor = { x: g.pos.x, y: g.pos.y, z: g.pos.z, yaw };
+    c.setAnchor(this.anchor);
+    this.restoreControls();
+    if (c.partnerVrm && c.partnerVrm()) c.partnerVrm().scene.visible = true;
+    document.body.classList.remove('in-battle', 'in-stroll');
+    $('sr-pad').hidden = true;
+    $('sr-top').hidden = true;
+    $('sr-help').hidden = true;
+    $('sr-stages').hidden = true;
+    $('sr-back').hidden = false;
+    if (g.map.onSuspend) g.map.onSuspend(this);
+    const camP = c.camera.position.clone();
+    const camT = c.controls.target.clone();
+    c.onSuspend();
+    // カメラは、おさんぽ中に見ていた位置のまま（キャラが原点になった座標に直す）
+    const th = -yaw;
+    const tr = (v) => new THREE.Vector3(Math.cos(th) * (v.x - g.pos.x) + Math.sin(th) * (v.z - g.pos.z), v.y - g.pos.y, -Math.sin(th) * (v.x - g.pos.x) + Math.cos(th) * (v.z - g.pos.z));
+    const p2 = tr(camP);
+    const t2 = tr(camT);
+    t2.y -= 0.35 * g.u; // 頭より少し下（体ぜんたいが入るように）
+    c.camera.position.copy(p2);
+    c.controls.target.copy(t2);
+    c.controls.update();
+  }
+  resume() {
+    if (!this.suspended || !this.g) return;
+    const c = this.ctx;
+    const g = this.g;
+    if (c.beforeResume && c.beforeResume() === false) return;
+    this.suspended = false;
+    c.setAnchor(null);
+    this.anchor = null;
+    g.root.visible = true;
+    // ゲームが背景を変えたままなら、おさんぽの背景へもどす
+    if (c.stageId() !== g.stageId) c.setStage(g.stageId);
+    this.onLook();
+    this.enter(false);
+    if (g.map.onResume) g.map.onResume(this);
+  }
+  // 「その場で」中の地図（キャラが原点）の、ぶつかる箱。ガンアクションの障害物に使う
+  anchoredBoxes() {
+    const g = this.g;
+    const A = this.anchor;
+    if (!g || !A) return null;
+    const cs = Math.cos(-A.yaw);
+    const sn = Math.sin(-A.yaw);
+    const tr = (x, z) => [cs * (x - A.x) + sn * (z - A.z), -sn * (x - A.x) + cs * (z - A.z)];
+    const boxes = [];
+    for (const b of g.map.boxes) {
+      if (b.floor || b.y1 < A.y + 0.35 || b.y0 > A.y + 0.3) continue; // 足もとの床や、頭の上の物はのぞく
+      const [ax, az] = tr(b.x0, b.z0);
+      const [bx, bz] = tr(b.x1, b.z1);
+      const hx = Math.abs(bx - ax) / 2;
+      const hz = Math.abs(bz - az) / 2;
+      const x = (ax + bx) / 2;
+      const z = (az + bz) / 2;
+      if (Math.abs(x) < hx + 0.5 && Math.abs(z) < hz + 0.5) continue; // キャラを閉じこめない
+      boxes.push({ x, z, hx, hz, h: b.y1 - A.y });
+    }
+    const B = g.map.bounds;
+    const d = Math.max(A.x - B.x0, B.x1 - A.x, A.z - B.z0, B.z1 - A.z);
+    return { boxes, R: clamp(d * 0.8, 6, 13) };
+  }
+  // 背景が変わった（「その場で」中に、ゲームが背景を切りかえたときなど）
+  onStage(id) {
+    const g = this.g;
+    if (!g || this.active) return;
+    g.root.visible = id === g.stageId;
+    if (g.root.visible) this.onLook();
+  }
+  onLook() {
+    const g = this.g;
+    const c = this.ctx;
+    if (!g) return;
+    if (g.map.hideStage && c.hideStage) c.hideStage(true);
+    if (g.map.bg != null) c.scene.background = new THREE.Color(g.map.bg);
+    if (g.map.fog) c.scene.fog = new THREE.Fog(g.map.fog[0], g.map.fog[1], g.map.fog[2]);
+  }
+  restoreControls() {
+    const c = this.ctx;
+    if (this.saved) {
+      c.controls.minDistance = this.saved.min;
+      c.controls.maxDistance = this.saved.max;
+      c.controls.maxPolarAngle = this.saved.pol;
+      c.controls.enablePan = this.saved.pan;
+      this.saved = null;
+    }
+  }
+  // おさんぽの中で背景を変える
+  changeStage(id) {
+    const c = this.ctx;
+    this.stop(true);
+    c.setStage(id);
+    this.start();
+  }
+
+  stop(silent = false) {
+    if (!this.active && !this.suspended) return;
+    const c = this.ctx;
+    const wasSusp = this.suspended;
+    this.active = false;
+    this.suspended = false;
+    if (wasSusp) {
+      c.setAnchor(null);
+      this.anchor = null;
+    }
     const g = this.g;
     if (g && g.map && g.map.detach) g.map.detach(this);
     if (this.savedLook) {
@@ -168,17 +309,14 @@ export class Stroll {
       vrm.scene.rotation.y = c.baseRotY();
     }
     if (c.partnerVrm && c.partnerVrm()) c.partnerVrm().scene.visible = true;
-    if (this.saved) {
-      c.controls.minDistance = this.saved.min;
-      c.controls.maxDistance = this.saved.max;
-      c.controls.maxPolarAngle = this.saved.pol;
-      c.controls.enablePan = this.saved.pan;
-    }
+    this.restoreControls();
     document.body.classList.remove('in-battle', 'in-stroll');
     $('sr-pad').hidden = true;
     $('sr-top').hidden = true;
     $('sr-help').hidden = true;
-    c.onExit();
+    $('sr-stages').hidden = true;
+    $('sr-back').hidden = true;
+    if (!silent) c.onExit();
   }
 
   // ---------- 地形 ----------
@@ -365,6 +503,25 @@ export class Stroll {
     this.input.my = y / l;
     this.input.run = k.has('ShiftLeft') || k.has('ShiftRight');
   }
+  toggleStages(force) {
+    const el = $('sr-stages');
+    const show = force != null ? force : el.hidden;
+    el.hidden = !show;
+    if (!show) return;
+    const c = this.ctx;
+    const cur = this.g && this.g.stageId;
+    const list = (c.stages ? c.stages() : []).filter((st) => st.id !== 'none');
+    el.innerHTML =
+      '🏞 おさんぽする背景をえらんでね<div class="g">' +
+      list.map((st) => `<button data-id="${st.id}" class="${st.id === cur ? 'cur' : ''}">${st.icon || ''} ${st.label}${walkMapFor.has(st.id) ? '<i>のぼれる・座れる</i>' : ''}</button>`).join('') +
+      '</div>';
+    el.querySelectorAll('button[data-id]').forEach((b) =>
+      b.addEventListener('click', () => {
+        el.hidden = true;
+        if (b.dataset.id !== cur) this.changeStage(b.dataset.id);
+      }),
+    );
+  }
   buildUI() {
     if (this._ui) return;
     this._ui = true;
@@ -381,8 +538,20 @@ export class Stroll {
     const top = document.createElement('div');
     top.id = 'sr-top';
     top.hidden = true;
-    top.innerHTML = '<span id="sr-title">🚶 おさんぽ</span><button id="sr-exit">おわる</button>';
+    top.innerHTML =
+      '<span id="sr-title">🚶 おさんぽ</span><button id="sr-stage">🏞 背景</button><button id="sr-pose" class="hi">🎭 その場で</button><button id="sr-play" class="hi">🎮 あそぶ</button><button id="sr-exit">おわる</button>';
     document.body.append(top);
+    const back = document.createElement('button');
+    back.id = 'sr-back';
+    back.hidden = true;
+    back.textContent = '🚶 おさんぽにもどる';
+    document.body.append(back);
+    back.addEventListener('click', () => this.resume());
+    const stages = document.createElement('div');
+    stages.id = 'sr-stages';
+    stages.hidden = true;
+    document.body.append(stages);
+    stages.addEventListener('pointerdown', (e) => e.stopPropagation());
     const help = document.createElement('div');
     help.id = 'sr-help';
     help.hidden = true;
@@ -439,6 +608,17 @@ export class Stroll {
     });
     tap('sr-sit', () => (this.g && this.g.seat ? this.standUp() : this.sitDown()));
     $('sr-exit').addEventListener('click', () => this.stop());
+    $('sr-stage').addEventListener('click', () => this.toggleStages());
+    // 🎭 その場で：いまの場所で、モーション・ポーズなど（ふだんのメニュー）
+    $('sr-pose').addEventListener('click', () => {
+      this.suspend();
+      if (this.ctx.openPanel) this.ctx.openPanel('motion');
+    });
+    // 🎮 あそぶ：いまの場所で、じゃんけん・カンフー対戦・ガンアクションなど
+    $('sr-play').addEventListener('click', () => {
+      this.suspend();
+      if (this.ctx.openPanel) this.ctx.openPanel('game');
+    });
     // キーボード
     window.addEventListener('keydown', (e) => {
       if (!this.active || /INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || '')) return;
