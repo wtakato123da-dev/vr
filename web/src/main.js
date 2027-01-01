@@ -29,6 +29,7 @@ import { Partner } from './partner.js';
 import { STAGES, buildStage, disposeStage, makeSeat } from './stages.js';
 import { Affection } from './affection.js';
 import { Shooter } from './shooter.js';
+import { Stroll } from './stroll.js';
 import { Stealth } from './stealth.js';
 import { Brawler, BRAWL_STAGES } from './brawler.js';
 import { BRAWL_STORY } from './brawlStory.js';
@@ -898,7 +899,7 @@ function headScreenPos() {
 }
 
 function playOneShot(id, seconds) {
-  if (!vrm || vrmaAction || shooter.active || stealth.active || brawler.active) return;
+  if (!vrm || vrmaAction || shooter.active || stealth.active || brawler.active || stroll.active) return;
   const m = [...MOTIONS, ...ACTION_MOTIONS].find((x) => x.id === id);
   if (!m || m === motion) return;
   const saved = motion;
@@ -921,7 +922,7 @@ const btBulletGeo = new THREE.CylinderGeometry(0.012, 0.018, 0.07, 8);
 const btBulletMat = new THREE.MeshStandardMaterial({ color: 0xd8a640, metalness: 0.9, roughness: 0.25, emissive: 0x402a00 });
 const btRingGeo = new THREE.TorusGeometry(0.05, 0.006, 6, 24);
 function updateBulletTime(dt) {
-  const on = !!(vrm && !vrmaAction && motion && motion.bulletTime && !jk && !battle && !shooter.active && !stealth.active && !brawler.active);
+  const on = !!(vrm && !vrmaAction && motion && motion.bulletTime && !jk && !battle && !shooter.active && !stealth.active && !brawler.active && !stroll.active);
   if (on && !bt) {
     bt = { bullets: [], rings: [], next: 0, auto: controls.autoRotate, speed: controls.autoRotateSpeed };
     controls.autoRotate = true;
@@ -1216,11 +1217,12 @@ function animate() {
     prevMotionTime += gdt * speed;
     if (blend < 1) blend = Math.min(1, blend + gdt / (motion.blendIn || 0.35));
     const facing = partner.vrm && duo.layout === 'face';
-    if (vrm.lookAt) vrm.lookAt.target = shooter.active || stealth.active || brawler.active ? null : facing ? partner.headNode() : opts.lookAt ? camera : null;
+    if (vrm.lookAt) vrm.lookAt.target = shooter.active || stealth.active || brawler.active || stroll.active ? null : facing ? partner.headNode() : opts.lookAt ? camera : null;
     updateSeat();
     shooter.update(dt);
     stealth.update(dt);
     brawler.update(dt);
+    stroll.update(dt);
     if (mixer && vrmaAction) {
       vrmaAction.timeScale = speed;
       mixer.update(dt);
@@ -4264,6 +4266,26 @@ const shooter = new Shooter({
     selectMotion(MOTIONS[0]);
   },
 });
+// ---------- 🚶 おさんぽ ----------
+const stroll = new Stroll({
+  scene,
+  camera,
+  controls,
+  vrm: () => vrm,
+  partnerVrm: () => partner.vrm,
+  hipsY: () => (hipsRest ? hipsRest.y : 0.9),
+  baseRotY: () => mainBaseRotY,
+  setMotion: (m) => forceMotion(m),
+  motion: (id) => [...MOTIONS, ...ACTION_MOTIONS].find((m) => m && m.id === id) || null,
+  stageId: () => currentStage,
+  stageLabel: () => (STAGES.find((st) => st.id === currentStage) || {}).label || '',
+  onExit: () => {
+    reaction = null;
+    if (partner.vrm) applyDuoLayout();
+    frameModel();
+    selectMotion(MOTIONS[0]);
+  },
+});
 let stealthPrevStage = null;
 const stealth = new Stealth({
   scene,
@@ -4363,6 +4385,16 @@ $('btn-play-shooter').addEventListener('click', () => {
   if (vrmaAction) stopVRMA();
   panels.forEach((p) => (p.hidden = true));
   shooter.openSetup();
+});
+
+$('btn-play-stroll').addEventListener('click', () => {
+  if (!vrm) return setStatus('先にモデルを開いてください', true);
+  if (vrmaAction) stopVRMA();
+  if (jk) return setStatus('いまのゲームを終えてから、おさんぽしてね', true);
+  panels.forEach((p) => (p.hidden = true));
+  // 背景が「なし」なら、夕焼け屋上へ
+  if (!currentStage || currentStage === 'none') setStage('sunset');
+  stroll.start();
 });
 
 $('btn-play-view').addEventListener('click', () => {
@@ -4628,6 +4660,7 @@ window.viewer = {
   setStatus,
   // for testing
   _shooter: () => shooter,
+  _stroll: () => stroll,
   _stealth: () => stealth,
   _brawler: () => brawler,
   _select: (id) => selectMotion(MOTIONS.find((m) => m.id === id)),
