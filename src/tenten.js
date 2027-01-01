@@ -4,6 +4,7 @@ import { VIL, MOVES } from './villains.js';
 import { ALLY } from './ally.js';
 import { clamp, lerp, heightAt } from './world.js';
 import { sfx } from './audio.js';
+import { mane } from './manes.js';
 import './kuromaku.js';
 const E = '#241c1a', S = Math.sin, K = Math.cos, R = Math.random, none = { bag: null, hat: null, bun: null };
 const O = CAST.obata.look;
@@ -15,9 +16,9 @@ Object.assign(LOOK, {
   guro: { skin: '#f5d9bf', hair: '#f4f0e6', spike: '#f4f0e6', top: '#fffdf4', sleeve: '#fffdf4', bot: '#20212b', shoe: '#fffdf4', scarf: '#20212b', domino: '#20212b', eye: E, ...none },
   santen: { skin: '#c9c2d8', hair: '#4a4660', top: '#4a4660', sleeve: '#4a4660', bot: '#38344c', robe: '#4a4660', shoe: '#23202f', cowl: '#5a5674', fmask: '#efeaf6', fslit: '#38344c', mantle: '#38344c', sash: '#efeaf6', bld: [1.14, .9, .9, 1, 1, 1.05, 1], eye: E, ...none },
   tsuzuku: { skin: '#cdbbe6', hair: '#231c36', long: '#231c36', top: '#2f2346', sleeve: '#2f2346', bot: '#231c36', robe: '#2f2346', shoe: '#17121f', horns: '#f0e2bc', collar: '#6a2f9a', mantle: '#4a2478', trim: '#ffcf4a', sash: '#ffcf4a', gaunt: '#ffcf4a', bld: [1.06, 1.12, 1.05, 1, 1, 1.06, 1.1], eye: E, ...none } });
-export const ARA = { skin: '#fbe6d4', hair: '#f0cd72', long: '#f0cd72', top: '#fffdf4', sleeve: '#fffdf4', bot: '#fffdf4', robe: '#fffdf4', lleg: '#fffdf4', sash: '#d8432f', specs: '#d8432f', crown: '#ffd23f', shoe: '#ffd23f', mantle: '#ffe9ef', trim: '#ffd23f', eye: E, ...none };
-export const MATAKA = { skin: '#f8dcc4', hair: '#e2703f', long: '#e2703f', top: '#ffd3de', sleeve: '#ffd3de', bot: '#ff93b4', skirt: '#ff93b4', lleg: '#fffdf4', sash: '#fffdf4', ruff: '#fffdf4', crown: '#ffd23f', shoe: '#c23a5c', cane: '#8d99a6', eye: E, ...none };
-export const MUJIKO = { skin: '#e3b08a', hair: '#3a2a20', pony: '#3a2a20', top: '#f0ead8', sleeve: '#f0ead8', vest: '#ff8a2a', bot: '#3a4a5a', mcap: '#2f6f8f', brim: '#2f6f8f', shoe: '#23282b', gaunt: '#fffdf4', eye: E, ...none };
+export const ARA = { skin: '#fbe6d4', ...mane('ara'), top: '#fffdf4', sleeve: '#fffdf4', bot: '#fffdf4', robe: '#fffdf4', lleg: '#fffdf4', sash: '#d8432f', specs: '#d8432f', crown: '#ffd23f', shoe: '#ffd23f', mantle: '#ffe9ef', trim: '#ffd23f', eye: E, ...none };
+export const MATAKA = { skin: '#f8dcc4', ...mane('mataka'), top: '#ffd3de', sleeve: '#ffd3de', bot: '#ff93b4', skirt: '#ff93b4', lleg: '#fffdf4', sash: '#fffdf4', ruff: '#fffdf4', crown: '#ffd23f', shoe: '#c23a5c', cane: '#8d99a6', eye: E, ...none };
+export const MUJIKO = { skin: '#e3b08a', ...mane('mujiko'), top: '#f0ead8', sleeve: '#f0ead8', vest: '#ff8a2a', bot: '#3a4a5a', mcap: '#2f6f8f', brim: '#2f6f8f', shoe: '#23282b', gaunt: '#fffdf4', eye: E, ...none };
 export const YOKI = { skin: '#f0cfae', hair: '#efeae0', beard: '#efeae0', crown: '#ffcf3a', top: '#b23a50', sleeve: '#b23a50', bot: '#8a2a3c', robe: '#b23a50', mantle: '#d04a5e', trim: '#fffdf4', collar: '#fffdf4', shoe: '#5a3a1c', sash: '#ffcf3a', bld: [.92, 1.3, 1.1, 1.08, 1.12, .98, 1.1], eye: E, ...none };
 export const DAIJI = { skin: '#dcb492', hair: '#3a3550', beard: '#3a3550', hat: '#4a3f78', top: '#4a3f78', sleeve: '#4a3f78', bot: '#38305c', robe: '#4a3f78', specs: '#ffcf3a', sash: '#ffcf3a', shoe: '#23202f', eye: E, bag: null, bun: null };
 const mob = (hair, top, bot, o) => ({ skin: '#f0cba6', hair, top, sleeve: top, bot, vest: '#8a5a34', shoe: '#6a4a2e', sash: '#8a5a34', eye: E, ...none, ...o });

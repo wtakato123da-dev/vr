@@ -4,6 +4,7 @@ import './kuromaku.js';
 import { CAST, SCENES, REELS, cu, two, wide, card } from './scenes.js';
 import { SUIT } from './hydro.js';
 import { figure, BASE } from './dress.js';
+import { mane } from './manes.js';
 import { sfx } from './audio.js';
 export const N = 'nagi', T = 'tomo', U = 'tsumuji', B = 'nabe', G = 'tsuki', A = 'tsukia', H = 'hachi', C = 'child', KA = 'kagari', NE = 'nejimaki', UT = 'utsutsu', KO = 'kogoe', YO = 'yodomi', S = Math.sin, K = Math.cos, R = Math.random, AO = { look: SUIT };
 export const nar = (t, p, q, f, p2, q2, o) => wide(t, p, q, f, p2, q2, { s: 4.4, ...o }), head = (n, t) => ({ s: 4, hold: .8, ep: [`ヒーロー編　${n}`, t, ''], sfx: ['ki'], at: [[.28, 'ki'], [.5, 'stamp']], calm: 1 }), tail = (n, t) => ({ s: 3.6, hold: .8, ep: [t, `ヒーロー編　${n}`, '了'], fin: 1, sfx: ['ki'], at: [[.3, 'ki']], calm: 1 }), big = (w, c, p, q, f, o) => wide('', p, q, f, p, q, { s: 2.8, big: [w, 'r', c], sfx: 'iyo', ...o });
@@ -21,7 +22,7 @@ export const wear = (id, L) => c => { const q = at(c, id); if (q) q.look = { ...
 export const ice = L => c => { for (const [x, z, s = 1] of L) { P(c, 'ice', x, 1.05 * s, z, { s: [.8 * s, 1.35 * s, .8 * s], c: '#d8f0ff', o: { h: x * 3 } }); P(c, 'ice', x + .5, .4 * s, z + .3, { s: [.45 * s, .6 * s, .45 * s], c: '#c6e6ff', o: { h: z } }); } }, gears = L => c => { for (const [x, y, z, s, t = 1.5] of L) P(c, 'gear', x, y, z, { s: [s, s, s], c: '#d9a63a', turn: t }); };
 export const dark = (id, k = 1) => (c, dt) => { const q = at(c, id); if (!q || q.off || R() > dt * 9 * k) return; F(c).prop({ k: 'fire', x: q.x + (R() - .5) * .6, y: q.y - .1, z: q.z + (R() - .5) * .6, s: [1, 1.9, 1], c: '#1c1428', grow: .3, life: .9, o: { u: 1, a: .45, o: R() * 9 } }); }, all = (...L) => (c, dt, C) => { for (const f of L) f(c, dt, C); };
 export const PIER = [-200, 362], MART = [-72, 108], QUAY = [258, 154], STAND = [-158, -716], YAMA = [-716, 8], PARK = [108, 226], PLAZA = [-36, -14], known = k => g => !!g.save.side?.[k], fresh = k => g => !g.save.side?.[k];
-Object.assign(CAST, { sayo: { name: 'サヨ', v: 300, look: { ...figure({ ...BASE, hair: 'bob', hc: '#4a3426', top: 'suit', tc: '#284b44', bot: 'skirt', bc: '#23282b', sc: '#8f4a37', acc: 'none' }), ch: 'sayo' } }, gonzo: { name: 'ゴンゾウ', v: 100, look: { ...figure({ ...BASE, hair: 'short', tc: '#d8432f', bot: 'half', bc: '#23282b', acc: 'none' }), ch: 'gonzo' }, o: { scale: 1.14 } } });
+Object.assign(CAST, { sayo: { name: 'サヨ', v: 300, look: { ...figure({ ...BASE, top: 'suit', tc: '#284b44', bot: 'skirt', bc: '#23282b', sc: '#8f4a37', hair: 'short', acc: 'none' }), ...mane('sayo'), ch: 'sayo' } }, gonzo: { name: 'ゴンゾウ', v: 100, look: { ...figure({ ...BASE, hair: 'short', tc: '#d8432f', bot: 'half', bc: '#23282b', acc: 'none' }), ch: 'gonzo' }, o: { scale: 1.14 } } });
 Object.assign(SCENES, {
   /* ================= 一 雫の降る朝 ================= */
   ha: { name: 'ヒーロー編 雫の降る朝', at: PIER, hour: 5.6, keep: 1, tide: -.6, mus: 'glass', tick: rise(30, 13, -1), cast: [[N, 0, 2, 0, { face: 'smile' }]], shots: [

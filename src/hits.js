@@ -4,6 +4,7 @@ import { LOOKS } from './actors.js';
 import { loop, START } from './inaka.js';
 import { sfx } from './audio.js';
 import { LOOK } from './scenes.js';
+import { mane } from './manes.js';
 import { RX } from './ruin.js';
 const at = i => loop[((START + i) % loop.length + loop.length) % loop.length], rest = p => { p.v = p.vx = p.vz = p.vy = 0; p.pose = ''; p.downT = p.down = 0; };
 export const still = (g, r = 999) => { g.quiet = true; const p = g.player; for (const c of [...g.cars]) if (c.mode === 'traffic' && Math.hypot(c.x - p.x, c.z - p.z) < r) g.fleet.remove(c); };
@@ -65,7 +66,7 @@ export const STAGES = {
   /* 高いクレーンから、荷を届けるミオを守る */
   crane: { fade: 1,
     start(g, G, s) { still(g); const p = g.player; s.back = { x: p.x, z: p.z }; g.perch = { at: () => ({ x: 306.4, y: 28, z: 206.6 }) }; g.camYaw = -Math.PI / 2; g.camPitch = .22; p.car = null; for (const q of g.peds) if (Math.abs(q.z - 216) < 16 && q.x > 150) q.dead = 1; s.life = 3; s.q = 0; s.plan = [4, 11, 18, 18.6, 26, 32, 32.8, 40, 46, 46.6, 53, 59, 59.5, 60].map(t => [t, Math.random() < .5 ? 1 : -1]);
-      s.mio = { x: 164, z: 210.6, y: .12, h: Math.PI / 2, v: 0, ph: 0, look: { ...LOOKS.ped(), top: '#ffd23f', bot: '#2d5f7d', hair: '#7d5230', bun: '#7d5230', bag: '#e2452c', hat: null }, mode: 'act', keep: 1, t: 0, vx: 0, vz: 0, vy: 0, down: 0, scale: 1, on: () => { s.oops = 1; } }; g.peds.push(s.mio); },
+      s.mio = { x: 164, z: 210.6, y: .12, h: Math.PI / 2, v: 0, ph: 0, look: { ...LOOKS.ped(), top: '#ffd23f', bot: '#2d5f7d', bun: null, ...mane('mio'), bag: '#e2452c', hat: null }, mode: 'act', keep: 1, t: 0, vx: 0, vz: 0, vy: 0, down: 0, scale: 1, on: () => { s.oops = 1; } }; g.peds.push(s.mio); },
     tick(g, G, s, dt) { const m = s.mio; if (s.oops) return 'ミオに当たってしまった'; if (!m) return null; const F = g.fight.foes().filter(q => q.rush), grab = F.filter(q => Math.hypot(q.x - m.x, q.z - m.z) < 1.3); m.v = grab.length ? 0 : 1.75; m.x += m.v * dt; m.ph += m.v * dt * 3.2; m.pose = grab.length ? 'stagger' : ''; for (const q of grab) { q.pose = 'fists'; if (q.at1 > 3.2) { q.at1 = 0; s.life--; sfx('hit'); g.ui.toast(s.life > 0 ? 'ミオが殴られた! 早く撃て' : ''); if (s.life <= 0) return 'ミオが捕まった'; } }
       while (s.q < s.plan.length && s.t > s.plan[s.q][0]) { const [, d] = s.plan[s.q++]; const x = clamp(m.x + d * (14 + Math.random() * 16), 156, 286); const q = thug(g, x, Math.random() < .35 ? 203.5 : 228.5, { rush: m, sp: 3.1, gun: 'pistol' }); q.gk = null; if (s.q % 4 === 1) sfx('alert'); }
       if (m.x > 284 && !F.length) return true; if (m.x > 284) m.v = 0; return ['ミオに近づく組員を狙撃する', `ミオ ${'●'.repeat(s.life)}${'○'.repeat(3 - s.life)} ・ あと ${Math.max(0, Math.round(284 - m.x))}m${F.length ? ` ・ 敵 ${F.length}人` : ''}`]; },

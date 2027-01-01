@@ -6,6 +6,7 @@ import { loop, main, START, follow } from './inaka.js';
 import { COURSES as SKI } from './alps.js';
 import { lane, ring, spur, STAGES, DESK } from './dune.js';
 import { sfx } from './audio.js';
+import { mane } from './manes.js';
 const $ = id => document.getElementById(id), yen = v => '¥' + v.toLocaleString('ja-JP'), METAL = ['', '銅', '銀', '金'], PI = Math.PI, el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
 const clock = t => t === undefined ? '－' : t >= 60 ? `${Math.floor(t / 60)}分${(t % 60).toFixed(1).padStart(4, '0')}秒` : `${t.toFixed(1)}秒`;
 /* ---------- コース ---------- */
@@ -45,13 +46,13 @@ export const paces = r => {
 /* ---------- 走り手 ---------- */
 // sp 最高速に対する割合 / gr 曲がる力の倍率 / 一騎打ちは上から順に挑む
 export const RIVALS = {
-  lemon: { n: 'レモン', job: '走る配信者', car: 'compact', col: '#ffe14a', c: 'oasis', sp: .9, gr: .82, pay: 1500, look: { hair: '#ffe14a', bun: '#ffe14a', top: '#ff9ec4', bot: '#3f4a66', sleeve: 1 }, a: 'みんな見てる~? 今日は話題の運び屋さんと、オアシスで勝負しちゃいま~す!', w: 'うっそ、負けた! …でも再生数、過去いち! ありがと、運び屋さん!', l: '勝っちゃった~! 高評価、お願いしま~す!' },
+  lemon: { n: 'レモン', job: '走る配信者', car: 'compact', col: '#ffe14a', c: 'oasis', sp: .9, gr: .82, pay: 1500, look: { ...mane('lemon'), top: '#ff9ec4', bot: '#3f4a66', sleeve: 1 }, a: 'みんな見てる~? 今日は話題の運び屋さんと、オアシスで勝負しちゃいま~す!', w: 'うっそ、負けた! …でも再生数、過去いち! ありがと、運び屋さん!', l: '勝っちゃった~! 高評価、お願いしま~す!' },
   gonzo: { n: 'ゴンゾウ', job: '砂漠の荷運び', car: 'truck', col: '#b8432f', c: 'iron', sp: .97, gr: .95, pay: 2200, look: { skin: '#b97f55', hair: '#23211f', beard: '#23211f', top: '#e2852c', bot: '#4a3a2c', hat: '#b8432f' }, a: '軽い車がなんだ。荷台に米を二十俵、積んだまま走ってやる。', w: 'がっはっは! 負けた負けた! 米、一俵もっていけ!', l: '重さは強さよ。飯を食って出なおしてこい!' },
   sota: { n: 'ソウタ', job: '峠の走り屋', car: 'sport', col: '#f6f5f0', c: 'toge', sp: .9, gr: 1, pay: 3000, who: 'sota', look: { hair: '#2b2320', top: '#e2452c', bot: '#23262e', sleeve: 1 }, a: '峠を、逆まわりで。ぼくも初めてなんだ。…うそ。毎晩、走ってる。', w: 'また負けた! やっぱりきみと走ると、道がちがって見えるよ。', l: 'やった、一勝! …もう一回やろう。何回でも。' },
-  kazami: { n: 'カザミ', job: 'ターボ職人', car: 'kaku', col: '#eef0f2', c: 'juudan', sp: .92, gr: 1.05, pay: 3200, look: { hair: '#c9452c', bun: '#c9452c', top: '#2f6f9c', bot: '#22262e', sleeve: 1 }, a: 'この音、わかる? 羽根が一分間に十五万回まわってるの。…ねえ、砂漠まで、ためしに行かない?', w: 'まいった! きみ、踏みかたがきれい。羽根が よろこんでる音がしてた。', l: 'ふふ、プシュッ! …いまの、ターボの「おつかれさま」。' },
-  hiyori: { n: 'ヒヨリ', job: '雪山の救助隊', car: 'rally', col: '#f4efe4', c: 'snow', sp: .84, gr: 1.1, pay: 3500, look: { hair: '#5a3a28', bun: '#5a3a28', top: '#e2452c', bot: '#f4efe4', sleeve: 1 }, a: '雪の上は、ブレーキを踏んだ人から順に、わたしのお客さんになります。', w: 'おみごと。救助の出番、なしですね。', l: 'ふもとで温かいお茶、どうぞ。ゆっくり来てくださいね。' },
+  kazami: { n: 'カザミ', job: 'ターボ職人', car: 'kaku', col: '#eef0f2', c: 'juudan', sp: .92, gr: 1.05, pay: 3200, look: { ...mane('kazami'), top: '#2f6f9c', bot: '#22262e', sleeve: 1 }, a: 'この音、わかる? 羽根が一分間に十五万回まわってるの。…ねえ、砂漠まで、ためしに行かない?', w: 'まいった! きみ、踏みかたがきれい。羽根が よろこんでる音がしてた。', l: 'ふふ、プシュッ! …いまの、ターボの「おつかれさま」。' },
+  hiyori: { n: 'ヒヨリ', job: '雪山の救助隊', car: 'rally', col: '#f4efe4', c: 'snow', sp: .84, gr: 1.1, pay: 3500, look: { ...mane('hiyori'), top: '#e2452c', bot: '#f4efe4', sleeve: 1 }, a: '雪の上は、ブレーキを踏んだ人から順に、わたしのお客さんになります。', w: 'おみごと。救助の出番、なしですね。', l: 'ふもとで温かいお茶、どうぞ。ゆっくり来てくださいね。' },
   tetsu: { n: 'テツ', job: '元テストドライバー', car: 'gt', col: '#17a2a8', c: 'oval', sp: .9, gr: 1, pay: 4000, look: { hair: '#b9b4aa', top: '#17a2a8', bot: '#26303a', sleeve: 1, glasses: 1 }, a: 'わしは四十年、まっすぐを速く走る仕事をしてきた。曲がるのは、ついでじゃ。', w: 'ほう。わしの四十年を、三周で抜きおった。', l: '若いの、アクセルは床まで踏むもんじゃ。' },
-  sunami: { n: 'スナミ', job: '砂漠の女王', car: 'rally', col: '#e2852c', c: 's1', sp: .92, gr: 1.18, pay: 6000, look: { skin: '#c48f6c', hair: '#23211f', bun: '#23211f', top: '#e2852c', bot: '#f4efe4', scarf: '#1f9aa3', sleeve: 1 }, a: '砂は生きてる。昨日の近道は、今日の落とし穴。…ついてこれる?', w: 'いい風だった。あんたの名前、砂が覚えたよ。', l: 'まだ砂に嫌われてるね。またおいで。' },
+  sunami: { n: 'スナミ', job: '砂漠の女王', car: 'rally', col: '#e2852c', c: 's1', sp: .92, gr: 1.18, pay: 6000, look: { skin: '#c48f6c', ...mane('sunami'), top: '#e2852c', bot: '#f4efe4', scarf: '#1f9aa3', sleeve: 1 }, a: '砂は生きてる。昨日の近道は、今日の落とし穴。…ついてこれる?', w: 'いい風だった。あんたの名前、砂が覚えたよ。', l: 'まだ砂に嫌われてるね。またおいで。' },
   karasu: { n: 'カラス', job: '無口な黒い車', car: 'gt', col: '#15171c', c: 'bay', sp: .98, gr: 1.22, pay: 9000, need: 'dune8', look: { hair: '#0f1012', top: '#15171c', bot: '#15171c', sleeve: 1, glasses: 1 }, a: '…………。(黒い車の窓が、少しだけ開いた)', w: '……速いな。(初めて、声を聞いた)', l: '…………。(エンジンの音だけが、遠ざかっていく)' } };
 const FILL = [['ミサゴ', '#5a4ad0'], ['ハマオ', '#1f6fa8'], ['ヨシノ', '#ff9ec4'], ['カイト', '#3fae5a'], ['イソベ', '#8a6242']];
 export const CUPS = { sand: { n: '砂潮ラリー', d: '三つのSSを続けて走る、砂漠の伝統の大会', r: ['s1', 's2', 's3'], yen: 8000 }, port: { n: '潮風グランプリ', d: '街と島と峠。舗装路の王者を決める', r: ['gp', 'oval', 'toge', 'bay'], yen: 9000 }, wild: { n: '荒れ地チャレンジ', d: '町なか、演習場、雪の斜面。なんでもこい', r: ['oasis', 'iron', 'snow'], yen: 8000 }, tour: { n: '潮時グランツール', d: '橋を渡り、山を越え、砂漠の果てまで。長距離だけの三番勝負', r: ['oudan', 'juudan', 'zenbu'], yen: 30000 }, sea: { n: '七つの潮 大選手権', d: 'すべての土地を渡る、五番勝負', r: ['sea', 's2', 'gp', 'snow', 'grand'], yen: 20000, need: ['sand', 'port', 'wild'] } };

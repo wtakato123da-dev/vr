@@ -3,6 +3,7 @@ import * as T from '../vendor/three.module.min.js';
 import { Builder, canvas, tex, clamp, lerp } from './world.js';
 import { LOOKS } from './actors.js';
 import { LOOK } from './scenes.js';
+import { coif } from './dress.js';
 import { SHAFT } from './dune.js';
 import { sfx } from './audio.js';
 const PI = Math.PI, H2 = PI / 2, GAUGE = 3.3, X0 = 9640, Y0 = 60;
@@ -19,7 +20,7 @@ const GAPL = 5.4, rowsNear = (a, b) => ROWS.filter(r => r.s > a && r.s < b), cel
 // 宝石: 次の列で通れる線へ誘う
 const GEMS = []; ROWS.forEach((r, i) => { const a = i ? ROWS[i - 1].s + 9 : 40, free = [0, -1, 1].filter(l => cell(r, l) === '.'), l = free.length ? free[i % free.length] : [0, 1, -1][i % 3]; for (let s = a + 4; s < r.s - 3; s += 4.2) GEMS.push({ s, l, hi: 0 }); if (cell(r, l) === 'g') GEMS.push({ s: r.s + GAPL / 2, l, hi: 1.5 }); });
 const PADS = [[196, 0], [336, 1], [505, -1], [640, 0], [812, 1], [1010, -1], [1255, 0], [1420, 1]];
-export const RIV = [{ n: 'ゴンタ', c: '#e2452c', sk: .93, sp: 0, look: { ...LOOKS.ped(), top: '#e2452c', hat: '#ffd23f' } }, { n: 'チヨ', c: '#ffd23f', sk: .96, sp: .35, look: { ...LOOKS.ped(), top: '#ff9ec4', bun: '#4a3a2a', hair: '#4a3a2a', hat: null } }, { n: '坑夫王ドンゴ', c: '#8f6ad8', sk: .985, sp: .75, look: { ...LOOKS.ped(), top: '#5a4c74', hat: '#ffd23f', beard: '#5a4636' } }];
+export const RIV = [{ n: 'ゴンタ', c: '#e2452c', sk: .93, sp: 0, look: { ...LOOKS.ped(), top: '#e2452c', hat: '#ffd23f' } }, { n: 'チヨ', c: '#ffd23f', sk: .96, sp: .35, look: { ...LOOKS.ped(), top: '#ff9ec4', bun: null, ...coif('osage', '#4a3a2a', '#e2452c', 'A'), hat: null } }, { n: '坑夫王ドンゴ', c: '#8f6ad8', sk: .985, sp: .75, look: { ...LOOKS.ped(), top: '#5a4c74', hat: '#ffd23f', beard: '#5a4636' } }];
 const FOES = [[232, 1], [380, 2], [560, 1], [760, 2], [930, 2], [1190, 3]];
 export class Cart {
   constructor(g, io, scene, low) { this.g = g; this.io = io; this.scene = scene; this.low = low; this.carts = []; this.on = null; }

@@ -7,6 +7,7 @@ import { clamp, heightAt, blocked } from './world.js';
 import { SUIT, PAINT } from './hydro.js';
 import { gang, mob } from './kuromaku.js';
 import { sfx } from './audio.js';
+import { dyed } from './manes.js';
 const S = Math.sin, K = Math.cos, H = Math.hypot, R = Math.random, E = '#241c1a', INK = ['#17151f', '#2b2638', '#0c0b12'];
 /* ---------- 姿 ---------- */
 const FAKE = () => { const a = { ...LOOKS.player, ...SUIT }; return { ...a, top: '#23222e', sleeve: '#23222e', scarf: '#8e1f2c', sash: '#8e1f2c', mantle: a.mantle ? '#2f2d3d' : null, coat: a.coat ? '#2f2d3d' : null, trim: a.trim ? '#8e1f2c' : null, skirt: a.skirt ? '#1b1a24' : a.skirt, bot: '#1b1a24', skin: '#e6e2ea' }; };
@@ -15,7 +16,7 @@ Object.assign(LOOK, {
   tobari: { skin: '#e9dccb', hair: '#2a2734', long: '#2a2734', beard: null, specs: '#8e1f2c', top: '#ece6d8', sleeve: '#ece6d8', bot: '#2b2431', robe: '#2b2431', lleg: '#2b2431', shoe: '#14151d', coat: '#2b2431', mantle: '#8e1f2c', trim: '#d9a63a', scarf: '#d9a63a', sash: '#8e1f2c', hat: '#14151d', eye: E } });
 Object.defineProperty(LOOK, 'kagenami', { get: FAKE, enumerable: true }); Object.defineProperty(LOOK, 'oyodomi', { get: () => LOOK.yodomi, enumerable: true });
 // ヨドミが、流れることを選んだあとの姿
-const FLOW = () => ({ ...LOOK.yodomi, skin: '#cfeefa', hair: '#8fd8f0', bun: LOOKS.player.bun ? '#8fd8f0' : null, bangA: LOOKS.player.bangA ? '#8fd8f0' : null, bangB: LOOKS.player.bangB ? '#8fd8f0' : null, bangC: LOOKS.player.bangC ? '#8fd8f0' : null, bangD: LOOKS.player.bangD ? '#8fd8f0' : null, top: '#ffffff', sleeve: '#ffffff', coat: null, robe: null, bot: '#5fc4e6', lleg: '#cfeefa', shoe: '#5fc4e6', scarf: '#ffd23f', sash: '#5fc4e6', skirt: '#5fc4e6' });
+const FLOW = () => ({ ...LOOK.yodomi, skin: '#cfeefa', ...dyed(LOOKS.player, '#8fd8f0'), top: '#ffffff', sleeve: '#ffffff', coat: null, robe: null, bot: '#5fc4e6', lleg: '#cfeefa', shoe: '#5fc4e6', scarf: '#ffd23f', sash: '#5fc4e6', skirt: '#5fc4e6' });
 Object.assign(CAST, {
   okizari: { name: 'オキザリ', v: 70, look: LOOK.okizari, o: { scale: 2.5 } }, okismall: { name: 'オキザリ', v: 180, look: LOOK.okizari, o: { scale: .72 } }, tobari: { name: 'トバリ', v: 150, look: LOOK.tobari, o: { scale: 1.06, face: 'plain' } }, amaryu: { name: 'アマリュウ', v: 55, look: LOOK.kogoe } });
 for (const k of ['okizari', 'okismall', 'tobari']) CAST[k].look.ch = k;

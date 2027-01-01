@@ -2,6 +2,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { Builder, addSolid, canvas, tex, FONT, clamp, lerp, rng, hook, PIER } from './world.js';
 import { LOOKS } from './actors.js';
+import { coif } from './dress.js';
 import { sfx } from './audio.js';
 export const OX = 8000, LOW = -6;
 const sm = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, wob = (u, z) => Math.sin(u * .13 + 1) * Math.cos(z * .11) * .5 + Math.sin(u * .31 + z * .23) * .22;
@@ -24,9 +25,9 @@ const MEMO = [
   [-7.4, -29.6, '寺子屋の柱', '背くらべの傷が残っている。「トメ、八つ」。その横に、「ナミ先生」。'], [9, -70, '社の石碑', '「潮守は、海を従える者にあらず。海と町の、あいだに立つ者なり。」']];
 const FOLKS = [ // 結末「灯のともる町」の住人
   [3, 58, 2.6, 'かえってきた漁師', '「六十年ぶりの港だ。舟を出す場所も、ちゃんと残っとったよ。」', { top: '#2d5f9d', hat: '#f0ead8' }], [-4, 40, .6, '大工の親方', '「骨組みは生きとる。瓦さえ替えりゃ、また百年もつぞ。」', { top: '#c96b3c' }],
-  [6, 27, -1.8, '屋台のねえさん', '「旧潮時名物、海藻うどん! オバタさん直伝だよ。」', { top: '#e2452c', hat: '#fff6e0' }], [-12, 26, 1.8, '鐘つきの少年', '「鐘、鳴らしてもいいよ! 三つまでね。鳴らしすぎると、みんな走っちゃうから。」', { top: '#ffd23f' }],
-  [-47, 26, 2.2, '井戸端の二人', '「この井戸の水でいれたお茶が、いちばんおいしいのよ。」', { top: '#8f6ad8', bun: '#4a4a50' }], [-45.4, 27, -2, '井戸端の二人', '「街から水道を引く話もあるけど…まあ、ゆっくりでいいわよねえ。」', { top: '#5f9a55' }],
-  [38, 41, 1.4, 'クロシオ', '「…なんだ、運び屋。見てのとおり、舟を直してる。密輸? とっくにやめた。」', { hair: '#b9b4aa', bun: '#b9b4aa', top: '#8e1f2c', bot: '#23262e' }], [3.4, -68, -2.9, '社の掃除をする子', '「潮守さまって、本当は出前の人なんでしょ? かっこいい!」', { top: '#ff9ec4' }]];
+  [6, 27, -1.8, '屋台のねえさん', '「旧潮時名物、海藻うどん! オバタさん直伝だよ。」', { top: '#e2452c', hat: '#fff6e0', ...coif('lowtw', '#3a2a20', '#ffd23f') }], [-12, 26, 1.8, '鐘つきの少年', '「鐘、鳴らしてもいいよ! 三つまでね。鳴らしすぎると、みんな走っちゃうから。」', { top: '#ffd23f' }],
+  [-47, 26, 2.2, '井戸端の二人', '「この井戸の水でいれたお茶が、いちばんおいしいのよ。」', { top: '#8f6ad8', ...coif('bun', '#4a4a50') }], [-45.4, 27, -2, '井戸端の二人', '「街から水道を引く話もあるけど…まあ、ゆっくりでいいわよねえ。」', { top: '#5f9a55', ...coif('yakai', '#8b8078', '#ffd23f') }],
+  [38, 41, 1.4, 'クロシオ', '「…なんだ、運び屋。見てのとおり、舟を直してる。密輸? とっくにやめた。」', { hair: '#b9b4aa', bun: '#b9b4aa', top: '#8e1f2c', bot: '#23262e' }], [3.4, -68, -2.9, '社の掃除をする子', '「潮守さまって、本当は出前の人なんでしょ? かっこいい!」', { top: '#ff9ec4', ...coif('osage', '#4a3426', '#ffffff', 'A') }]];
 export class OldTown {
   constructor(g, scene, io) { this.g = g; this.io = io; this.scene = scene; this.level = LOW; this.lit = new Set(); this.key = new Set(); this.calm = 0; this.people = FOLKS.map(([u, z, h, name, text, look], i) => ({ x: OX + u, z, y: ground(u, z), h, h0: h, name, text, look: { ...LOOKS.ped(), bag: null, hat: null, bun: null, ...look }, pose: i === 1 || i === 6 ? 'fists' : i === 2 ? 'wave' : 'stand', v: 0, ph: 0, ph2: i, scale: i === 3 || i === 7 ? .72 : .97 })); }
   get in() { return isOld(this.g.player.x); }
