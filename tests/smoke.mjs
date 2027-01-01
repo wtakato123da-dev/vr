@@ -1,7 +1,7 @@
 // 描画せずに時間だけ進めて、遊びの要所を通しで確かめる。npm test [場面...]
 import { createRequire } from 'node:module'; import { serve } from './serve.mjs';
 const require = createRequire(import.meta.url); let pw; try { pw = require('playwright'); } catch { console.error('playwright が必要です'); process.exit(2); }
-const want = process.argv.slice(2), port = 8200 + (process.pid % 700), srv = await serve(port);
+const want = process.argv.slice(2), srv = await serve(0), port = srv.address().port;
 const browser = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); let bad = 0;
 const T = {
   story: () => { // 全話: 目的地へ瞬間移動しながら最後まで
