@@ -1,6 +1,7 @@
 // 海上の湾岸環状線 (左側通行の2車線)、岸へ下りる4本の分岐、走る車
 import * as T from '../vendor/three.module.min.js';
-import { roads, solids, addSolid } from './world.js';
+import { roads, solids, addSolid, line as grid0, N as GN, P } from './world.js';
+import { shut } from './actors.js';
 const ZS = 410, H = 10, W = 7, RW = 4.5, LEN = 150; // 北は街の北端の道の上 (凪野の山と潮テレビをよける)
 const sm = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
 // コースター・大橋・沖の物を越えるために、そこだけ高くする
@@ -34,6 +35,8 @@ export function buildExpressway(scene, getG) {
   const starts = [[464, 60], [972, 130], [2212, 75]];
   const paths = [{ w: W, pts: Array.from({ length: 1401 }, (_, i) => { const [x, z] = at(i / 1400 * TOTAL); return [x, H + lift(x, z), z]; }) },
     ...starts.map(([d0, IN]) => ({ w: RW, pts: Array.from({ length: 141 }, (_, i) => exit(d0, IN, i / 140)) })), { w: RW, tun: 1, pts: Array.from({ length: 251 }, (_, i) => tunnel(i / 250)) }];
+  // 坂が下りている街の道は、街の車が通らないようにする
+  for (const [d0, IN] of starts) for (let t = .3; t <= 1; t += .02) { const [x, y, z] = exit(d0, IN, t); if (y > 4.2) continue; for (let i = 0; i <= GN; i++) { const U = (z - grid0(0)) / P, V = (x - grid0(0)) / P, u = Math.floor(U), v = Math.floor(V), mid = q => q % 1 > .15 && q % 1 < .85; if (Math.abs(x - grid0(i)) < 11 && mid(U) && u >= 0 && u < GN) shut.add(`${i},${u},${i},${u + 1}`); if (Math.abs(z - grid0(i)) < 11 && mid(V) && v >= 0 && v < GN) shut.add(`${v},${i},${v + 1},${i}`); } }
   const grid = new Map(), key = (i, j) => i + ',' + j;
   for (const p of paths) for (let i = 1; i < p.pts.length; i++) { const A = p.pts[i - 1], B = p.pts[i], s = { A, B, p }; const k = key(Math.floor(A[0] / 16), Math.floor(A[2] / 16)); (grid.get(k) || grid.set(k, []).get(k)).push(s); }
   // (x, z) にある路面の高さ。skip は自分の道を除くとき

@@ -42,7 +42,7 @@ export const MISSIONS = [
     { t: 'evade', text: '警備隊をまく', mine: 1 }, { t: 'go', x: W.garage.x, z: W.garage.z, r: 5, car: 1, mine: 1, text: '整備工場へ持ち込む' }, cine('qz03')] },
   { name: '波止場グランプリ', at: { x: L(5) + 11, z: L(8) - 24 }, pay: 2000, steps: [
     cine('qo04'), { t: 'do', f: g => { g.vehicle('sport', L(5) + 3, L(8) - 34, 0, { col: '#f4c430' }); } }, { t: 'ride', text: '好きな車に乗る' }, { t: 'go', x: L(5), z: L(8) - 18, r: 8, car: 1, text: 'スタート地点へ' },
-    { t: 'race', text: '一位でゴールする', pts: [[L(8), L(8)], [L(8), L(4)], [L(6), L(4)], [L(6), L(1)], [L(2), L(1)], [L(2), L(5)], [L(0), L(5)], [L(0), L(8)], [L(3), L(8)], [L(5), L(8)]] }, cine('qz04')] },
+    { t: 'race', text: '一位でゴールする', pts: [[L(8), L(8)], [L(8), L(7)], [L(7), L(7)], [L(7), L(4)], [L(6), L(4)], [L(6), L(1)], [L(2), L(1)], [L(2), L(5)], [L(0), L(5)], [L(0), L(8)], [L(3), L(8)], [L(5), L(8)]] }, cine('qz04')] },
   { name: '大潮の夜', at: { x: L(3) + 11, z: L(2) + 36 }, pay: 6000, steps: [
     cine('qo05'), { t: 'do', f: g => g.setHour(22.6) }, { t: 'go', x: W.hq.x, z: W.hq.z, r: 5, text: '警備本部へ向かう' }, { t: 'hold', x: W.hq.x, z: W.hq.z, r: 9, sec: 6, text: 'データを吸い出す — 離れるな' }, { t: 'do', f: g => { g.crime(4.3, true); g.vehicle('jet', 30, L(4) + 30, 0); g.vehicle('jet', 42, L(5) + 30, 0); } }, cine('qm05'),
     { t: 'ride', kind: 'jet', wet: 1, text: '運河のアメンボに乗る' }, { t: 'go', wet: 1, x: PIER.x + 27, z: PIER.z, r: 14, car: 1, text: '灯台の沖へ逃げきる' }, { t: 'do', f: g => g.clearHeat() }, cine('qz05'), cine('s5')] },

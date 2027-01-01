@@ -192,10 +192,12 @@ export function carPairs(cars, g) {
 /* ---------- 交通 (左側通行) ---------- */
 const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]], LANE = 3.3, IN = 10;
 const ok = (i, j) => i >= 0 && j >= 0 && i <= N && j <= N;
+// 高速道路の出口の坂が下りている道の区間。街の車は通らない
+export const shut = new Set(); const bar = (i, j, a, b) => shut.has(a > i || b > j ? `${i},${j},${a},${b}` : `${a},${b},${i},${j}`);
 export function placeTraffic(c, i, j, d, s) { c.i = i; c.j = j; c.d = d; c.s = s; c.v = 8; c.turn = null; c.cruise = 9 + Math.random() * 5; lanePos(c); c.y = 0; }
 function lanePos(c) { const [dx, dz] = DIRS[c.d]; c.x = line(c.i) + dx * c.s + dz * LANE; c.z = line(c.j) + dz * c.s - dx * LANE; c.h = Math.atan2(dx, dz); }
 export function randomLane(px, pz, r0, r1) {
-  for (let k = 0; k < 14; k++) { const i = Math.random() * (N + 1) | 0, j = Math.random() * (N + 1) | 0, d = Math.random() * 4 | 0; if (!ok(i + DIRS[d][0], j + DIRS[d][1])) continue; const s = IN + Math.random() * (P - 26), x = line(i) + DIRS[d][0] * s, z = line(j) + DIRS[d][1] * s, D = Math.hypot(x - px, z - pz); if (D > r0 && D < r1) return { i, j, d, s, x, z }; } return null;
+  for (let k = 0; k < 14; k++) { const i = Math.random() * (N + 1) | 0, j = Math.random() * (N + 1) | 0, d = Math.random() * 4 | 0; if (!ok(i + DIRS[d][0], j + DIRS[d][1]) || bar(i, j, i + DIRS[d][0], j + DIRS[d][1])) continue; const s = IN + Math.random() * (P - 26), x = line(i) + DIRS[d][0] * s, z = line(j) + DIRS[d][1] * s, D = Math.hypot(x - px, z - pz); if (D > r0 && D < r1) return { i, j, d, s, x, z }; } return null;
 }
 export function stepTraffic(c, dt, g) {
   c.stall = Math.max(0, c.stall - dt); const fx = Math.sin(c.h), fz = Math.cos(c.h); let want = c.turn ? 6 : c.cruise, blockedBy = null;
@@ -207,7 +209,7 @@ export function stepTraffic(c, dt, g) {
   const x0 = c.x, z0 = c.z;
   if (c.turn) { const t = c.turn; t.t = Math.min(1, t.t + c.v * dt / t.len); const a = 1 - t.t, b = t.t; c.x = a * a * t.p[0] + 2 * a * b * t.p[2] + b * b * t.p[4]; c.z = a * a * t.p[1] + 2 * a * b * t.p[3] + b * b * t.p[5]; const tx = a * (t.p[2] - t.p[0]) + b * (t.p[4] - t.p[2]), tz = a * (t.p[3] - t.p[1]) + b * (t.p[5] - t.p[3]); c.steer = clamp(-angDiff(Math.atan2(tx, tz), c.h) * 8, -1, 1); c.h = Math.atan2(tx, tz); if (t.t >= 1) { c.i = t.i; c.j = t.j; c.d = t.d; c.s = IN; c.turn = null; } }
   else { c.steer = 0; c.s += c.v * dt; lanePos(c); if (c.s >= P - IN) {
-    const opts = [0, 1, 3].map(k => (c.d + k) % 4).filter(d => ok(ni + DIRS[d][0], nj + DIRS[d][1])), d = opts.length ? pick(opts.concat(opts.filter(o => o === c.d))) : (c.d + 2) % 4, [ex, ez] = DIRS[d], X = line(ni), Z = line(nj);
+    const opts = [0, 1, 3].map(k => (c.d + k) % 4).filter(d => ok(ni + DIRS[d][0], nj + DIRS[d][1]) && !bar(ni, nj, ni + DIRS[d][0], nj + DIRS[d][1])), d = opts.length ? pick(opts.concat(opts.filter(o => o === c.d))) : (c.d + 2) % 4, [ex, ez] = DIRS[d], X = line(ni), Z = line(nj);
     const p = [c.x, c.z, 0, 0, X + ex * IN + ez * LANE, Z + ez * IN - ex * LANE]; if (d === c.d) { p[2] = (p[0] + p[4]) / 2; p[3] = (p[1] + p[5]) / 2; } else { p[2] = X + dz * LANE + ez * LANE; p[3] = Z - dx * LANE - ex * LANE; } c.turn = { p, t: 0, i: ni, j: nj, d, len: Math.hypot(p[4] - p[0], p[5] - p[1]) * 1.1 }; } }
   c.vx = (c.x - x0) / dt; c.vz = (c.z - z0) / dt; c.y = heightAt(c.x, c.z, 0); c.vf = c.v; c.spin += c.v * dt / c.type.wr;
 }
@@ -219,7 +221,7 @@ export function driveTo(c, tx, tz, dt, speed = 1, direct = 45) {
   const onRoad = Math.abs(c.x - line(node(c.x))) < 9 || Math.abs(c.z - line(node(c.z))) < 9, same = Math.min(Math.abs(tx - c.x), Math.abs(tz - c.z)) < 7;
   if (D > 14 && !(same && onRoad && D < 90) && D > (direct > 20 ? 16 : 14)) {
     const bi = node(tx), bj = node(tz); if (!c.wp) c.wp = [node(c.x + Math.sin(c.h) * 14), node(c.z + Math.cos(c.h) * 14)];
-    const [i, j] = c.wp; if (Math.hypot(line(i) - c.x, line(j) - c.z) < 13) { const di = bi - i, dj = bj - j; if (di || dj) c.wp = (Math.abs(line(bi) - line(i)) >= Math.abs(line(bj) - line(j))) ? [i + Math.sign(di), j] : [i, j + Math.sign(dj)]; else c.wp = null; }
+    const [i, j] = c.wp; if (Math.hypot(line(i) - c.x, line(j) - c.z) < 13) { const di = bi - i, dj = bj - j; if (di || dj) { const w = Math.abs(di) >= Math.abs(dj), A = [i + Math.sign(di), j], B = [i, j + Math.sign(dj)], n = w ? A : B, m = w ? B : A; c.wp = !shut.size || !bar(i, j, ...n) ? n : (w ? dj : di) && !bar(i, j, ...m) ? m : w ? [i, j + (j < N ? 1 : -1)] : [i + (i < N ? 1 : -1), j]; } else c.wp = null; }
     if (c.wp) { gx = line(c.wp[0]); gz = line(c.wp[1]); }
   } else c.wp = null;
   const a = angDiff(Math.atan2(gx - c.x, gz - c.z), c.h), u = c.ctl, gd = Math.hypot(gx - c.x, gz - c.z), vf = c.vf || 0; u.hand = 0;
