@@ -1,6 +1,7 @@
 // 彼女候補のイメチェン: おすすめの型、髪型と服の好み、みずから髪を変えてくる日
 import { figure, STOCK, SUB } from './dress.js';
 import { TASTE } from './dates.js';
+import { MANE, brow } from './manes.js';
 import { sfx } from './audio.js';
 const S = (name, tag, o, v, line) => ({ name, tag, o, v, line }), no = { hat: 'none', acc: 'none', pin: 'none', gc: '#f0ead8' };
 // [名前, ひとこと, 見た目, 気に入りかた, 返事]
@@ -36,9 +37,7 @@ export class Style {
   // いつもの服に、えらんだ服、イメチェンの順に重ねる
   plain(q, w = this.f.s(q.id).fit) { return { sk: '#eebf97', hair: 'short', top: 'tee', bot: 'pants', ac: '#d8432f', gc: '#f0ead8', hat: 'none', shoe: 'snk', fr: 'none', pin: 'none', acc: 'none', ...q.f.o, ...((w ?? -1) < 0 ? {} : { hat: 'none', ...TASTE[q.id][w][3] }) }; }
   now(q) { return { ...this.plain(q), ...this.f.s(q.id).style }; }
-  look(q, o = this.now(q)) { const L = figure(o); if (L.hat && L.shokkaku) L.bangC = null; /* 帽子から前髪が突きぬけない */ return { ...L, ...(q.f.love || q.id === 'tome' ? this.fem(o) : {}), ...(o.es || o.ec ? { ey: { es: o.es || 0, ec: o.ec || '#6b4023' } } : {}), ch: q.id }; }
-  // 大人の女性の体つきと首飾り
-  fem(o) { return { nosef: o.sk, bust: o.tc, shf: o.tc, necklace: '#e8c768' }; }
+  look(q, o = this.now(q)) { const L = figure(o); if (L.hat && L.shokkaku) L.bangC = null; /* 帽子から前髪が突きぬけない */ return { ...L, ...(q.f.love ? { she: 1, necklace: '#e8c768' } : MANE[q.id] ? { she: 1 } : {}), ...(o.es || o.ec ? { ey: { es: o.es || 0, ec: o.ec || '#6b4023', bc: brow(o.hc), ...(MANE[q.id]?.[7]) } } : {}), ch: q.id }; }
   // 店で見立てたぶんをしまう。いつもの姿と同じところは、覚えない
   save(q, o) { const s = this.f.s(q.id), b = this.plain(q), st = {}; for (const k of KEYS) if (o[k] !== undefined && o[k] !== b[k] && (o[k] || b[k])) st[k] = o[k]; s.style = Object.keys(st).length ? st : null; this.f.dress(q); }
   has(q) { return !!STYLES[q.id]; }
