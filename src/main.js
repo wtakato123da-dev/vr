@@ -1,6 +1,7 @@
 import { openMedal } from './medal.js';
 import { buildExpressway } from "./expressway.js";
 import { sexInit } from './sex.js';
+import { wide } from './toon.js';
 // 潮時シティ — 本体: 状態、操作、カメラ、警備隊、毎フレームの処理
 import * as T from '../vendor/three.module.min.js';
 import { roads, buildWorld, buildSky, heightAt, pushOut, blocked, shoreDist, districtAt, rng, line, N, P, EDGE, PLACES, PIER, decks, doors, clamp, lerp, hook } from './world.js';
@@ -80,10 +81,10 @@ const renderer = new T.WebGLRenderer({ canvas: $('view'), antialias: !low, power
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = .92;
 let ratio = Math.min(devicePixelRatio, low ? 1.5 : 2);
 const scene = new T.Scene(), cam = new T.PerspectiveCamera(62, 1, .25, 2000);
-const resize = () => { renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }; addEventListener('resize', resize); resize();
+const resize = () => { renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); wide.value = Math.max(.0034, 1.7 / (innerHeight * ratio)); }; addEventListener('resize', resize); resize();
 try { await Promise.race([Promise.all([document.fonts.load('40px "Dela Gothic One"', '潮見食堂喫茶ネコゼふくろ湯うみどり書房でんき堂まるいち鮮魚ラーメン凪カラオケ波音潮騒ジム釣り潜水空沖見射撃場')]), new Promise(r => setTimeout(r, 2500))]); } catch {}
 
-const city = new T.Group(); scene.add(city); const world = buildWorld(city, low), _exp = buildExpressway(city, () => g), sky = buildSky(scene, low), fleet = new Fleet(scene), crowd = new Crowd(scene), indoor = buildRooms(scene), park = buildPark(city, world), inaka = buildVillage(scene, low), island = buildIsland(scene), camp = buildCamp(scene), quay = buildQuay(city), alps = buildAlps(scene, low), estate = buildEstate(scene), dune = buildDune(scene, low); buildRoof(T, city); { const m = inaka.minka; if (m) estate.minka(...m); } crowd.eye = cam.position;
+const city = new T.Group(); scene.add(city); const world = buildWorld(city, low), _exp = buildExpressway(city, () => g), sky = buildSky(scene, low), fleet = new Fleet(scene), crowd = new Crowd(scene), indoor = buildRooms(scene), park = buildPark(city, world), inaka = buildVillage(scene, low), island = buildIsland(scene), camp = buildCamp(scene), quay = buildQuay(city), alps = buildAlps(scene, low), estate = buildEstate(scene), dune = buildDune(scene, low); buildRoof(T, city); { const m = inaka.minka; if (m) estate.minka(...m); } crowd.eye = cam.position; crowd.cam = cam;
 // 車体とガラスに映る空
 { const e = new T.Scene(), c = document.createElement('canvas'); c.width = 8; c.height = 128; const x = c.getContext('2d'), k = x.createLinearGradient(0, 0, 0, 128); [[0, '#5fa8dc'], [.42, '#d8ecf0'], [.5, '#ffe9cc'], [.53, '#8d8478'], [1, '#4a4a4c']].forEach(a => k.addColorStop(...a)); x.fillStyle = k; x.fillRect(0, 0, 8, 128); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; e.add(new T.Mesh(new T.SphereGeometry(10, 16, 16), new T.MeshBasicMaterial({ map: t, side: T.BackSide }))); const pg = new T.PMREMGenerator(renderer); scene.environment = pg.fromScene(e).texture; pg.dispose(); }
 const spot = new T.SpotLight('#ffe9c4', 0, 60, .55, .6, 1.2); scene.add(spot, spot.target);
