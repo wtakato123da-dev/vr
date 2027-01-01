@@ -10,35 +10,71 @@ const wrapAng = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const $ = (id) => document.getElementById(id);
 
 // ---------- 体の動き（歩く・走る・空中・座る） ----------
+// 止まっているときは、気をつけの直立ではなく、力のぬけた立ち方（重心を片足に、腕は少し曲げて、ときどき辺りを見る）。
+// 歩く・走る・座るへは、ぱっと切りかえずに、なめらかにまぜる。
 const S = { move: 0, run: 0, phase: 0, air: 0, sitFn: null, sitK: 0 };
-function strollPose(P, t) {
-  if (S.sitFn && S.sitK > 0.5) return S.sitFn(P, t);
+function walkPose(P, t) {
   stand(P, t);
   const m = S.move;
   const r = S.run;
   const a = S.air;
+  const rest = (1 - m) * (1 - a); // 止まっているぶん
   const s = Math.sin(S.phase);
   const c = Math.cos(S.phase);
+  // 止まっているときの、ゆるい重心移動と見まわし
+  const w = Math.sin(t * 0.45);
+  const look = Math.sin(t * 0.23) * 0.22 + Math.sin(t * 0.61) * 0.06;
   // 足：前後にふる（走ると大きく）。ひざは、前へ出す足で曲がる
   const legA = (0.42 + r * 0.45) * m;
   const kneeA = (0.55 + r * 0.75) * m;
-  P.set('leftUpperLeg', -s * legA - a * 0.55, 0, 0);
-  P.set('rightUpperLeg', s * legA - a * 0.35, 0, 0);
-  P.set('leftLowerLeg', Math.max(0, c) * kneeA + 0.08 * m + r * 0.2 * m + a * 0.95, 0, 0);
-  P.set('rightLowerLeg', Math.max(0, -c) * kneeA + 0.08 * m + r * 0.2 * m + a * 0.6, 0, 0);
-  // 腕：足と逆にふる。走るとひじを曲げる
+  P.set('leftUpperLeg', -s * legA - a * 0.55 - rest * 0.02, 0, rest * (0.03 + w * 0.025));
+  P.set('rightUpperLeg', s * legA - a * 0.35 + rest * 0.04, 0, -rest * (0.03 - w * 0.025));
+  P.set('leftLowerLeg', Math.max(0, c) * kneeA + 0.08 * m + r * 0.2 * m + a * 0.95 + rest * (0.04 + Math.max(0, -w) * 0.08), 0, 0);
+  P.set('rightLowerLeg', Math.max(0, -c) * kneeA + 0.08 * m + r * 0.2 * m + a * 0.6 + rest * (0.04 + Math.max(0, w) * 0.08), 0, 0);
+  // 腕：足と逆にふる。止まっているときは少し前で、ひじをゆるく曲げる。走るとひじを曲げる
   const armA = (0.35 + r * 0.45) * m;
-  P.set('leftUpperArm', s * armA, 0, -1.25 + a * 0.5);
-  P.set('rightUpperArm', -s * armA, 0, 1.25 - a * 0.5);
-  P.set('leftLowerArm', 0, -0.25 - r * 1.2 * m, 0);
-  P.set('rightLowerArm', 0, 0.25 + r * 1.2 * m, 0);
-  // 体：上下にはずむ。走ると前かがみ
-  P.move(0, -Math.abs(c) * (0.018 + r * 0.03) * m * (P.h || 0.9), 0);
-  P.set('hips', 0, s * 0.07 * m, 0);
-  P.set('spine', 0.03 * m + r * 0.13 * m, -s * 0.06 * m, 0);
-  P.set('head', -r * 0.08 * m, s * 0.03 * m, 0);
+  P.set('leftUpperArm', s * armA + rest * 0.12, rest * 0.12, -1.25 + rest * 0.1 + a * 0.5);
+  P.set('rightUpperArm', -s * armA + rest * 0.12, -rest * 0.12, 1.25 - rest * 0.1 - a * 0.5);
+  P.set('leftLowerArm', 0, -0.25 - r * 1.2 * m - rest * 0.2, 0);
+  P.set('rightLowerArm', 0, 0.25 + r * 1.2 * m + rest * 0.2, 0);
+  // 体：上下にはずむ。走ると前かがみ。止まっているときは腰が左右にゆれる
+  P.move(rest * w * 0.012 * (P.h || 0.9), -Math.abs(c) * (0.018 + r * 0.03) * m * (P.h || 0.9), 0);
+  P.set('hips', 0, s * 0.07 * m + rest * look * 0.08, rest * w * 0.035);
+  P.set('spine', 0.03 * m + r * 0.13 * m, -s * 0.06 * m + rest * look * 0.15, -rest * w * 0.03);
+  P.set('neck', 0, rest * look * 0.3, rest * w * 0.02);
+  P.set('head', -r * 0.08 * m + rest * 0.02, s * 0.03 * m + rest * look * 0.35, rest * Math.sin(t * 0.37) * 0.04);
   if (r > 0.5 && m > 0.3) P.hand('both', 'fist');
   if (a > 0.3) P.face('aa', 0.25 * a);
+}
+// 2つのポーズを k でまぜる（0 = A、1 = B）
+function mixPose(P, A, B, k) {
+  const bones = new Set([...A.rot.keys(), ...B.rot.keys()]);
+  for (const b of bones) {
+    const x = A.rot.get(b) || [0, 0, 0];
+    const y = B.rot.get(b) || [0, 0, 0];
+    if (!Array.isArray(x) || !Array.isArray(y)) {
+      P.rot.set(b, k < 0.5 ? x : y);
+      continue;
+    }
+    P.set(b, x[0] + (y[0] - x[0]) * k, x[1] + (y[1] - x[1]) * k, x[2] + (y[2] - x[2]) * k);
+  }
+  for (let i = 0; i < 3; i++) P.hips[i] = A.hips[i] + (B.hips[i] - A.hips[i]) * k;
+  const src = k < 0.5 ? A : B;
+  P.hands = { ...src.hands };
+  Object.assign(P.expr, src.expr);
+}
+function strollPose(P, t) {
+  const k = S.sitK;
+  if (!S.sitFn || k <= 0.001) return walkPose(P, t);
+  if (k >= 0.999) return S.sitFn(P, t);
+  const A = new P.constructor();
+  A.h = P.h;
+  walkPose(A, t);
+  const B = new P.constructor();
+  B.h = P.h;
+  S.sitFn(B, t);
+  const e = k * k * (3 - 2 * k);
+  mixPose(P, A, B, e);
 }
 export const STROLL_MOTION = { id: '_stroll', label: '', icon: '', blendIn: 0.2, fn: strollPose };
 
@@ -371,7 +407,7 @@ export class Stroll {
     const before = this.headPos();
     this.readKeys();
     if (g.seat) {
-      S.sitK = Math.min(1, S.sitK + dt * 4);
+      S.sitK = Math.min(1, S.sitK + dt * 2.2);
       S.move = Math.max(0, S.move - dt * 6);
       // 歩こうとしたら立つ
       if (Math.hypot(this.input.mx, this.input.my) > 0.4 || this.input.jump) this.standUp();
@@ -430,7 +466,7 @@ export class Stroll {
       S.run += ((running ? 1 : 0) - S.run) * Math.min(1, dt * 6);
       S.phase += dt * (running ? 10.5 : 6.8) * Math.max(0.15, amt);
       S.air = g.air ? Math.min(1, S.air + dt * 6) : Math.max(0, S.air - dt * 8);
-      S.sitK = Math.max(0, S.sitK - dt * 5);
+      S.sitK = Math.max(0, S.sitK - dt * 2.4);
       // 座れる場所のそば？
       let near = null;
       let nd = 1.1 * Math.max(1, u);
@@ -443,7 +479,7 @@ export class Stroll {
         this.updateSitBtn();
       }
     }
-    this.place(vrm);
+    this.place(vrm, dt);
     // カメラもいっしょに動かす（回転やズームは、ふだんの操作のまま）
     const after = this.headPos();
     const d = after.sub(before);
@@ -454,11 +490,26 @@ export class Stroll {
     if (c.camera.position.y < floorY) c.camera.position.y = floorY;
     if (g.map.tick) g.map.tick(dt, this);
   }
-  place(vrm) {
+  place(vrm, dt = 0) {
     const g = this.g;
-    vrm.scene.position.copy(g.pos);
-    if (g.seat) vrm.scene.position.y = Math.max(-0.12, g.seat.y - 0.53 * this.ctx.hipsY());
-    vrm.scene.rotation.y = this.ctx.baseRotY() + g.yaw;
+    const tgt = g.pos.clone();
+    if (g.seat) tgt.y = Math.max(-0.12, g.seat.y - 0.53 * this.ctx.hipsY());
+    // 座る・立つときは、ぱっと動かさずに、すっと移る
+    if (!g.vis || !g.visT || dt <= 0) {
+      g.vis = tgt;
+      g.visYaw = g.yaw;
+    } else {
+      g.visT = Math.max(0, g.visT - dt);
+      const k = 1 - Math.exp(-dt * 6);
+      g.vis.lerp(tgt, k);
+      g.visYaw += wrapAng(g.yaw - g.visYaw) * k;
+      if (!g.visT) {
+        g.vis.copy(tgt);
+        g.visYaw = g.yaw;
+      }
+    }
+    vrm.scene.position.copy(g.vis);
+    vrm.scene.rotation.y = this.ctx.baseRotY() + g.visYaw;
   }
 
   // ---------- 座る／立つ ----------
@@ -466,6 +517,7 @@ export class Stroll {
     const g = this.g;
     if (!g || !g.nearSeat || g.seat) return;
     g.seat = g.nearSeat;
+    g.visT = 0.6;
     g.pos.set(g.seat.x, 0, g.seat.z);
     g.yaw = g.seat.yaw;
     this.updateSitBtn();
@@ -475,6 +527,7 @@ export class Stroll {
     if (!g || !g.seat) return;
     const s = g.seat;
     g.seat = null;
+    g.visT = 0.6;
     // ベンチの前へ一歩
     g.pos.set(s.x + Math.sin(s.yaw) * 0.6, 0, s.z + Math.cos(s.yaw) * 0.6);
     this.pushOut(g.pos);
