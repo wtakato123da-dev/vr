@@ -62,6 +62,7 @@ npm start        # http://localhost:8080 (Node.js だけで動く。インスト
 - `src/amano.js` 空の上の海「天ノ海」の地形と建物 / `src/skylife.js` その行き来、住人、波乗り輪くぐり / `src/ryu.js` 水の竜アマリュウ / `src/kuromaku2.js` 後編のヴィラン / `src/amatale.js` ヒーロー編 後編の台本 (第7〜12話) / `src/kotoba.js` 「ことばの出前」八つの短い物語
 - `src/ehon.js` 紙細工の国「アルトコロ王国」の地形 / `src/kuni.js` その行き来、住人、宿屋と道具屋、異世界編の進行 / `src/ken.js` 剣と魔法、レベル / `src/mamono.js` 紙の魔物と宝箱 / `src/tenten.js` 四点王と魔王 / `src/isekaitale.js` 異世界編 前編の台本 / `src/isekaitale2.js` 後編の台本 / `src/uchikiri.js` 終わらせ屋ウチキリ / `src/yohaku.js` 余白の世界の鉛筆画
 - `src/tsubasa.js` 水の翼 (飛びかた、急降下、空の輪くぐり三コース、ボツ鳥と大きな「お蔵入り」) / `src/tsubasatale.js` その台本 (前後編)
+- `src/expressway.js` 湾岸環状線 (海上の高速道路、三つの出口、海底トンネル、潮風PA、首都高レース) / `src/medal.js` メダルゲーム「潮騒コンボ」 / `src/sex.js` 主人公の性別と呼ばれ方
 - `src/guide.js` 次の仕事と目的地の案内
 - `src/travel.js` ファストトラベルの行き先と移動
 - `src/tv.js` テレビ局の番組 (クイズ、大追跡、玉合戦、ランキング)、`src/tvset.js` 建物とセット、`src/quizbook.js` クイズの問題

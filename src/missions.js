@@ -381,7 +381,7 @@ SIDES.push(
     { t: 'do', f: g => { put(g, -31, 7, NORTH); g.hydro.lend = 1; g.hydro.set(1, 1); g.kuro.boss(g, g.story.fate, -31, -5, 0); } }, { t: 'beat', text: '舞台の上で、本気の勝負' }, prize(15, 2, g => g.trophy.set('hre', g.story.fate)), say('カガリ', '拍手、聞こえるか? …ああ。いい音だな、拍手ってのは。')] });
 export class Story {
   static sides = SIDES;
-  get sides() { const m = this.g.save.mission || 0, L = SIDES.filter(s => (!s.need || m >= s.need) && (!s.after || this.g.save.side?.[s.after]) && (!s.and || this.g.save.side?.[s.and]) && !(s.once && this.g.save.side?.[s.id])); if (m > MISSIONS.indexOf(LAST) && m < MISSIONS.length) L.push(AGAIN); return L; }
+  get sides() { const m = this.g.save.mission || 0, L = SIDES.filter(s => (!s.need || this.g.save.free || m >= s.need) && (!s.after || this.g.save.free && s.id === 'i1' || this.g.save.side?.[s.after]) && (!s.and || this.g.save.side?.[s.and]) && !(s.once && this.g.save.side?.[s.id])); if (m > MISSIONS.indexOf(LAST) && m < MISSIONS.length) L.push(AGAIN); return L; }
   constructor(g) { this.g = GG = g; this.i = g.save.mission || 0; this.cur = null; this.step = null; this.lines = []; this.lineT = 0; this.streak = 0; this.cool = 0; const f = g.save.film ||= {}, see = M => M.steps.forEach(s => { if (s.t === 'cine' && (!s.end || (g.save.ends || { [g.save.end]: 1 })[s.end])) f[s.id] = 1; }); MISSIONS.slice(0, this.i).forEach(see); SIDES.filter(s => g.save.side?.[s.id]).forEach(see); } // 前の版で終えた話の場面も、名場面から見られる
   get main() { return MISSIONS[this.i] || AGAIN; } // 完結したあとは、終章をもう一度遊べる
   get markers() { // 地図と世界に出す目印

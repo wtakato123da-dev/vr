@@ -30,6 +30,10 @@ export class Legs {
   constructor(g, io) { this.g = g; this.io = io; this.st = breath(0); this.tired = 0; this.rush = 0; this.seen = 0; this.next = 260; this.say = []; }
   get L() { return legs(this.g.save); }
   get max() { return breath(this.L.sta); }
+  // べつの数え方 (save.walk) で歩いた分と、弁当などで足された分を受けとる。設定の画面の一行も、ここで直す
+  take() {
+    const s = this.g.save, L = this.L, w = s.walk || 0, d = w - (L.wk || 0); if (d > 0) { const old = !L.wk && d > 300; L.wk = w; if (old) { L.m += d; L.w += d; } this.mute = old; this.add({ leg: d, sta: d * .8, vit: d }); this.mute = 0; if (old) this.say.push(`これまで歩いた ${(d / 1000).toFixed(1)}km を引きついだ`); }
+    const t = `足腰 ── 脚力 Lv${L.leg} ・ 持久力 Lv${L.sta} ・ 体の強さ Lv${L.vit} (${(Math.floor(L.m / 100) / 10).toFixed(1)}km)`; if (t !== this.row) { this.row = t; const b = document.getElementById('train'); if (b) b.textContent = t; } }
   // いまの足の速さ。run のときは、息がつづく間だけ全力で走る
   pace(run) { const L = this.L; return run ? (1 + L.leg * .03) * (this.rush ? 1.22 : 1) : 1 + L.leg * .04; }
   // 強くなったぶん、受ける傷は浅くなる (体力の上限がふえたのと同じ)
@@ -46,12 +50,12 @@ export class Legs {
     // 歩くと、じわじわ元気になる
     if (p.regen > 0 && p.hp < 100) p.hp = Math.min(100, p.hp + dt * (k === 0 ? 2.2 : .9) * (1 + L.vit * .06));
     const day = (s.days || 0) + 1; if (L.day !== day) { L.day = day; L.dm = 0; } const a = L.dm; L.dm += d; if (a < 1000 && L.dm >= 1000) { g.money(200); this.say.push('きょうの1kmを歩ききった +¥200'); }
-    const q = GOALS[L.got]; if (q && L.m >= q[0]) { L.got++; const o = q[3]; if (o.yen) g.money(o.yen); if (o.wear && !(s.closet ||= []).includes(o.wear)) s.closet.push(o.wear); if (o.key) (s.wear2 ||= {})[o.key] = 1; g.ui.banner(q[1], `${q[2]}${o.yen ? ` +¥${o.yen.toLocaleString('ja-JP')}` : ''}`); sfx('win'); g.store(); }
+    const q = GOALS[L.got]; this.gw = (this.gw || 0) - dt; if (q && L.m >= q[0] && this.gw <= 0) { this.gw = 5; L.got++; const o = q[3]; if (o.yen) g.money(o.yen); if (o.wear && !(s.closet ||= []).includes(o.wear)) s.closet.push(o.wear); if (o.key) (s.wear2 ||= {})[o.key] = 1; g.ui.banner(q[1], `${q[2]}${o.yen ? ` +¥${o.yen.toLocaleString('ja-JP')}` : ''}`); sfx('win'); g.store(); }
     if ((this.next -= d) < 0) { this.next = 380 + R() * 260; if (this.calm) this.event(z); }
     if (this.say.length && this.calm && !this.g.story.lines.length) { g.ui.toast(this.say.shift()); } }
   get calm() { const g = this.g; return !g.level && !g.story.cur && !g.inside && !(g.fight.hot > 0) && g.state === 'play'; }
   where() { const { x, y, z } = this.g.player; return inSky(x, z, y) ? 'sky' : x > 2000 ? 'ehon' : z < SAND.z1 ? 'sand' : inRegion(x, z) ? 'inaka' : x < SNOW.x1 ? 'snow' : x > 430 ? 'isle' : 'city'; }
   event(z) { const g = this.g, L = WAY[z] || WAY.city; let e = pick(L); if (e === this.last) e = pick(L); this.last = e; const [t, yen, hp, light, m] = e, p = g.player; if (yen) g.money(yen); if (hp) p.hp = Math.min(100, p.hp + hp); if (light) p.boost = Math.max(p.boost || 0, light); if (m) this.add({ leg: m, sta: m, vit: m }); g.ui.toast(t); sfx(yen ? 'clink' : 'ui'); return e; }
   add(o) {
-    const L = this.L; for (const k in o) { if (L[k] >= TOP) continue; L.xp[k] += o[k]; while (L[k] < TOP && L.xp[k] >= toNext(L[k])) { L.xp[k] -= toNext(L[k]); L[k]++; this.g.ui.toast(`${LEG[k].n} Lv${L[k]}! ${LEG[k].now(L[k])}`); sfx('win'); this.g.store(); } } }
+    const L = this.L; for (const k in o) { if (L[k] >= TOP) continue; L.xp[k] += o[k]; while (L[k] < TOP && L.xp[k] >= toNext(L[k])) { L.xp[k] -= toNext(L[k]); L[k]++; if (!this.mute) { this.g.ui.toast(`${LEG[k].n} Lv${L[k]}! ${LEG[k].now(L[k])}`); sfx('win'); } this.g.store(); } } }
 }

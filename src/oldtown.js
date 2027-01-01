@@ -32,7 +32,7 @@ export class OldTown {
   constructor(g, scene, io) { this.g = g; this.io = io; this.scene = scene; this.level = LOW; this.lit = new Set(); this.key = new Set(); this.calm = 0; this.people = FOLKS.map(([u, z, h, name, text, look], i) => ({ x: OX + u, z, y: ground(u, z), h, h0: h, name, text, look: { ...LOOKS.ped(), bag: null, hat: null, bun: null, ...look }, pose: i === 1 || i === 6 ? 'fists' : i === 2 ? 'wave' : 'stand', v: 0, ph: 0, ph2: i, scale: i === 3 || i === 7 ? .72 : .97 })); }
   get in() { return isOld(this.g.player.x); }
   // 町の姿: n 物語の夜、a 灯がともる、b 眠っている
-  get face() { const c = this.g.story.cur; return c?.last ? this.dawn ? 'a' : 'n' : this.g.save.end || 'n'; }
+  get face() { const c = this.g.story.cur; return c?.last ? this.dawn ? 'a' : 'n' : this.g.save.end || (this.g.save.free ? 'a' : 'n'); }
   build() {
     const R = rng(1962), G = this.all = new T.Group(); G.position.x = OX; this.scene.add(G); const std = new T.MeshStandardMaterial({ vertexColors: true, roughness: .92, side: T.DoubleSide }), glow = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide });
     const mesh = (b, m, cast = true) => { const o = new T.Mesh(b.build(), m); o.castShadow = cast; o.receiveShadow = true; G.add(o); return o; }, solid = (u0, z0, u1, z1, y0, y1) => addSolid(OX + u0, z0, OX + u1, z1, y0, y1);
@@ -91,7 +91,7 @@ export class OldTown {
   exit(f) { const g = this.g; this.io.through(() => { if (this.in) Object.assign(g.player, { x: PIER.x, z: 377, y: 0, h: Math.PI, v: 0, vx: 0, vy: 0, vz: 0, act: null, climb: null, swim: false }); g.camYaw = Math.PI; g.camPitch = .2; g.setHour(g.hour); g.peds = g.peds.filter(q => !q.foe); if (g.folk.pal) g.folk.near(g.folk.pal); g.resetPop(); g.route(); f?.(); }); }
   get folks() { return this.in && this.face === 'a' ? this.people : []; }
   prompt(p) {
-    const g = this.g, c = g.story.cur, end = g.save.end; if (c) return null; if (!this.in) { if (!end || Math.hypot(p.x - PIER.x, p.z - 380) > 3.4) return null; return end === 'a' || g.tide < -4 ? ['旧潮時へ歩いていく', () => this.enter()] : ['海の道は、干潮のあいだだけ現れる', () => g.ui.toast('町は、いま海の底で眠っている')]; }
+    const g = this.g, c = g.story.cur, end = g.save.end || (g.save.free ? 'a' : ''); if (c) return null; if (!this.in) { if (!end || Math.hypot(p.x - PIER.x, p.z - 380) > 3.4) return null; return end === 'a' || g.tide < -4 ? ['旧潮時へ歩いていく', () => this.enter()] : ['海の道は、干潮のあいだだけ現れる', () => g.ui.toast('町は、いま海の底で眠っている')]; }
     const u = p.x - OX, near = (a, r) => Math.hypot(a[0] - u, a[1] - p.z) < r; if (near(GATE, 5)) return ['潮時へもどる', () => this.exit()]; if (g.story.lines.length) return null;
     const i = MEMO.findIndex(m => near(m, 2)); if (i >= 0) return [`${MEMO[i][2]}を読む`, () => this.read(i)]; const q = this.folks.find(q => Math.hypot(q.x - p.x, q.z - p.z) < 2.1); if (q) return [`${q.name}と話す`, () => { q.h = Math.atan2(p.x - q.x, p.z - q.z); g.story.lines.push({ who: q.name, text: q.text.replace(/[「」]/g, '') }); sfx('ui'); }]; if (near(this.bellAt, 3.8)) return ['鐘を鳴らす', () => this.ring()]; return null; }
   read(i) { const g = this.g, L = g.save.memo ||= [], first = !L.includes(i); g.story.lines.push({ who: MEMO[i][2], text: MEMO[i][3] }); sfx('ui'); if (!first) return; L.push(i); if (L.length === MEMO.length) { g.money(6000); sfx('win'); g.ui.banner('潮の記憶', '碑文をすべて読んだ ・ 町の人たちから ¥6000'); } else g.ui.toast(`潮の記憶 ${L.length}/${MEMO.length}`); g.store(); }

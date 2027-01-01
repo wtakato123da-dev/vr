@@ -29,6 +29,7 @@ export const ramps = [
   { x: -90, z: 301, dir: Math.PI / 2, len: 13, w: 6, h: 2.8 },
   { x: 150, z: -301, dir: -Math.PI / 2, len: 13, w: 6, h: 2.8 },
 ];
+export const roads = { h: null, tun: () => false }; // 高速道路 (expressway.js)
 export const INDOOR = 2000; // これより東は店の中
 export const ISL = { x0: 560, x1: 1200, z0: -290, z1: 290 }; // 東の沖の島 (island.js)
 export const CAMP = { x0: 560, x1: 1200, z0: -1060, z1: -470 }; // その北の黒鉄島 (camp.js)
@@ -40,6 +41,7 @@ export const hook = { h: null, car: null, tune: null, rims: null, air: null, sno
 export function heightAt(x, z, y = 0) {
   if (y > 100 && hook.sky) { const v = hook.sky(x, z, y); if (v !== null) return v; } // 天ノ海 (amano.js)
   if (x > INDOOR) return x > 7000 && hook.old ? hook.old(x, z, y) : hook.room ? hook.room(x, z, y) : 0;
+  if (roads.h) { const v = roads.h(x, z, y); if (v !== null) return v; } // 高速の路面
   if (z < -EDGE && hook.h) { const v = hook.h(x, z, y); if (v !== null) return v; }
   if (x > 300 && hook.air) { const v = hook.air(x, z, y); if (v !== null) return v; }
   if (x < -300 && hook.snow) { const v = hook.snow(x, z, y); if (v !== null) return v; }
@@ -79,6 +81,7 @@ export function pushOut(p, r, y, out) {
   let hit = null;
   for (const ox of [-r, r]) for (const oz of [-r, r]) for (const s of near(p.x + ox, p.z + oz)) {
     if (y + 1 < s.y0 || y + .3 > s.y1) continue;
+    if (!s.rail && y > 4 && roads.h && roads.h(p.x, p.z, y) !== null) continue; // 高速の上はビルを抜ける
     const cx = clamp(p.x, s.x0, s.x1), cz = clamp(p.z, s.z0, s.z1);
     let dx = p.x - cx, dz = p.z - cz; const d = Math.hypot(dx, dz);
     if (d >= r) continue;
