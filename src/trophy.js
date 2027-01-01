@@ -66,7 +66,8 @@ export const TROPHIES = [
     ['met', 1, '顔なじみ', '街の9人と知り合う', 9, s => len(s.folk, q => q.met)], ['pal', 2, '心の友', '誰かと親友か恋人になる', 75, s => Math.max(0, ...Object.values(s.folk || {}).map(q => q.pt || 0))],
     ['heart', 2, 'となりで聴く人', 'ヒロイン四人の「心の声」をすべて聞く', 8, s => Object.values(s.folk || {}).reduce((a, q) => a + (q.hc || 0), 0)], ['tomo', 3, '灯は、消えない', '「相棒と灯」を最後まで見届ける', 1, s => s.side?.t6 ? 1 : 0, 1],
     ['photo', 1, '思い出アルバム', 'だれかとの写真を10枚撮る', 10, (s, c) => c.photo], ['tale', 2, '九人の物語', '街の9人の物語をすべて見届ける', TALEN, s => Object.values(s.folk || {}).reduce((a, q) => a + (q.ch || 0), 0)], ['wed', 3, '海の色の指輪', '恋人に誓いの指輪をわたす', 1, s => len(s.folk, q => q.dear > 1)],
-    ['quiz', 2, '十の扉の先', 'クイズで¥10,000を持ち帰る', 10000, s => best(s, 'quiz')], ['chase', 2, '逃げきった!', '大追跡で3分間逃げきる', 3600, s => best(s, 'chase')], ['rush', 1, '止まらない大当たり', '遊技場で5連チャンする', 5, (s, c) => c.rush]]],
+    ['quiz', 2, '十の扉の先', 'クイズで¥10,000を持ち帰る', 10000, s => best(s, 'quiz')], ['chase', 2, '逃げきった!', '大追跡で3分間逃げきる', 3600, s => best(s, 'chase')], ['rush', 1, '止まらない大当たり', '遊技場で5連チャンする', 5, (s, c) => c.rush],
+    ['mbin', 1, 'そろった!', '「潮騒コンボ」で、ビンゴを3回そろえる', 3, s => s.mdl?.n.bingo], ['mbal', 2, '玉ころがしの名人', '「潮騒コンボ」で、玉を50個落とす', 50, s => s.mdl?.n.ball], ['mjp', 3, '大潮、来たる', '「潮騒コンボ」の大潮JPを当てる', 1, s => s.mdl?.n.big]]],
   ['秘密', [
     ['ride', 1, '乗りもの好き', '観覧車、コースター、電車、ゴンドラに乗る', 4, (s, c) => len(c.ride), 1], ['deep', 1, '海が道になる時', '干潮の運河の底を500m歩く', .5, (s, c) => c.deep, 1], ['rise', 1, '七転び八起き', '8回倒れて、8回起き上がる', 8, (s, c) => c.out, 1], ['cat', 2, '猫も家族', '家に猫と犬を迎える', 2, s => Math.max(0, ...Object.values(s.homes || {}).map(h => new Set(h?.pets || []).size)), 1], ['rich', 3, '港いちの金持ち', '所持金が¥100,000を超える', 100000, s => s.money, 1]]],
 ].flatMap(([cat, L]) => L.map(([id, g, name, how, goal, f, secret]) => ({ id, g, name, how, goal, f, secret, cat })));

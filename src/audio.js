@@ -55,6 +55,7 @@ export function sfx(k, v = 1) {
   if (k === 'ki') { tone(1980, t, .16, .3 * v, 'triangle', out, 1840); tone(2960, t, .07, .14 * v, 'sine', out); hiss(t, .03, .3 * v, 3200, 'bandpass'); }
   if (k === 'tsuke') for (const [d, q] of [[0, .6], [.075, .8], [.15, 1]]) { tone(620, t + d, .06, .22 * v * q, 'square', out, 380); hiss(t + d, .05, .5 * v * q, 1500, 'bandpass'); }
   if (k === 'iyo') { for (const [f, q] of [[1, .13], [2.01, .07], [3.02, .035]]) { tone(196 * f, t, .5, q * v, 'sawtooth', out, 262 * f); tone(262 * f, t + .42, .7, q * v, 'sawtooth', out, 175 * f); } tone(150, t + 1.05, .5, .4 * v, 'sine', out, 60); hiss(t + 1.05, .06, .35 * v, 900, 'bandpass'); }
+  if (k === 'coin') { const f = 2500 + Math.random() * 1500; tone(f, t, .09, .05 * v, 'sine'); tone(f * 1.51, t, .06, .035 * v, 'sine'); tone(f * 2.7, t, .03, .02 * v, 'sine'); }
   if (k === 'gong') { tone(131, t, 3.4, .34 * v, 'sine'); tone(311, t, 2.2, .14 * v, 'sine'); tone(523, t, .9, .07 * v, 'triangle'); hiss(t, .06, .12, 1200, 'bandpass'); }
   if (k === 'bell') { tone(1180, t, .3, .1 * v, 'triangle'); tone(1770, t, .2, .05 * v, 'sine'); }
   if (k === 'punch') { tone(210, t, .09, .5 * v, 'sine', out, 70); hiss(t, .06, .4 * v, 1400, 'bandpass'); } if (k === 'kick') { tone(150, t, .18, .65, 'sine', out, 42); hiss(t, .1, .5, 900, 'bandpass'); } if (k === 'whoosh') hiss(t, .12, .13 * v, 1100, 'bandpass');

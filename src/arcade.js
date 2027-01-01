@@ -14,7 +14,7 @@ const SYM = [
   c => { c.fillStyle = G.sun; c.beginPath(); c.moveTo(0, -14); c.lineTo(-26, -22); c.lineTo(-26, -6); c.fill(); c.beginPath(); c.moveTo(0, -14); c.lineTo(26, -22); c.lineTo(26, -6); c.fill(); c.fillStyle = '#f4efe4'; c.fillRect(-8, -8, 16, 30); c.fillStyle = G.red; c.fillRect(-8, -2, 16, 7); c.fillRect(-8, 11, 16, 7); c.fillStyle = G.ink; c.fillRect(-9, -19, 18, 11); c.fillStyle = '#fff3c4'; c.fillRect(-5, -17, 10, 8); c.fillStyle = G.red; c.beginPath(); c.moveTo(-10, -19); c.lineTo(0, -27); c.lineTo(10, -19); c.fill(); },
   c => { c.fillStyle = G.red; c.beginPath(); c.arc(0, 0, 25, 0, 7); c.fill(); c.fillStyle = G.sun; c.beginPath(); c.arc(0, 0, 20, 0, 7); c.fill(); c.fillStyle = G.red; c.font = `24px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('満', 0, 1); },
   c => { c.fillStyle = '#8fb8b0'; c.beginPath(); c.arc(0, 2, 18, 0, 7); c.fill(); c.strokeStyle = '#54706a'; c.lineWidth = 2.5; c.beginPath(); c.arc(0, 2, 18, 0, 7); c.moveTo(-18, 2); c.lineTo(18, 2); c.moveTo(0, -16); c.lineTo(0, 20); c.stroke(); c.fillStyle = '#54706a'; c.fillRect(-4, -23, 8, 6); }];
-const sym = (c, i, x, y, k = 1) => { c.save(); c.translate(x, y); c.scale(k, k); SYM[i](c); c.restore(); };
+export const sym = (c, i, x, y, k = 1) => { c.save(); c.translate(x, y); c.scale(k, k); SYM[i](c); c.restore(); };
 
 // スロットの絵柄: チェリー ベル スイカ BAR 7 リプレイ
 function mark(c, s, x, y, k = 1) {
