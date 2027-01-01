@@ -41,7 +41,7 @@ export class Maker {
       case 'eye': pick('目の描き方', STROKE.map((t, i) => [i, t]), v => (f.et || 0) === v, v => f.et = v); pick('目の形', EYES.map((e, i) => [i, e[0]]), v => f.es === v, v => f.es = v); r('目の大きさ', 'ez', .8, 1.18); color('瞳の色', f.ec, v => f.ec = v); break;
       case 'mouth': pick('まゆの形', BROWS.map((e, i) => [i, e[0]]), v => f.bs === v, v => f.bs = v); color('まゆの色', f.bc, v => f.bc = v, { tips: TIPS.hc }); r('口の大きさ', 'mw', .6, 1.6); color('口紅', f.mc, v => f.mc = v, { none: '口紅なし', start: '#d8655f' }); break;
       case 'mark': pick('いくつでも付けられる', MARKS, v => f.ck[v], v => { if (f.ck[v]) delete f.ck[v]; else f.ck[v] = 1; }); break;
-      case 'hair': stock('hair'); stock('fr'); dye('hc'); if (o.hair === 'plait') dye('ac', 'リボンの色'); break;
+      case 'hair': stock('hair'); stock('fr'); stock('pin'); if (o.pin && o.pin !== 'none') dye('ac', '髪飾りの色'); dye('hc'); if (o.hair === 'plait') dye('ac', 'リボンの色'); break;
       case 'wear': for (const [k, c] of [['top', 'tc'], ['bot', 'bc'], ['shoe', 'sc'], ['hat', 'ac'], ['acc', 'gc']]) { if (STOCK[k].list.length > 1) stock(k); if (!(['hat', 'acc'].includes(k) && o[k] === 'none')) { dye(c); const d = sub(STOCK[k].list.find(a => a[0] === (o[k] || BASE[k]))); if (d) dye(SUB[k], 'さし色', d); } } break;
       case 'vrm': this.models(L, o, range, pick); }
     L.scrollTop = top; }
