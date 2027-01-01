@@ -37,10 +37,10 @@ export function buildExpressway(scene, getG) {
     ...starts.map(([d0, IN]) => ({ w: RW, pts: Array.from({ length: 141 }, (_, i) => exit(d0, IN, i / 140)) })), { w: RW, tun: 1, pts: Array.from({ length: 251 }, (_, i) => tunnel(i / 250)) }];
   // 坂が下りている街の道は、街の車が通らないようにする
   for (const [d0, IN] of starts) for (let t = .3; t <= 1; t += .02) { const [x, y, z] = exit(d0, IN, t); if (y > 4.2) continue; for (let i = 0; i <= GN; i++) { const U = (z - grid0(0)) / P, V = (x - grid0(0)) / P, u = Math.floor(U), v = Math.floor(V), mid = q => q % 1 > .15 && q % 1 < .85; if (Math.abs(x - grid0(i)) < 11 && mid(U) && u >= 0 && u < GN) shut.add(`${i},${u},${i},${u + 1}`); if (Math.abs(z - grid0(i)) < 11 && mid(V) && v >= 0 && v < GN) shut.add(`${v},${i},${v + 1},${i}`); } }
-  const grid = new Map(), key = (i, j) => i + ',' + j;
-  for (const p of paths) for (let i = 1; i < p.pts.length; i++) { const A = p.pts[i - 1], B = p.pts[i], s = { A, B, p }; const k = key(Math.floor(A[0] / 16), Math.floor(A[2] / 16)); (grid.get(k) || grid.set(k, []).get(k)).push(s); }
+  const grid = new Map(), key = (i, j) => i * 4096 + j; // ます目ごとに、まわり一つ分までの道を入れておき、一度で引く
+  for (const p of paths) for (let i = 1; i < p.pts.length; i++) { const A = p.pts[i - 1], B = p.pts[i], s = { A, B, p }; const ci = Math.floor(A[0] / 16), cj = Math.floor(A[2] / 16); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const k = key(ci + a, cj + b); (grid.get(k) || grid.set(k, []).get(k)).push(s); } }
   // (x, z) にある路面の高さ。skip は自分の道を除くとき
-  const find = (x, z, y, skip, m = 0) => { let v = null; const ci = Math.floor(x / 16), cj = Math.floor(z / 16); for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) for (const { A, B, p } of grid.get(key(i, j)) || []) { if (p === skip) continue; const dx = B[0] - A[0], dz = B[2] - A[2], t = Math.min(1, Math.max(0, ((x - A[0]) * dx + (z - A[2]) * dz) / (dx * dx + dz * dz))); if (Math.hypot(x - A[0] - dx * t, z - A[2] - dz * t) > p.w - m) continue; const h = A[1] + (B[1] - A[1]) * t; if (y > h - 1.6 && y < h + 3 && (v === null || h > v)) v = h; } if (x > PA.x0 && x < PA.x1 && z > PA.z0 && z < PA.z1 && y > H - 1.6 && y < H + 3) v = v === null ? H : Math.max(v, H); return v; };
+  const find = (x, z, y, skip, m = 0) => { let v = null; const ci = Math.floor(x / 16), cj = Math.floor(z / 16); const L = grid.get(key(ci, cj)); if (L) for (const { A, B, p } of L) { if (p === skip) continue; const dx = B[0] - A[0], dz = B[2] - A[2], t = Math.min(1, Math.max(0, ((x - A[0]) * dx + (z - A[2]) * dz) / (dx * dx + dz * dz))); if (Math.hypot(x - A[0] - dx * t, z - A[2] - dz * t) > p.w - m) continue; const h = A[1] + (B[1] - A[1]) * t; if (y > h - 1.6 && y < h + 3 && (v === null || h > v)) v = h; } if (x > PA.x0 && x < PA.x1 && z > PA.z0 && z < PA.z1 && y > H - 1.6 && y < H + 3) v = v === null ? H : Math.max(v, H); return v; };
   const road = [], wall = [], line = [], post = [], sign = [], glow = [];
   const box = (list, sx, sy, sz, x, y, z, ry = 0, rx = 0) => list.push([sx, sy, sz, x, y, z, ry, rx]);
   for (const p of paths) {
@@ -64,8 +64,10 @@ export function buildExpressway(scene, getG) {
   const G = new T.BoxGeometry(), M = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), v = new T.Vector3(), sc = new T.Vector3();
   const set = (mesh, i, sx, sy, sz, x, y, z, ry, rx = 0) => mesh.setMatrixAt(i, M.compose(v.set(x, y, z), q.setFromEuler(e.set(rx, ry, 0, 'YXZ')), sc.set(sx, sy, sz)));
   const make = (n, color) => { const m = new T.InstancedMesh(G, new T.MeshLambertMaterial({ color }), n); m.frustumCulled = false; m.userData.hw = 1; scene.add(m); return m; };
-  for (const [list, color] of [[road, '#43474f'], [wall, '#b9bec6'], [line, '#f4f1e4'], [post, '#7d828c'], [sign, '#1f7a4d']]) { const m = make(list.length, color); list.forEach((b, i) => set(m, i, ...b)); }
-  const lm = new T.InstancedMesh(G, new T.MeshBasicMaterial({ color: '#ffb347' }), glow.length); lm.frustumCulled = false; lm.userData.hw = 1; glow.forEach((b, i) => set(lm, i, ...b)); scene.add(lm);
+  // 動かない部品は色だけ変えて一つにまとめ、場所ごとに区切る。画面の外の区切りは描かれない
+  { const M1 = new T.MeshLambertMaterial({ color: '#ffffff' }), K = new Map(), c = new T.Color(); for (const [list, color] of [[road, '#43474f'], [wall, '#b9bec6'], [line, '#f4f1e4'], [post, '#7d828c'], [sign, '#1f7a4d']]) for (const b of list) { const k = Math.floor(b[3] / 130) + ',' + Math.floor(b[5] / 130); (K.get(k) || K.set(k, []).get(k)).push([b, color]); }
+    for (const L of K.values()) { const m = new T.InstancedMesh(G, M1, L.length); L.forEach(([b, color], i) => { set(m, i, ...b); m.setColorAt(i, c.set(color)); }); m.computeBoundingSphere(); m.userData.hw = 1; m.matrixAutoUpdate = false; scene.add(m); } }
+  const lm = new T.InstancedMesh(G, new T.MeshBasicMaterial({ color: '#ffb347' }), glow.length); lm.userData.hw = 1; glow.forEach((b, i) => set(lm, i, ...b)); lm.computeBoundingSphere(); scene.add(lm);
   // 走る車 (左側通行: 外側の車線と内側の車線で向きが逆)
   const N = 24, body = make(N, '#ffffff'), cab = make(N, '#26313f'), C = new T.Color(), colors = ['#d8432f', '#f0ead8', '#2d6fb0', '#ffd23f', '#3a8a5a', '#c9ccd4'];
   for (let i = 0; i < N; i++) body.setColorAt(i, C.set(colors[i % colors.length]));

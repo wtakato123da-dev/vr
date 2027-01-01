@@ -141,8 +141,9 @@ export class Builder {
   }
 }
 export const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; };
+const LOWT = matchMedia('(pointer:coarse)').matches;
 export function tex(c, rep = true) {
-  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4;
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = LOWT ? 2 : 4;
   if (rep) t.wrapS = t.wrapT = T.RepeatWrapping; return t;
 }
 // 外壁: 4x4 窓ぶんを 1 枚に描く
@@ -167,7 +168,7 @@ function facade(kind, R) {
   });
   const em = canvas(S, S, g => { g.fillStyle = '#000'; g.fillRect(0, 0, S, S);
     each(g, (x, y, c) => { if (c) { g.fillStyle = c; g.fillRect(x + rect[0], y + rect[1], rect[2], rect[3]); } }); });
-  return new T.MeshStandardMaterial({ map: tex(base), emissiveMap: tex(em), emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true,
+  const glim = tex(em); glim.anisotropy = 1; return new T.MeshStandardMaterial({ map: tex(base), emissiveMap: glim, emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true,
     roughness: kind === 'glass' ? .22 : .85, metalness: kind === 'glass' ? .3 : 0 });
 }
 export const SHOPS = [['潮見食堂', '#d8432f', '#fff6e0'], ['喫茶ネコゼ', '#284b44', '#f3e2b3'], ['ふくろ湯', '#2459a8', '#fff'], ['うみどり書房', '#f0c04a', '#3a2a1a'],
@@ -414,7 +415,7 @@ export function buildWorld(scene, low) {
   const sigPole = inst(sb.build(), std(), signals.length), sigLight = inst(new T.CylinderGeometry(.19, .19, .42, 14).rotateX(Math.PI / 2).translate(0, 0, -.05), new T.MeshBasicMaterial(), signals.length, false);
   signals.forEach((s, i) => { // 進行方向 d に向かう車と向き合う (+z 面を -d へ)
     q4.setFromAxisAngle(up, Math.atan2(-s.dx, -s.dz)); m4.compose(v3.set(s.x, .1, s.z), q4, s3.setScalar(1)); sigPole.setMatrixAt(i, m4); sigLight.setMatrixAt(i, m4.multiply(new T.Matrix4().makeTranslation(4.75, 5.25, 0))); sigLight.setColorAt(i, col.set('#f00')); });
-  sigPole.material.side = T.DoubleSide; [trunk, leaf, lampPole, bulb, pool, sigPole, sigLight].forEach(sift);
+  sigPole.material.side = T.DoubleSide; [trunk, leaf, lampPole, bulb, pool, sigPole, sigLight].forEach(o => sift(o, 1));
   // 観覧車の輪
   const wb = new Builder(); wb.geo(new T.TorusGeometry(19, .3, 6, 48), '#f3ead8', 0, 0, -1.4); wb.geo(new T.TorusGeometry(19, .3, 6, 48), '#f3ead8', 0, 0, 1.4);
   for (let q = 0; q < 12; q++) { const t = q / 12 * 6.283; wb.geo(new T.BoxGeometry(.18, 19, .18).translate(0, 9.5, 0).rotateZ(t), '#e8743a'); pick([1, 2, 3]); }
@@ -456,14 +457,14 @@ export function buildSky(scene, low) {
   float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
   float fb(vec2 p){float a=0.,w=.5;for(int i=0;i<4;i++){a+=w*ns(p);p=p*2.03+7.1;w*=.5;}return a;}`;
   const dome = new T.Mesh(new T.SphereGeometry(900, 24, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: U,
-    vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w;}', // いちばん奥に置く
     fragmentShader: `uniform vec3 top,hor,sun,sunC;uniform float night,time,star;varying vec3 d;${noise}
     void main(){vec3 v=normalize(d);float h=max(v.y,0.);vec3 c=mix(hor,top,pow(smoothstep(0.,.7,h),.65));float s=max(dot(v,sun),0.);
     c+=sunC*(pow(s,8.)*.16+pow(s,900.)*4.);
     if(v.y>.02){vec2 q=v.xz/(v.y+.18);float n=smoothstep(.5,.85,fb(q*1.4+time*.004));c=mix(c,mix(sunC*.95+.12,hor*.7,night),n*.62*smoothstep(.02,.25,v.y));
     vec2 g=v.xz/(v.y+.4)*90.;float st=step(.988,h2(floor(g)))*smoothstep(.45,.0,length(fract(g)-.5));c+=st*star*(1.-n);}
     gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` }));
-  dome.frustumCulled = false; dome.renderOrder = -1; scene.add(dome);
+  dome.frustumCulled = false; dome.renderOrder = 1; scene.add(dome);
   const sea = new T.Mesh(new T.PlaneGeometry(1800, 1800).rotateX(-Math.PI / 2), new T.ShaderMaterial({ transparent: true, uniforms: U,
     vertexShader: 'varying vec3 w;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
     fragmentShader: `uniform vec3 top,hor,sun,sunC;uniform float night,time,tide;varying vec3 w;${noise}

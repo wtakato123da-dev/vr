@@ -1,4 +1,5 @@
 // 遊技台の立体の土台: 場面、あかり、カメラ、紙吹雪、飛びだすメダルと玉、きらめき。slot3d.js と pachi3d.js が使う
+import { Gfx } from './gfx.js';
 import * as T from '../vendor/three.module.min.js';
 import { LW, LH, text } from './lcd.js';
 export { T };
@@ -9,7 +10,7 @@ export const M4 = new T.Matrix4(), Q = new T.Quaternion(), E = new T.Euler(), V 
 const HALO = () => cv(128, 128, c => { const g = c.createRadialGradient(64, 64, 2, 64, 64, 64); g.addColorStop(0, '#fff'); g.addColorStop(.25, '#ffffff90'); g.addColorStop(.6, '#ffffff28'); g.addColorStop(1, '#fff0'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); });
 
 export class Cab {
-  constructor(g) { this.g = g; this.t = 0; this.cf = []; this.fx = []; this.at = new T.Vector3(); this.eye = new T.Vector3(); this.pos = {}; this.shakeK = 0; this.slow = 0; }
+  constructor(g) { this.g = g; this.t = 0; this.cf = []; this.fx = []; this.at = new T.Vector3(); this.eye = new T.Vector3(); this.pos = {}; this.shakeK = 0; }
   /* ---------- 組み立ての道具 ---------- */
   base(r, bg = '#0a0618') {
     const S = this.scene = new T.Scene(), low = this.low = document.body.classList.contains('touch'); S.background = new T.Color(bg); this.cam = new T.PerspectiveCamera(30, 1, .5, 200);
@@ -48,7 +49,7 @@ export class Cab {
   party(n, w = 12, y = 22) { for (let i = 0; i < n && this.cf.length < 160; i++) this.cf.push({ x: (Math.random() - .5) * w, y: y + Math.random() * 7, z: 2 + Math.random() * 4, v: 4 + Math.random() * 5, a: Math.random() * 6, w: 3 + Math.random() * 6, h: Math.random(), t: 5 }); }
   burst(x, y, z, n, c, v = 8, s = .7) { for (let i = 0; i < n && this.fx.length < 120; i++) { const a = Math.random() * TAU, u = v * (.4 + Math.random() * .6); this.fx.push({ x, y, z, vx: cos(a) * u, vy: sin(a) * u, vz: Math.random() * 3, t: 0, d: .4 + Math.random() * .5, s: s * (.6 + Math.random() * .8), c }); } }
   frame(r, dt, views, K) {
-    this.t += dt; if (!this.ratio0) { this.ratio0 = r.getPixelRatio(); this.ratio = min(devicePixelRatio, this.low ? 1.5 : 2); this.W = 0; }
+    this.t += dt; if (!this.ratio0) { this.ratio0 = r.getPixelRatio(); this.gfx = new Gfx(this.low, 'c'); this.W = 0; } this.ratio = this.gfx.ratio; this.sun.castShadow = this.gfx.shadow;
     if (this.W !== innerWidth || this.H !== innerHeight || r.getPixelRatio() !== this.ratio) { this.W = innerWidth; this.H = innerHeight; r.setPixelRatio(this.ratio); r.setSize(this.W, this.H, false); const V2 = views(); for (const k in V2) this.pos[k] = this.fit(V2[k], V2[k].pad); this.jump = 1; }
     const P = this.pos[K] || this.pos.play; if (this.jump) { this.at.copy(P.at); this.eye.copy(P.eye); this.jump = 0; } const k = 1 - Math.exp(-6 * dt); this.at.lerp(P.at, k); this.eye.lerp(P.eye, k); this.shakeK = max(0, this.shakeK - dt * 1.6); const c = this.cam, D = this.eye.distanceTo(this.at), s = this.shakeK ** 2 * .9, q = this.still ? 0 : D * .035;
     c.position.copy(this.eye); c.position.x += sin(this.t * .45) * q + sin(this.t * 71) * s; c.position.y += sin(this.t * .33) * q * .5 + sin(this.t * 83) * s; c.up.set(0, 1, 0); c.lookAt(this.at);
@@ -60,6 +61,5 @@ export class Cab {
   near(x, y, p, px) { V.set(...p).project(this.cam); return Math.hypot((V.x + 1) / 2 * innerWidth - x, (1 - V.y) / 2 * innerHeight - y) < px; }
   unit() { const D = this.eye.distanceTo(this.at); return innerHeight / (2 * Math.tan(this.cam.fov * Math.PI / 360) * D); } // 1 の長さが画面の何画素か
   close() { if (this.ratio0) this.g.setRatio(this.ratio0); this.ratio0 = null; this.cf.length = this.fx.length = 0; }
-  // 重い端末では画素と影をへらす
-  ease(raw) { this.slow = raw > .03 ? this.slow + min(20, raw / .03) : max(0, this.slow - 1); if (this.slow < 70) return; this.slow = 0; if (this.ratio > .75) this.ratio = max(.75, this.ratio * .8); else if (this.sun.castShadow) this.sun.castShadow = false; else return; console.info(`shiodoki:cab ratio=${this.ratio.toFixed(2)}`); }
+  ease(raw) { this.gfx?.frame(raw); }
 }

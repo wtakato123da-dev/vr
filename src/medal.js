@@ -1,4 +1,5 @@
 // 大型メダル台「潮騒コンボ」: 立体の台、抽選盤、カメラ、操作。中身は medalcore.js、液晶の絵は medallcd.js
+import { Gfx } from './gfx.js';
 import * as T from '../vendor/three.module.min.js';
 import { sfx } from './audio.js';
 import { FONT } from './world.js';
@@ -80,7 +81,7 @@ class Hall {
   }
   /* ---------- 開け閉め ---------- */
   open() {
-    const g = this.g, s = g.save; this.M = new Sea(s, Math.random, CAP); this.on = true; g.state = 'medal'; this.auto = false; this.hold = 0; this.cool = 0; this.aimX = 0; this.cut = null; this.msg = `START を ${PER}枚 通すと、1回まわる`; this.mt = 0; this.pour = []; this.rl = 0; this.jpc = false; this.coinT = 0; this.lt = 9; this.held = new Set(); this.ratio0 = null; this.slow = 0; this.up = 0; this.mus = null; document.body.classList.add('ui');
+    const g = this.g, s = g.save; this.M = new Sea(s, Math.random, CAP); this.on = true; g.state = 'medal'; this.auto = false; this.hold = 0; this.cool = 0; this.aimX = 0; this.cut = null; this.msg = `START を ${PER}枚 通すと、1回まわる`; this.mt = 0; this.pour = []; this.rl = 0; this.jpc = false; this.coinT = 0; this.lt = 9; this.held = new Set(); this.ratio0 = null; this.up = 0; this.mus = null; document.body.classList.add('ui');
     if (!$('mdlS')) { const e = document.createElement('style'); e.id = 'mdlS'; e.textContent = CSS; document.head.append(e); }
     const d = this.el = document.createElement('div'), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; }; d.id = 'mdl'; this.cn = el('div', 'c'); this.cN = el('span'); this.cP = el('i'); this.cY = el('small'); this.cn.append(this.cN, this.cP, this.cY); this.jl = el('div', 'j'); this.jb = [2, 1, 0].map(i => { const q = el('div', '', JPN[i]), b = el('b'); q.style.color = q.style.borderColor = JPC[i]; q.append(b); this.jl.append(q); return [i, b]; }); d.append(this.jl); this.jk = ''; const row = el('div', 'r'), btn = (t, f, c) => { const b = el('button', c, t); b.onclick = e => { e.stopPropagation(); sfx('ui'); f(); }; row.append(b); return b; };
     btn(`${PACK}枚借りる ${yen(PRICE)}`, () => this.lend()); this.ab = btn('オート: オフ', () => this.setAuto(!this.auto)); btn(`換金 (1枚${yen(CASH)})`, () => this.cash()); btn('遊び方', () => this.how()); btn('やめる', () => this.close()); row.onpointerdown = e => e.stopPropagation();
@@ -137,7 +138,7 @@ class Hall {
     return { at: at.clone(), eye: at.clone().addScaledVector(d, D) };
   }
   draw(r, dt = .016) {
-    if (!this.scene) this.build(r); if (!this.ratio0) { this.ratio0 = r.getPixelRatio(); this.ratio = min(devicePixelRatio, this.low ? 1.5 : 2); this.W = 0; }
+    if (!this.scene) this.build(r); if (!this.ratio0) { this.ratio0 = r.getPixelRatio(); this.gfx = new Gfx(this.low, 'm'); this.W = 0; } this.ratio = this.gfx.ratio; this.noSh = !this.gfx.shadow;
     if (this.W !== innerWidth || this.H !== innerHeight || r.getPixelRatio() !== this.ratio) { this.W = innerWidth; this.H = innerHeight; r.setPixelRatio(this.ratio); r.setSize(this.W, this.H, false); for (const k in VIEW) this.pos[k] = this.fit(k); this.lt = 9; if (!this.view) this.jump = 1; }
     const M = this.M, t = this.t, st = M.st, V3 = M_C(M), P = V3 === 'grand' ? this.shot(st) : this.pos[V3]; if (this.view !== V3 || this.jump) { if (this.jump) { this.at.copy(P.at); this.eye.copy(P.eye); this.jump = 0; } this.view = V3; } const k = 1 - Math.exp(-(P.k || 5.5) * dt); this.at.lerp(P.at, k); this.eye.lerp(P.eye, k); const c = this.cam, q = V3 === 'dish' ? sin(t * .8) * .8 : 0; c.position.copy(this.eye); c.position.x += q; c.up.set(0, 1, 0); c.lookAt(this.at);
     const near = (x, y) => abs(this.eye.x - x) + abs(this.eye.y - y) < 75 && V3 !== 'grand'; // 見えない所は描かない
@@ -174,8 +175,8 @@ class Hall {
   arena(st, t, dt) {
     const late = st.ph === 'jstop' || st.ph === 'jroll' && st.d?.late, joy = st.ph === 'jshow', I = this.stick; this.fp.forEach((p, i) => { const q = joy ? abs(sin(t * 7 + p[3])) * 2 : 0; E.set(0, 0, late ? 0 : sin(t * p[4] + p[3]) * .6); M4.compose(V.set(p[0], p[1] + 2.4 + q, p[2]), Q.setFromEuler(E), V1); I.setMatrixAt(i, M4); }); I.instanceMatrix.needsUpdate = true; const b = this.top.b.position, scr = st.ph === 'jpick' || joy && st.t > 1.5; for (const q of this.beam) q.visible = !scr; this.turn.visible = !scr; this.beam.forEach((q, i) => { const m = q.children[0].material; if (late) { V.set(b.x * BK, 8, b.z * BK).sub(q.position); q.quaternion.slerp(Q2.setFromUnitVectors(AX.set(0, -1, 0), V.normalize()), min(1, dt * 4)); m.opacity = .035; } else { E.set(-.5 + sin(t * .9 + i) * .35, 0, cos(q.a) * -.55 + sin(t * 1.2 + i * 2) * .3); q.quaternion.slerp(Q2.setFromEuler(E), min(1, dt * 5)); m.opacity = joy ? .09 : .06; } }); this.turn.rotation.y = t * (late ? .5 : 1.7); this.turn.children.forEach(m => m.material.opacity = late ? .04 : .1);
   }
-  // 重い端末では画素と影をへらす
-  ease(raw) { this.slow = raw > .03 ? this.slow + min(20, raw / .03) : max(0, this.slow - 1); if (this.slow < 70) return; this.slow = 0; if (this.ratio > .75) this.ratio = max(.75, this.ratio * .8); else if (this.sun.shadow.mapSize.x > 512) { this.sun.shadow.mapSize.setScalar(512); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; } else if (!this.noSh) this.noSh = 1; else return; console.info(`shiodoki:medal ratio=${this.ratio.toFixed(2)}`); }
+  // 重い端末では画素と影をへらし、余裕が戻れば戻す
+  ease(raw) { this.gfx?.frame(raw); }
 }
 const $ = id => document.getElementById(id), M_C = M => !M.st ? 'play' : M.st.ph === 'grand' || M.st.ph[0] === 'j' ? 'grand' : 'dish';
 export function openMedal(g) { (g.medal ||= new Hall(g)).open(); }
