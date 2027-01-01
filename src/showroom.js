@@ -11,7 +11,7 @@ export const HALL = 20;
 const SAY = {
   hatch: '小さいのに、いちばん元気。「プシュッ」と鳴くのが、ごきげんの合図', kaku: '角を丸めなかった時代の、頑固で速い四角', shark: '左右に張った鼻は、どこから見ても かくしようがない',
   compact: '小さくて、狭い路地も坂もへっちゃら。買い出しの相棒', sedan: '潮時でいちばん見かける、落ち着いた一台', taxi: '屋根の灯りに、街じゅうの行き先が詰まっている', sport: '低く、長く、とがった一台。朝の海沿いで回したくなる', truck: '荷台の傷は働きもののしるし。魚も家具もどんと来い',
-  guard: '警備隊の払い下げ、ということにしておこう', limo: '幌のない、長い一台。乗っているだけで話が通る', rally: '砂も泥も置いてきぼり。目玉は四つ', buggy: '骨組みと、エンジンと、風。砂丘の人気者', gt: '港の直線で、いちばん先に消える影', scooter: 'おかもち一つで、街の裏道をぜんぶ知っている' };
+  guard: '警備隊の払い下げ、ということにしておこう', limo: '幌のない、長い一台。乗っているだけで話が通る', rally: '砂も泥も置いてきぼり。目玉は四つ', buggy: '骨組みと、エンジンと、風。砂丘の人気者', gt: '港の直線で、いちばん先に消える影', scooter: 'おかもち一つで、街の裏道をぜんぶ知っている', deko: '電飾は、ちょうど百。夜の国道が、祭りの大通りになる' };
 const el = (t, c, x, ...k) => { const e = document.createElement(t); if (c) e.className = c; if (x) e.textContent = x; e.append(...k.filter(Boolean)); return e; };
 export class Showroom {
   constructor(g, scene, io, indoor) {

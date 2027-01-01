@@ -50,7 +50,7 @@ npm start        # http://localhost:8080 (Node.js だけで動く。インスト
 - `src/actors.js` 車種、人物、車の物理、交通 AI
 - `src/shops.js` 街の店の名簿 (二百あまりの店名、業種、営業時間)、割りあて、店構えと看板
 - `src/interiors.js` 店の中 14 種類 (同じ業種の店は、看板と品書きと色を替えて使う)。用事は `main.js` の `SERVICE`
-- `src/parlor.js` / `src/arcade.js` 遊技場の台の中身 / 画面 (液晶の場面は `src/lcd.js`) (出玉率は `node tests/parlor.mjs`)
+- `src/parlor.js` / `src/arcade.js` 遊技場の台の中身 / 操作と演出の順番 (出玉率は `node tests/parlor.mjs`) / `src/slot3d.js`・`src/pachi3d.js` 立体の台 (土台は `src/cab.js`、液晶の場面は `src/lcd.js`) / `src/counter.js` データカウンターとスランプグラフ / `src/keihin.js` 景品交換所 (景品は `KEI` に足すと増やせる)
 - `src/fight.js` 格闘と敵の動き / `src/tune.js` 車の改造とマイカー (車庫は八台まで) / `src/showroom.js` 豪邸のガレージ (車庫の車を並べて眺める)
 - `src/island.js` 東の島 (大橋、空港、航空基地) / `src/air.js` 飛行機とヘリの形と操縦、武装、敵機 / `src/sorties.js` 空の依頼の舞台
 - `src/flock.js` 新しい十機種 (曲技機、グライダー、熱気球、垂直離着陸機、飛行艇、超音速機、ステルス機、輸送機、大型ヘリ、背負いロケット) の形と動き、風と上昇気流、落とし物とつり荷 / `src/skyjobs.js` 「翼の章」の仕事と飛行クラブの種目、できばえの採点 / `src/skyclub.js` 飛行クラブの受付 (階級、日誌、図鑑) / `src/skytale.js` 「父の航路」の場面

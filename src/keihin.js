@@ -18,6 +18,7 @@ export class Keihin {
   constructor(g) { this.g = g; this.k = 0; this.who = 'kei'; const was = g.onKo; g.onKo = q => { was?.(q); if (g.guns.has('kozuchi')) { const y = 60 + Math.floor(Math.random() * 9) * 10; g.money(y); sfx('coin'); } }; }
   get pt() { return Math.floor(this.g.save.pt || 0); }
   get seen() { return KEI.flatMap(t => t[1]).filter(q => q[2] !== 'eat' && this.has(q)).length; }
+  get max() { return PRIZEN; }
   has([id, , k]) { const s = this.g.save, b = this.g.guns.bag; return k === 'set' ? !!s.wear2?.[id] : k === 'wear' ? b.wear.includes(id) : k === 'gun' ? b.own.includes(id) : k === 'furn' ? !!s.wear2?.['f_' + id] : k === 'car' ? !!s.wear2?.['c_' + id] : false; }
   zoom() { return 0; }
   tall() { return 1.22; }

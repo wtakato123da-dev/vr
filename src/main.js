@@ -9,7 +9,6 @@ import { Fleet, Crowd, TYPES, LOOKS, stepCar, carPairs, stepTraffic, placeTraffi
 import { buildRooms } from './interiors.js';
 import { isOpen, opens } from './shops.js';
 import { Arcade } from './arcade.js';
-import { Keihin } from './keihin.js';
 import { buildPark } from './park.js';
 import { duneName, wayNorth, inSand, grip as sandGrip } from './dune.js';
 import { buildDune } from './oasis.js';
@@ -31,6 +30,7 @@ import { OldTown } from './oldtown.js';
 import { Ehon, EX, inEhon, placeAt } from './ehon.js';
 import { Yohaku } from './yohaku.js';
 import { Tune, effect, RIMS } from './tune.js';
+import { Keihin } from './keihin.js'; // dune.js より後に読む (先に読むと、砂漠と凪野の地面の順番が入れかわる)
 import { iro } from './iro.js';
 import { Legs } from './legs.js';
 import { Fight } from './fight.js';
