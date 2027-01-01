@@ -66,14 +66,14 @@ npm start        # http://localhost:8080 (Node.js だけで動く。インスト
 - `src/travel.js` ファストトラベルの行き先と移動
 - `src/tv.js` テレビ局の番組 (クイズ、大追跡、玉合戦、ランキング)、`src/tvset.js` 建物とセット、`src/quizbook.js` クイズの問題
 - `src/menu.js` メニュー (主人公・技・乗り物・物語・仕事・トロフィー・記録・設定) / `src/digest.js` あらすじと説明の文
-- `src/trophy.js` トロフィー百二十六個と、集めた数でもらえる宝
+- `src/trophy.js` トロフィー百五十個と、集めた数でもらえる宝
 - `src/cockpit.js` 一人称の視点 (車内と操縦席の模型、後ろが映る鏡)
 - `src/faces.js` 顔と表情 (目の描き方は三通り) / `src/locks.js` 束で作る髪型と前髪
 - `src/roke.js` テレビ局の依頼 (旅番組のロケ、替え玉出演)
 - `src/estate.js` 西浜の住宅地、タワー、邸宅の外観 / `src/home.js` 家の購入、室内、模様替えと増改築 / `src/furn.js` 家具の形と値段
 - `src/sieve.js` 並んだ同じ形 (木、街灯、信号) と人のうち、見える分だけを描く
 - `src/maker.js` キャラメイク (名前、体つき、顔、髪) / `src/vrm.js` VRM モデルの読みこみ、保存、姿勢と表情の写し。モデルは端末の IndexedDB にだけ置く
-- `src/dress.js` 服と髪型の品ぞろえ、試着と着替えの画面 / `src/clothes.js` 服の部品の形 / `src/iro.js` 色えらび (虹色の面と明るさの帯、番号、最近の色) / `src/folk.js` 友人と恋人、会話、贈り物、お出かけ
+- `src/dress.js` 服と髪型の品ぞろえ、試着と着替えの画面 / `src/manes.js` 女性の登場人物の髪型の割りあて / `src/style.js` 彼女候補のイメチェン / `src/clothes.js` 服の部品の形 / `src/iro.js` 色えらび (虹色の面と明るさの帯、番号、最近の色) / `src/folk.js` 友人と恋人、会話、贈り物、お出かけ
 - `src/guns.js` 武器と身につける品、照準、弾の行き先、撃ってくる敵 / `src/range.js` 射撃場と装備画面 / `src/hits.js` 銃の依頼の舞台 / `src/beasts.js` イノシシと大グマ
 - `src/inaka.js` 隣町「凪野」の地形・道・道なりに走る AI / `src/village.js` その景色・駅・電車・踏切・住人
 - `src/gym.js` ジムの鍛錬と技の成長 / `src/outdoor.js` 釣り・ダイビング・パラグライダー

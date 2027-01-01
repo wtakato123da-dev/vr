@@ -8,7 +8,7 @@ export const STYLES = {
   sayo: [S('雨あがりのゆるふわ', 'やわらかい波の髪と、生成りのブラウス', { ...no, hair: 'wave', fr: 'C', hc: '#6b4a34', top: 'long', tc: '#f0ead8', bot: 'lskirt', bc: '#6f8a6a', shoe: 'loafer', sc: '#6b4632' }, 2, '「…お客さん、気づくかな。ふふ。あなたが、いちばんに見てくれたから、もういいや」'),
     S('祖母の店の、はじまりの日', '編みこみの髪と、深い緑の着物', { ...no, hair: 'amikomi', fr: 'C', hc: '#4a3426', top: 'kimono', tc: '#3f6a5c', shoe: 'geta' }, 2, '「おばあちゃんの、開店の日の写真と、同じ髪。…背すじが、しゃんとするね」'),
     S('思いきって、短く', 'まっすぐなボブと、オーバーオール', { ...no, hair: 'bob', fr: 'A', hc: '#4a3426', top: 'overall', tc: '#f4f4f0', bot: 'pants', bc: '#3d5a80', shoe: 'snk', sc: '#f0ead8' }, 1, '「首が、すうすうする。…でも、なんだか、歩いて配達したくなるね」')],
-  haruka: [S('非番の日', '肩に流す髪と、つばの広い帽子', { ...no, hair: 'nagashi', fr: 'C', hc: '#2f2622', ac: '#f0ead8', hat: 'wideh', top: 'long', tc: '#f7f5ee', bot: 'bell', bc: '#2d4a7d', shoe: 'loafer', sc: '#6b4632' }, 2, '「制服を脱ぐと、歩き方まで変わるのね。…今日は、あなたが先を歩いて」'),
+  haruka: [S('非番の日', '肩に流す髪と、白いシャツ', { ...no, hair: 'nagashi', fr: 'C', hc: '#2f2622', ac: '#e8c25a', acc: 'neck', gc: '#e8c25a', top: 'long', tc: '#f7f5ee', bot: 'bell', bc: '#2d4a7d', shoe: 'loafer', sc: '#6b4632' }, 2, '「制服を脱ぐと、歩き方まで変わるのね。…今日は、あなたが先を歩いて」'),
     S('式典の夜', '夜会巻きにかんざし、紺のドレス', { ...no, hair: 'yakai', fr: 'C', hc: '#2f2622', ac: '#e8c25a', top: 'longd', tc: '#23406b', shoe: 'pumps', sc: '#23406b' }, 2, '「…じろじろ見ないの。減点よ。…もう少しだけなら、いいわ」'),
     S('風まかせのショート', '外はねの短い髪と、スカジャン', { ...no, hair: 'flick', fr: 'D', hc: '#6b3f2a', top: 'suka', tc: '#2f5f8a', bot: 'jeans', bc: '#3d5a80', shoe: 'high', sc: '#d8432f' }, 1, '「ヘルメットが、すっと入るわ。…ふふ、教え子に、だれですかって言われそう」')],
   yuki: [S('雪どけのハーフアップ', '大きなリボンと、白いセーター', { ...no, hair: 'half', fr: 'A', hc: '#7d5230', ac: '#5fa8dc', top: 'turtle', tc: '#f4f1ea', bot: 'pleat', bc: '#5f8fc0', shoe: 'fluff', sc: '#b98a5e' }, 2, '「リボン、自分で編んだの。…うしろ、ちゃんと見えてる?」'),
@@ -44,7 +44,7 @@ export class Style {
   // 会話からはじまる、イメチェンの相談
   ask(q) {
     const f = this.f, s = f.s(q.id), g = this.g; if (g.crowd.cast.set[q.id]?.id) return g.ui.toast(`${q.f.name}は VRM モデルの姿なので、髪と服はモデルのまま`); f.mood = 2;
-    f.chat(q, { sayo: 'え、わたしの髪? …うん。まかせてみようかな。', haruka: 'たまには、ちがう自分も悪くないわね。', yuki: 'い、いいの? じゃあ…おねがいします。', koto: 'イメチェン!? やるやる! いますぐやる!' }[q.id], [...STYLES[q.id].map((t, i) => [`${t.name} ¥${yen(t).toLocaleString('ja-JP')}`, 10 + i]), ['鏡の前で、じっくりえらぶ', 1], ...(s.im ? [['いつもの姿にもどす', 2]] : []), ['また今度', 0]], v => {
+    f.chat(q, { sayo: 'え、わたしの髪? …うん。まかせてみようかな。', haruka: 'たまには、ちがう自分も悪くないわね。', yuki: 'い、いいの? じゃあ…おねがいします。', koto: 'イメチェン!? やるやる! いますぐやる!' }[q.id], [...STYLES[q.id].map((t, i) => [`${t.name}  ¥${yen(t).toLocaleString('ja-JP')}\n${t.tag}`, 10 + i]), ['鏡の前で、じっくりえらぶ', 1], ...(s.im ? [['いつもの姿にもどす', 2]] : []), ['また今度', 0]], v => {
       if (v >= 10) { const t = STYLES[q.id][v - 10], y = yen(t); if (g.save.money < y) { sfx('fail'); return g.ui.toast('お金が足りない'); } g.money(-y); for (const k of ['hair', 'top', 'bot', 'shoe', 'hat', 'acc']) { const c = k + ':' + t.o[k]; if (t.o[k] && !(s.cl ||= []).includes(c)) s.cl.push(c); } f.io.through(() => { this.wear(q, t.o); this.after(q, t.v, t.line, t.name); }); }
       if (v === 1) f.io.through(() => this.open(q)); if (v === 2) { s.im = null; this.stamp(q); f.dress(q); f.mood = 2; f.chat(q, '「うん。やっぱり、これがいちばん落ち着くね」', [['その髪も、好きだよ', 2]], () => g.store()); } }); }
   wear(q, o) { const s = this.f.s(q.id); s.im = { ...Object.fromEntries(Object.values(SUB).map(k => [k, ''])), ...pickk(o) }; this.stamp(q); this.f.dress(q); }
