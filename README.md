@@ -63,12 +63,12 @@ npm start        # http://localhost:8080 (Node.js だけで動く。インスト
 - `src/amano.js` 空の上の海「天ノ海」の地形と建物 / `src/skylife.js` その行き来、住人、波乗り輪くぐり / `src/ryu.js` 水の竜アマリュウ / `src/kuromaku2.js` 後編のヴィラン / `src/amatale.js` ヒーロー編 後編の台本 (第7〜12話) / `src/kotoba.js` 「ことばの出前」八つの短い物語
 - `src/ehon.js` 紙細工の国「アルトコロ王国」の地形 / `src/kuni.js` その行き来、住人、宿屋と道具屋、異世界編の進行 / `src/ken.js` 剣と魔法、レベル / `src/mamono.js` 紙の魔物と宝箱 / `src/tenten.js` 四点王と魔王 / `src/isekaitale.js` 異世界編 前編の台本 / `src/isekaitale2.js` 後編の台本 / `src/uchikiri.js` 終わらせ屋ウチキリ / `src/yohaku.js` 余白の世界の鉛筆画
 - `src/tsubasa.js` 水の翼 (飛びかた、急降下、空の輪くぐり三コース、ボツ鳥と大きな「お蔵入り」) / `src/tsubasatale.js` その台本 (前後編)
-- `src/expressway.js` 湾岸環状線 (海上の高速道路、三つの出口、海底トンネル、潮風PA、首都高レース) / `src/medal.js` 立体の大型メダル台「潮騒コンボ」(カメラ、操作、抽選盤) / `src/medalcore.js` その中身 (メダルと玉の物理、スロット、五色の玉、ビンゴ、JP。描画なしでも動く) / `src/medallcd.js` 液晶と看板の絵 / `src/sex.js` 主人公の性別と呼ばれ方
+- `src/expressway.js` 湾岸環状線 (海上の高速道路、三つの出口、海底トンネル、潮風PA、首都高レース) / `src/medal.js` 立体の大型メダル台「潮騒コンボ」(カメラ、操作、抽選盤、大羅針盤の舞台) / `src/medalcore.js` その中身 (メダルと玉の物理、スロット、大漁タイム、航海記、五色の玉、ビンゴ、JP。描画なしでも動く) / `src/medallcd.js` 液晶と看板の絵 / `src/medalshow.js` 液晶の物語 (航海記の七章、大物リーチ、継続バトル、大羅針盤の賞) / `src/sex.js` 主人公の性別と呼ばれ方
 - `src/guide.js` 次の仕事と目的地の案内
 - `src/travel.js` ファストトラベルの行き先と移動
 - `src/tv.js` テレビ局の番組 (クイズ、大追跡、玉合戦、ランキング)、`src/tvset.js` 建物とセット、`src/quizbook.js` クイズの問題
 - `src/menu.js` メニュー (主人公・技・乗り物・物語・仕事・トロフィー・記録・設定) / `src/digest.js` あらすじと説明の文
-- `src/trophy.js` トロフィー百五十三個と、集めた数でもらえる宝
+- `src/trophy.js` トロフィー百五十五個と、集めた数でもらえる宝
 - `src/cockpit.js` 一人称の視点 (車内と操縦席の模型、後ろが映る鏡)
 - `src/toon.js` 人物のアニメ調の見た目 (二段の影、輪郭線、顔・体・髪の束・布のひだの形) / `src/guys.js` 男性の登場人物の目と前髪の割りあて
 - `src/faces.js` 顔と表情 (目の描き方は三通り) / `src/locks.js` 束で作る髪型と前髪
