@@ -6,7 +6,7 @@ import { LOOKS } from './actors.js';
 import { clamp, heightAt } from './world.js';
 import { SUIT, PAINT } from './hydro.js';
 import { sfx } from './audio.js';
-import { mane, dyed } from './manes.js';
+import { mane, dyed, bald } from './manes.js';
 import './episodes.js';
 const E = '#241c1a', S = Math.sin, K = Math.cos, none = { bag: null, hat: null, bun: null };
 /* ---------- 姿 ---------- */
@@ -23,7 +23,7 @@ Object.assign(LOOK, {
 Object.defineProperty(LOOK, 'yodomi', { get: DARK, enumerable: true });
 const NABE = { ...LOOK.genbu, hammer: null, vest: null, top: '#f4efe2', sleeve: '#bd8258', shirt: null, mantle: '#2f8f6a', trim: '#f4efe2', sash: '#d9a63a', domino: '#20242c', pot: '#aeb8bd', lid: '#c8d0d3', ...none }, MOON = { skin: '#f5d9bf', ...mane('aoi'), top: '#1d1b38', sleeve: '#1d1b38', bot: '#17162c', shoe: '#0f0e1c', mantle: '#2c2656', trim: '#d8d2ff', sash: '#c9c2ff', scarf: '#c9c2ff', eye: E }, KAZE = { skin: '#c98f66', ...mane('ruka'), top: '#f4c430', sleeve: '#23262e', vest: '#23262e', bot: '#23282b', coat: '#f4c430', scarf: '#fff1a8', domino: '#ff8a2a', shoe: '#f0ead8', sash: '#ff8a2a', eye: E };
 Object.assign(CAST, {
-  tsumuji: { name: 'ツムジ', v: 320, look: KAZE, o: { face: 'smile' } }, nabe: { name: 'ナベブタ仮面', v: 95, look: NABE, o: { scale: 1.24 } }, tsuki: { name: 'ツキカゲ', v: 280, look: { ...MOON, cowl: '#2c2656', fmask: '#f3f0ff', fslit: '#7a5ad8' }, o: { scale: .97 } }, tsukia: { name: 'アオイ', v: 280, look: MOON, o: { scale: .97 } },
+  tsumuji: { name: 'ツムジ', v: 320, look: KAZE, o: { face: 'smile' } }, nabe: { name: 'ナベブタ仮面', v: 95, look: NABE, o: { scale: 1.24 } }, tsuki: { name: 'ツキカゲ', v: 280, look: { ...bald({ ...MOON }), cowl: '#2c2656', fmask: '#f3f0ff', fslit: '#7a5ad8' }, o: { scale: .97 } }, tsukia: { name: 'アオイ', v: 280, look: MOON, o: { scale: .97 } },
   kagari: { name: 'カガリ', v: 230, look: LOOK.kagari, o: { scale: 1.03, face: 'sneer' } }, nejimaki: { name: 'ネジマキ博士', v: 205, look: LOOK.nejimaki, o: { scale: .95 } }, utsutsu: { name: 'ウツツ', v: 350, look: LOOK.utsutsu, o: { face: 'sleepy' } }, kogoe: { name: 'コゴエ', v: 80, look: LOOK.kogoe, o: { scale: 1.25, face: 'sharp' } }, yodomi: { name: 'ヨドミ', v: 300, look: DARK, o: { face: 'plain' } }, daizen: { name: '大ぜんまい', v: 60, look: LOOK.daizen, o: { scale: 3.3 } },
   ku1: { name: '黒子', v: 120, look: LOOK.kuroko }, ku2: { name: '黒子', v: 130, look: LOOK.kuroko }, ku3: { name: '黒子', v: 125, look: LOOK.kuroko }, ze1: { name: 'ぜんまい兵', v: 70, look: LOOK.zen, o: { scale: 1.06 } }, ze2: { name: 'ぜんまい兵', v: 72, look: LOOK.zen, o: { scale: 1.06 } } });
 for (const k of ['kagari', 'nejimaki', 'utsutsu', 'kogoe']) CAST[k].look.ch = k; for (const [k, c] of [['tsumuji', 'ruka'], ['nabe', 'genbu'], ['tsuki', 'aoi'], ['tsukia', 'aoi']]) CAST[k].look.ch = c;

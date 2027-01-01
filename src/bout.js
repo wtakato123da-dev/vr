@@ -1,5 +1,6 @@
 // リングの試合の土台: 始まりと終わり、ボタンと方向盤、体力の表示、カメラ。中身は boxing.js と wrestle.js
 import { clamp } from './world.js';
+import { bald } from './manes.js';
 import { body } from './gym.js';
 import { sfx } from './audio.js';
 import { Boxing } from './boxing.js';
@@ -42,6 +43,6 @@ export class Bout {
   step(dt) { if (!this.on) return; this.t += dt; this.pt += dt; if (this.bigT > 0 && (this.bigT -= dt) <= 0) this.say(''); if (this.ph === 'end') { this.m.endStep?.(dt); if (this.pt >= this.dur) return this.close(); } else this.m.step(dt); this.ui(); this.hud(); }
   star(x, y, z, big, c) { this.io.star(x, y, z, big, c); }
   actors(time) { return this.m.actors(time); }
-  referee(f) { return this.ref?.of === f.id ? this.ref : this.ref = { ...f.look, of: f.id, skin: '#e3b08a', hair: '#2a2523', top: '#f4f4f0', bot: '#23262e', shoe: '#23262e', sleeve: '#23262e', bun: null, pony: null, spike: null, long: null, bob: null, twin: null, afro: null, mask: null, sash: null, hat: null, shades: null, skirt: null }; }
+  referee(f) { return this.ref?.of === f.id ? this.ref : this.ref = { ...bald({ ...f.look }), of: f.id, skin: '#e3b08a', hair: '#2a2523', top: '#f4f4f0', bot: '#23262e', shoe: '#23262e', sleeve: '#23262e', mask: null, sash: null, hat: null, shades: null, skirt: null }; }
   camera(cam, sh) { const n = this.m.view(clamp(1.25 - innerWidth / innerHeight, 0, .8)), c = this.C ||= [...n], e = this.t < .1 ? 1 : .11; for (let i = 0; i < 7; i++) c[i] += (n[i] - c[i]) * e; const j = () => (R() - .5) * sh * .5; cam.position.set(c[0] + j(), c[1] + j(), c[2]); cam.lookAt(c[3], c[4], c[5]); if (Math.abs(cam.fov - c[6]) > .05) { cam.fov = c[6]; cam.updateProjectionMatrix(); } return c[6]; }
 }
