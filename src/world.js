@@ -1,5 +1,6 @@
 // 街の生成: 地形の高さ、道路、建物、小物、当たり判定、海と空
 import { sift } from './sieve.js';
+import { dressTown } from './shops.js';
 import * as T from '../vendor/three.module.min.js';
 
 export const N = 8, P = 72, HALF = N * P / 2, EDGE = HALF + 18;
@@ -172,27 +173,6 @@ function facade(kind, R) {
 export const SHOPS = [['潮見食堂', '#d8432f', '#fff6e0'], ['喫茶ネコゼ', '#284b44', '#f3e2b3'], ['ふくろ湯', '#2459a8', '#fff'], ['うみどり書房', '#f0c04a', '#3a2a1a'],
   ['でんき堂', '#f4f1e8', '#d9372a'], ['まるいち鮮魚', '#0d7f8c', '#fff'], ['ラーメン凪', '#b3202a', '#ffe08a'], ['カラオケ波音', '#e0529a', '#fff']];
 export const FONT = '"Dela Gothic One","Hiragino Kaku Gothic StdN","Noto Sans JP",sans-serif';
-function shopMats() {
-  const W = 1024, H = 512, cell = (i, f) => f(i % 4 * 256, (i >> 2) * 256);
-  const draw = night => canvas(W, H, g => {
-    g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
-    SHOPS.forEach(([name, bg, fg], i) => cell(i, (x, y) => {
-      if (!night) { g.fillStyle = '#8b8279'; g.fillRect(x, y, 256, 256); }
-      g.fillStyle = bg; g.fillRect(x, y + 8, 256, 78);
-      g.fillStyle = fg; g.font = `44px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, x + 128, y + 48, 236);
-      const gr = g.createLinearGradient(0, y + 100, 0, y + 256); gr.addColorStop(0, night ? '#ffd48a' : '#8fb0b4'); gr.addColorStop(1, night ? '#b06a30' : '#3c5358');
-      g.fillStyle = gr; g.fillRect(x + 12, y + 108, 150, 130); g.fillRect(x + 176, y + 108, 66, 148);
-      g.fillStyle = night ? '#3a2412' : '#e9e2d4'; g.fillRect(x + 86, y + 108, 4, 130); g.fillRect(x + 176, y + 176, 66, 4);
-      for (let q = 0; q < 8; q++) { g.fillStyle = q % 2 ? bg : (night ? '#998' : '#fff'); g.fillRect(x + q * 32, y + 86, 32, 20); }
-    }));
-  });
-  return new T.MeshStandardMaterial({ map: tex(draw(false), false), emissiveMap: tex(draw(true), false), emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true, roughness: .7 });
-}
-function signMat() {
-  const c = canvas(512, 512, g => { SHOPS.forEach(([name, bg, fg], i) => { const x = i * 64; g.fillStyle = bg; g.fillRect(x, 0, 64, 512); g.strokeStyle = fg; g.lineWidth = 4; g.strokeRect(x + 5, 5, 54, 502);
-    g.fillStyle = fg; g.font = `46px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; const n = [...name], st = Math.min(76, 480 / n.length); n.forEach((ch, k) => g.fillText(ch === 'ー' ? '｜' : ch, x + 32, 256 + (k - (n.length - 1) / 2) * st)); }); });
-  const t = tex(c, false); return new T.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: .15, roughness: .6 });
-}
 
 /* ---------- 街区 ---------- */
 export const PLACES = {
@@ -218,7 +198,7 @@ export function districtAt(x, z) {
 
 export function buildWorld(scene, low) {
   const R = rng(20417), pick = a => a[Math.floor(R() * a.length)];
-  const G = new Builder(), M = new Builder(), S = new Builder(), F = { glass: new Builder(), flat: new Builder(), home: new Builder() }, SH = new Builder(), SG = new Builder(), MP = new Builder();
+  const G = new Builder(), M = new Builder(), S = new Builder(), F = { glass: new Builder(), flat: new Builder(), home: new Builder() }, MP = new Builder(), units = [], signs = [], homes = [], ports = [];
   const trees = [], lamps = [], signals = [];
   /* 地面 */
   G.flat(-EDGE, -EDGE, CANAL.x0, EDGE, 0, '#59595f'); G.flat(CANAL.x1, -EDGE, EDGE, EDGE, 0, '#59595f');
@@ -297,16 +277,16 @@ export function buildWorld(scene, low) {
     if (shop) {
       S.box(x0, g, z0, x1, g + base, z1, '#8b8279', 0, 'fbrl');
       const put = (len, fn) => { const n = Math.max(1, Math.round(len / 5)); for (let q = 0; q < n; q++) { const r = R() * 8 | 0; fn(q / n, (q + 1) / n, r); } };
-      const DOOR = .816, uvOf = id => { const u = id % 4 / 4, v = 1 - (id >> 2) / 2; return [u, v - .5, u + .25, v - .5, u + .25, v, u, v]; };
-      const door = (x, z, nx, nz, r) => { const s = PLACES.shokudo, id = Math.hypot(x - s.x, z - s.z) < 9 ? 0 : r; doors.push({ x, z, nx, nz, id }); const a = x + nx * .8, b = z + nz * .8, w = nz ? .7 : .5, d = nz ? .5 : .7; M.flat(a - w, b - d, a + w, b + d, .15, SHOPS[id][1]); return uvOf(id); };
-      const y0 = g, y1 = g + base, e = .06;
-      put(x1 - x0, (a, b, r) => { const A = lerp(x0, x1, a), B = lerp(x0, x1, b); if (face.includes('f')) SH.quad([A, y0, z1 + e], [B, y0, z1 + e], [B, y1, z1 + e], [A, y1, z1 + e], '#fff', door(lerp(A, B, DOOR), z1, 0, 1, r)); if (face.includes('b')) SH.quad([B, y0, z0 - e], [A, y0, z0 - e], [A, y1, z0 - e], [B, y1, z0 - e], '#fff', door(lerp(B, A, DOOR), z0, 0, -1, r)); });
-      put(z1 - z0, (a, b, r) => { const A = lerp(z0, z1, a), B = lerp(z0, z1, b); if (face.includes('r')) SH.quad([x1 + e, y0, B], [x1 + e, y0, A], [x1 + e, y1, A], [x1 + e, y1, B], '#fff', door(x1, lerp(B, A, DOOR), 1, 0, r)); if (face.includes('l')) SH.quad([x0 - e, y0, A], [x0 - e, y0, B], [x0 - e, y1, B], [x0 - e, y1, A], '#fff', door(x0, lerp(A, B, DOOR), -1, 0, r)); });
+      const DOOR = .816, row = units.length + ':', D = districtAt((x0 + x1) / 2, (z0 + z1) / 2).replace('中央街', '中央'); // 一間ずつ場所だけ決める。どの店が入るかは shops.js
+      const bay = (x, z, ux, uz, L, nx, nz, r, k) => { const d = { x: x + ux * L * DOOR, z: z + uz * L * DOOR, nx, nz, id: Math.hypot(x + ux * L * DOOR - PLACES.shokudo.x, z + uz * L * DOOR - PLACES.shokudo.z) < 9 ? 0 : r }; doors.push(d); units.push({ x, z, ux, uz, L, nx, nz, D, row: row + k, d }); };
+      put(x1 - x0, (a, b, r) => { const A = lerp(x0, x1, a), B = lerp(x0, x1, b); if (face.includes('f')) bay(A, z1, 1, 0, B - A, 0, 1, r, 'f'); if (face.includes('b')) bay(B, z0, -1, 0, B - A, 0, -1, r, 'b'); });
+      put(z1 - z0, (a, b, r) => { const A = lerp(z0, z1, a), B = lerp(z0, z1, b); if (face.includes('r')) bay(x1, B, 0, -1, B - A, 1, 0, r, 'r'); if (face.includes('l')) bay(x0, A, 0, 1, B - A, -1, 0, r, 'l'); });
       if (h > 6 && R() < .6) { // 袖看板
-        const id = R() * 8 | 0, uv = [id / 8, 0, (id + 1) / 8, 0, (id + 1) / 8, 1, id / 8, 1], ys = g + base + .6, ye = ys + Math.min(h - .8, 7), f = pick([...face]);
+        R(); const ys = g + base + .6, ye = ys + Math.min(h - .8, 7), f = pick([...face]);
         const X = f === 'r' ? x1 : f === 'l' ? x0 : pick([x0 + .6, x1 - .6]), Z = f === 'f' ? z1 : f === 'b' ? z0 : pick([z0 + .6, z1 - .6]);
-        if (f === 'f' || f === 'b') { const a = f === 'f' ? Z : Z - 1.2, b = a + 1.2; SG.quad([X + .15, ys, b], [X + .15, ys, a], [X + .15, ye, a], [X + .15, ye, b], '#fff', uv); SG.quad([X - .15, ys, a], [X - .15, ys, b], [X - .15, ye, b], [X - .15, ye, a], '#fff', uv); }
-        else { const a = f === 'r' ? X : X - 1.2, b = a + 1.2; SG.quad([a, ys, Z + .15], [b, ys, Z + .15], [b, ye, Z + .15], [a, ye, Z + .15], '#fff', uv); SG.quad([b, ys, Z - .15], [a, ys, Z - .15], [a, ye, Z - .15], [b, ye, Z - .15], '#fff', uv); }
+        const q = []; if (f === 'f' || f === 'b') { const a = f === 'f' ? Z : Z - 1.2, b = a + 1.2; q.push([[X + .15, ys, b], [X + .15, ys, a], [X + .15, ye, a], [X + .15, ye, b]]); q.push([[X - .15, ys, a], [X - .15, ys, b], [X - .15, ye, b], [X - .15, ye, a]]); }
+        else { const a = f === 'r' ? X : X - 1.2, b = a + 1.2; q.push([[a, ys, Z + .15], [b, ys, Z + .15], [b, ye, Z + .15], [a, ye, Z + .15]]); q.push([[b, ys, Z - .15], [a, ys, Z - .15], [a, ye, Z - .15], [b, ye, Z - .15]]); }
+        signs.push(q);
       }
     }
     F[kind].box(x0, g + base, z0, x1, g + base + h, z1, col, us, 'fbrl');
@@ -361,14 +341,14 @@ export function buildWorld(scene, low) {
       } else for (const [z, e] of [[b0, b0 + 20], [b0 + 24, b1]]) {
         const col = pick(['#b9c4c2', '#c98562', '#8aa3a8']); S.box(a0, .12, z, a1, 8, e, col, 0, 'fbrl'); const m = (z + e) / 2; S.quad([a0 - .5, 7.9, e + .5], [a1 + .5, 7.9, e + .5], [a1 + .5, 11, m], [a0 - .5, 11, m], '#6b7f83'); S.quad([a1 + .5, 7.9, z - .5], [a0 - .5, 7.9, z - .5], [a0 - .5, 11, m], [a1 + .5, 11, m], '#6b7f83');
         for (const [x, s] of [[a0, 0], [a1, 1]]) s ? S.quad([x, 8, e], [x, 8, z], [x, 10.9, m], [x, 10.9, m], col) : S.quad([x, 8, z], [x, 8, e], [x, 10.9, m], [x, 10.9, m], col);
-        for (let x = a0 + 5; x < a1 - 6; x += 12) for (const Zz of [z - .05, e + .05]) S.box(x, .12, Zz - .05, x + 6, 5, Zz + .05, '#48565a'); addSolid(a0, z, a1, e, -1, 10.5);
+        for (let x = a0 + 5; x < a1 - 6; x += 12) for (const Zz of [z - .05, e + .05]) S.box(x, .12, Zz - .05, x + 6, 5, Zz + .05, '#48565a'); addSolid(a0, z, a1, e, -1, 10.5); ports.push({ x0: a0, z0: z, x1: a1, z1: e, out: z === b0 ? 'b' : 'f' });
       }
       continue;
     }
     if (D === '下町' || D === '北浜' && R() < .6) {
       for (let x = a0; x < a1 - 6; x += 11.2) for (let z = b0; z < b1 - 6; z += 11.2) {
         if (x > a0 + 8 && x < a1 - 14 && z > b0 + 8 && z < b1 - 14) { if (R() < .5) tree(x + 4, z + 4, .8); continue; }
-        building(x + R(), z + R(), x + 9 - R(), z + 8.5 - R(), R() < .5 ? 3 : 6.4, 'home', '');
+        const q = { x0: x + R(), z0: z + R(), x1: x + 9 - R(), z1: z + 8.5 - R(), D, s: (x < a0 + 1 ? 'l' : x > a1 - 11.5 ? 'r' : '') + (z < b0 + 1 ? 'b' : z > b1 - 11.5 ? 'f' : '') }; homes.push(q); building(q.x0, q.z0, q.x1, q.z1, R() < .5 ? 3 : 6.4, 'home', '');
       }
       continue;
     }
@@ -405,11 +385,12 @@ export function buildWorld(scene, low) {
     const sg = new T.Mesh(new T.PlaneGeometry(8.2, 1.4), new T.MeshBasicMaterial({ map: tex(canvas(1024, 175, g => { g.fillStyle = bg; g.fillRect(0, 0, 1024, 175); g.strokeStyle = fg; g.lineWidth = 6; g.strokeRect(10, 10, 1004, 155); g.fillStyle = fg; g.font = `112px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, 512, 92, 940); }), false) })); sg.position.set(cx, 3.72, Z + s * .24); sg.rotation.y = s > 0 ? 0 : Math.PI; scene.add(sg); }
 
   const std = o => new T.MeshStandardMaterial({ vertexColors: true, roughness: .9, ...o });
-  const mats = { glass: facade('glass', R), flat: facade('flat', R), home: facade('home', R), shop: shopMats(), sign: signMat() };
+  const mats = { glass: facade('glass', R), flat: facade('flat', R), home: facade('home', R) };
+  const town = dressTown({ scene, units, signs, homes, ports, doors, addSolid, low, mat: (x, z, w, d, c) => M.flat(x - w, z - d, x + w, z + d, .15, c) });
   const add = (b, m, cast = true) => { const o = new T.Mesh(b.build(), m); o.castShadow = cast; o.receiveShadow = true; o.matrixAutoUpdate = false; scene.add(o); return o; };
   const deco = o => std({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, ...o });
   add(G, std(), false); add(M, deco(), false); add(MP, deco(), false); add(S, std({ side: T.DoubleSide }));
-  for (const k in F) add(F[k], mats[k]); add(SH, mats.shop, false); add(SG, mats.sign);
+  for (const k in F) add(F[k], mats[k]);
 
   /* 樹木・街灯・信号 */
   const m4 = new T.Matrix4(), q4 = new T.Quaternion(), v3 = new T.Vector3(), s3 = new T.Vector3(), up = new T.Vector3(0, 1, 0), col = new T.Color();
@@ -448,13 +429,13 @@ export function buildWorld(scene, low) {
   const phase = (i, j, time) => { const t = (time + (i * 3 + j * 5)) % 22; return t < 9 ? 0 : t < 11 ? 1 : t < 20 ? 2 : 3; };
   let sigT = 0;
   return {
-    lamps, mats, phase, wheel,
+    lamps, mats, phase, wheel, town,
     knockLamp(l, vx, vz) { if (l.fall) return false; const s = Math.hypot(vx, vz) || 1; l.vx = vx / s; l.vz = vz / s; l.fall = .05; return true; },
     green(i, j, ax, time) { const p = phase(i, j, time); return ax ? p === 2 : p === 0; },
     update(dt, time, night, hour, tide) {
       lamps.forEach((l, i) => { if (l.fall && l.fall < 1.5) { l.fall = Math.min(1.5, l.fall + dt * (1 + l.fall * 4)); setLamp(i); } });
       if ((sigT -= dt) < 0) { sigT = .25; signals.forEach((s, i) => { const p = phase(s.i, s.j, time), a = s.ax ? [2, 3] : [0, 1]; sigLight.setColorAt(i, col.set(p === a[0] ? '#25e0a0' : p === a[1] ? '#ffc53a' : '#ff3b30')); }); sigLight.instanceColor.needsUpdate = true; }
-      for (const k of ['glass', 'flat', 'home']) mats[k].emissiveIntensity = night * .95; mats.shop.emissiveIntensity = night * 1.1; mats.sign.emissiveIntensity = .12 + night * 1.1;
+      for (const k of ['glass', 'flat', 'home']) mats[k].emissiveIntensity = night * .95; town.update(hour, night);
       poolMat.opacity = night * .55; bulbMat.color.set(night > .3 ? '#ffe2ad' : '#8b9494'); wheel.material.emissiveIntensity = night * .2;
       beam.material.opacity = night * .1; beam.rotation.y = time * .5;
       if (Math.abs(hour - dialAt) > .1) { dialAt = hour; const g = dialC.getContext('2d'); g.fillStyle = '#f8efda'; g.fillRect(0, 0, 256, 256); g.save(); g.translate(128, 128);

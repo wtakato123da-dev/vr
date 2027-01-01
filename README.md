@@ -48,7 +48,8 @@ npm start        # http://localhost:8080 (Node.js だけで動く。インスト
 
 - `src/world.js` 街の生成、地形の高さ、当たり判定、海と空
 - `src/actors.js` 車種、人物、車の物理、交通 AI
-- `src/interiors.js` 店の中 12 種類。用事は `main.js` の `SERVICE`
+- `src/shops.js` 街の店の名簿 (二百あまりの店名、業種、営業時間)、割りあて、店構えと看板
+- `src/interiors.js` 店の中 14 種類 (同じ業種の店は、看板と品書きと色を替えて使う)。用事は `main.js` の `SERVICE`
 - `src/parlor.js` / `src/arcade.js` 遊技場の台の中身 / 画面 (液晶の場面は `src/lcd.js`) (出玉率は `node tests/parlor.mjs`)
 - `src/fight.js` 格闘と敵の動き / `src/tune.js` 車の改造とマイカー (車庫は八台まで) / `src/showroom.js` 豪邸のガレージ (車庫の車を並べて眺める)
 - `src/island.js` 東の島 (大橋、空港、航空基地) / `src/air.js` 飛行機とヘリの形と操縦、武装、敵機 / `src/sorties.js` 空の依頼の舞台
