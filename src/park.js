@@ -2,6 +2,8 @@
 import * as T from '../vendor/three.module.min.js';
 import { Builder, addSolid, canvas, tex, FONT, line, clamp, lerp, PLACES } from './world.js';
 import { sfx, wind } from './audio.js';
+import { gloss } from './coach.js';
+import { coasterGeo } from './rail.js';
 const V = (x, y, z) => new T.Vector3(x, y, z), G = 9.8, CARS = 5, GAP = 2.7, CALM = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 // ---- 線路
 export function buildTrack() {
@@ -42,8 +44,7 @@ export function buildPark(scene, world) {
   const board = (t, bg, x, y, z, w, h, turn) => { const c = tex(canvas(1024, 192, g => { g.fillStyle = bg; g.fillRect(0, 0, 1024, 192); g.strokeStyle = '#ffd23f'; g.lineWidth = 12; g.strokeRect(10, 10, 1004, 172); g.fillStyle = '#fff6e0'; g.font = `118px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 512, 100, 940); }), false); const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: c })); m.position.set(x, y, z); m.rotation.y = turn; scene.add(m); };
   board('大潮コースター', '#c4341f', 108, 7.7, 260.4, 15, 2.8, Math.PI); board('大潮コースター', '#c4341f', 108, 7.7, 267.6, 15, 2.8, 0); board('観覧車', '#1f7a80', 108, 4.9, 249, 5, 1, 0);
   // 列車
-  const C = new Builder(); C.box(-.72, .12, -1.15, .72, .42, 1.15, '#17323a'); for (const s of [-1, 1]) C.box(s * .72 - .06, .4, -1.15, s * .72 + .06, .82, 1.0, '#ffd23f'); C.box(-.72, .4, 1, .72, .8, 1.15, '#ffd23f'); C.quad([-.6, .3, 1.5], [.6, .3, 1.5], [.72, .84, 1.12], [-.72, .84, 1.12], '#e2452c'); C.box(-.72, .4, -1.15, .72, 1.45, -.98, '#e2452c'); C.box(-.66, .42, -.95, .66, .58, -.2, '#3a2a30'); C.box(-.6, .84, .42, .6, .89, .47, '#17323a');
-  const cars = new T.InstancedMesh(C.build(), mat({ side: T.DoubleSide }), CARS); cars.castShadow = true; cars.frustumCulled = false; scene.add(cars);
+  const cars = new T.InstancedMesh(coasterGeo(), gloss({ side: T.DoubleSide }), CARS); cars.castShadow = true; cars.frustumCulled = false; scene.add(cars);
   const B1 = new Builder(); B1.box(-.2, .58, -.8, .2, 1.18, -.52, '#fff'); for (const s of [-1, 1]) B1.box(s * .26 - .06, 1.05, -.7, s * .26 + .06, 1.75, -.58, '#fff'); const B2 = new Builder(); B2.geo(new T.SphereGeometry(.17, 10, 8), '#f2c09a', 0, 1.4, -.64); B2.geo(new T.SphereGeometry(.185, 10, 8), '#2a1f22', 0, 1.45, -.69); for (const s of [-1, 1]) B2.box(s * .26 - .06, 1.75, -.7, s * .26 + .06, 1.87, -.58, '#f2c09a'); B2.box(-.22, .58, -.55, .22, .72, .1, '#26303a');
   const tops = new T.InstancedMesh(B1.build(), mat({}), CARS * 2), heads = new T.InstancedMesh(B2.build(), mat({}), CARS * 2), cc = new T.Color(); tops.frustumCulled = heads.frustumCulled = false; for (let i = 0; i < CARS * 2; i++) tops.setColorAt(i, cc.set(['#1f9aa3', '#d8432f', '#f2b632', '#7a3f9a', '#f4efe4', '#2f7fa8'][i % 6])); scene.add(tops, heads);
   // 観覧車のゴンドラ。いつも下を向くよう、輪とは別に動かす
@@ -77,7 +78,7 @@ export function buildPark(scene, world) {
     },
     render(night, dt) {
       const r = P.ride, hide = r?.kind === 'coaster' && r.view === 0; for (let i = 0; i < CARS; i++) { frameAt(tr, P.s - i * GAP, F); m4.makeBasis(F.r, F.u, F.f).setPosition(F.p); cars.setMatrixAt(i, m4); if (P.hat === i) hat.matrix.copy(m4); for (const s of [0, 1]) { const k = i * 2 + s, no = hide && k === (r.seat || 0) * 2 || k === 1; const m = m4.clone().multiply(new T.Matrix4().makeTranslation(s ? -.33 : .33, 0, 0)); if (no) m.scale(V(0, 0, 0)); tops.setMatrixAt(k, m); heads.setMatrixAt(k, m); } } cars.instanceMatrix.needsUpdate = tops.instanceMatrix.needsUpdate = heads.instanceMatrix.needsUpdate = true;
-      for (let i = 0; i < 12; i++) { const p = cabAt(i); q4.setFromEuler(e4.set(0, 0, Math.sin(p.x * .3 + i) * .035)); cab.setMatrixAt(i, m4.compose(p, q4, one)); } cab.instanceMatrix.needsUpdate = true; cab.material.emissiveIntensity = night * .1; tr.mesh.material.emissiveIntensity = night * .2;
+      for (let i = 0; i < 12; i++) { const p = cabAt(i); q4.setFromEuler(e4.set(0, 0, Math.sin(p.x * .3 + i) * .035)); m4.compose(p, q4, one); if (P.clear && r?.kind === 'wheel' && i === r.i) m4.scale(V(0, 0, 0)); /* 照準鏡をのぞく間は、自分のゴンドラで見えなくならないように */ cab.setMatrixAt(i, m4); } cab.instanceMatrix.needsUpdate = true; cab.material.emissiveIntensity = night * .1; tr.mesh.material.emissiveIntensity = night * .2;
       let on = false; burst.forEach((b, n) => { if (b.t > 2.6) { for (let i = 0; i < FP; i++) fc[(n * FP + i) * 3] = fc[(n * FP + i) * 3 + 1] = fc[(n * FP + i) * 3 + 2] = 0; return; } on = true; b.t += dt; const e = 1 - Math.exp(-b.t * 2.2), a = Math.max(0, 1 - b.t / 2.4) ** 1.2; for (let i = 0; i < FP; i++) { const k = (n * FP + i) * 3, d = b.d[i], q = b.r * e * (i % 3 ? 1 : .6); fp[k] = b.x + d[0] * q; fp[k + 1] = b.y + d[1] * q - b.t * b.t * 2.4; fp[k + 2] = b.z + d[2] * q; cc.setHSL(b.c[i % 3 ? 0 : 1], .9, .6); fc[k] = cc.r * a; fc[k + 1] = cc.g * a; fc[k + 2] = cc.b * a; } }); if (on || fire.visible) fg.attributes.position.needsUpdate = fg.attributes.color.needsUpdate = true; fire.visible = on;
     },
     // 座席・追いかけ・線路わきの 3 つの視点。look は指やマウスの動き

@@ -1,7 +1,7 @@
 // レース: 砂漠のラリー、街と島の対戦、記録との勝負、杯。コースの線、旗、相手、読み上げ、受付
 import * as T from '../vendor/three.module.min.js';
 import { Builder, addSolid, canvas, tex, FONT, clamp, lerp, heightAt, pushOut, roads, line as L } from './world.js';
-import { TYPES, LOOKS, pick, angDiff } from './actors.js';
+import { TYPES, LOOKS, pick, angDiff, shape } from './actors.js';
 import { loop, main, START, follow } from './inaka.js';
 import { COURSES as SKI } from './alps.js';
 import { at, LEN, HUBS } from './hwy.js';
@@ -93,7 +93,7 @@ export class Race {
       for (let a = 0; a < 2; a++) for (let b = 0; b < 12; b++) { const l0 = -w + b * w / 6, P = (l, d) => { const x = s.x + Math.cos(s.h) * l + Math.sin(s.h) * d, z = s.z - Math.sin(s.h) * l + Math.cos(s.h) * d; return [x, heightAt(x, z, s.y + 1) + .09, z]; }; B.quad(P(l0, a), P(l0 + w / 6, a), P(l0 + w / 6, a + 1), P(l0, a + 1), (a + b) & 1 ? '#f4efe4' : '#17191d'); } };
     for (const q of r.cp || []) gate(q.i, q.t, '#2459a8'); gate(R.i0, C.n.replace(/^SS\d /, ''), '#e2452c'); if (!r.closed) gate(Math.min(R.n - 2, R.i0 + Math.floor(R.len)), 'ゴール', '#1f9aa3'); const m = new T.Mesh(B.build(), this.mat); m.castShadow = true; G.add(m); }
   // 自己最高のまぼろし
-  ghost(R) { const q = this.s.ghost[R.id]; if (!q) return; const k = TYPES[q.k] ? q.k : R.car.type.key, G = new T.Group(), m = new T.MeshBasicMaterial({ color: '#7ff0ff', transparent: true, opacity: .3, depthWrite: false }); for (const o of this.g.fleet.sets[k].slice(0, 2)) G.add(new T.Mesh(o.geometry, m)); this.scene.add(G); R.gh = { G, q: q.p }; }
+  ghost(R) { const q = this.s.ghost[R.id]; if (!q) return; const k = TYPES[q.k] ? q.k : R.car.type.key, G = new T.Group(), m = new T.MeshBasicMaterial({ color: '#7ff0ff', transparent: true, opacity: .3, depthWrite: false }); G.add(new T.Mesh(shape(k, false), m)); this.scene.add(G); R.gh = { G, q: q.p }; }
   path() { const R = this.on, r = R.r, o = [], a = Math.max(0, R.li), m = Math.min(130, r.closed ? 1e9 : R.n - 1 - a); for (let i = 0; i <= m; i += 2) { const s = r[(a + i) % R.n]; o.push([s.x, s.z]); } return o; }
   // いまコースのどこか。近くだけを探すので、近道はできない
   where(o, x, z) { const R = this.on, r = R.r, n = R.n; let b = o.li, bd = 1e9, bk = 0; for (let k = -10; k <= 16; k++) { const i = r.closed ? ((o.li + k) % n + n) % n : o.li + k; if (i < 0 || i >= n) continue; const d = Math.hypot(r[i].x - x, r[i].z - z); if (d < bd) { bd = d; b = i; bk = k; } } return { i: b, d: bd, k: bk }; }

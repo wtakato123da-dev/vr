@@ -5,6 +5,8 @@ import { CLOTH, METAL, NEAR, SHIRT, TIE, NOSE, chin, YOKE } from './clothes.js';
 import { LOCKS } from './locks.js';
 import { GUY } from './guys.js';
 import { restyle, toon, edge, lum } from './toon.js';
+import { gloss, plain } from './coach.js';
+import { carGeo, wheelGeo } from './bodies.js';
 import { roads, N, P, line, HALF, EDGE, CANAL, clamp, lerp, heightAt, pushOut, shoreDist, near, hook } from './world.js';
 
 const V = (x, y, z) => new T.Vector3(x, y, z), col = new T.Color();
@@ -58,71 +60,27 @@ export const TYPES = {
   jet: { name: 'アメンボ', L: 2.9, W: 1.1, max: 33, acc: 14, grip: 2.6, mass: .6, wr: 0, axle: 0, colors: ['#f2b632', '#e2452c', '#f0ead8'], boat: 1, two: 1 },
 };
 for (const k in TYPES) { const t = TYPES[k]; t.key = k; if (t.like) { t.body = TYPES[t.like].body; t.cab = TYPES[t.like].cab; } }
-function carGeo(t) {
-  const paint = [], trim = [], lamp = [], L = t.L / 2, W = t.W;
-  if (t.key === 'scooter') {
-    paint.push([profile([[-.85, .5], [-.8, .78], [-.1, .8], [0, .42], [.35, .36], [.5, .95], [.62, .98], [.7, .4], [.3, .24], [-.2, .24]], .34, .05), '#fff'], [box(.2, .06, .5, 0, .64, .72), '#fff']);
-    trim.push([box(.3, .1, .72, 0, .84, -.42), '#33291f'], [box(.72, .05, .05, 0, 1.12, .48), '#333'], [box(.46, .42, .46, 0, 1.08, -.98), '#f0ead8'], [box(.47, .1, .47, 0, 1.1, -.98), '#d8432f']); lamp.push([box(.18, .14, .06, 0, .92, .68), '#fff1c9'], [box(.2, .08, .05, 0, .66, -.9), '#ff4a35']);
-  } else if (t.tank) {
-    paint.push([profile([[-2.9, .55], [-3, 1.15], [-2.7, 1.42], [1.6, 1.42], [3, 1], [2.85, .55]], 2.3, .06), '#fff']); for (const s of [-1, 1]) { const x = s * 1.36; paint.push([box(.68, .1, 5.7, x, 1.2, -.05), '#fff'], [box(.06, .34, 4.7, s * 1.68, 1.02, -.2), '#fff']); trim.push([profile([[-2.5, .06], [-3, .5], [-2.75, 1], [2.7, 1], [3.05, .62], [2.45, .06]], .58, .03).translate(x, 0, 0), '#26292b']); for (let i = 0; i < 6; i++) trim.push([new T.CylinderGeometry(.36, .36, .64, 12).rotateZ(Math.PI / 2).translate(x, .42, -2.15 + i * .86), '#4f5648']); lamp.push([box(.26, .16, .08, s * .85, 1.12, 2.86), '#fff1c9'], [box(.22, .12, .06, s * .95, 1.12, -2.98), '#ff4a35']); }
-    trim.push([box(1.5, .06, 1.1, 0, 1.45, -2.1), '#3a4146'], [box(.5, .4, .5, -.85, 1.6, -2.3), '#5d5a45'], [box(1.9, .3, .4, .1, 1.58, -2.75), '#7a6f4e']);
-  } else if (t.boat) {
-    paint.push([profile([[-1.35, .02], [-1.4, .4], [-.2, .5], [.5, .72], [1.45, .42], [1.1, .02]], .95, .12), '#fff']); trim.push([box(.42, .2, 1.2, 0, .62, -.55), '#2b3a40'], [box(.8, .05, .05, 0, .98, .3), '#333'], [box(.1, .4, .1, 0, .8, .38), '#333'], [box(1.02, .08, 2.3, 0, .2, -.1), '#1c6f78']); lamp.push([box(.3, .08, .05, 0, .5, 1.3), '#fff1c9']);
-  } else if (t.cage) { // 骨組みだけの砂走り車
-    paint.push([profile([[-1.5, .5], [-1.55, .82], [-.3, .86], [.5, .74], [1.6, .72], [1.72, .52], [1.5, .42], [-1.3, .42]], 1.14, .08), '#fff'], [box(1.5, .06, .5, 0, .92, 1.34), '#fff'], [box(1.6, .06, .55, 0, 1.0, -1.2), '#fff']); const bar = (a, b, r = .045) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), q = new T.Quaternion().setFromUnitVectors(V(0, 1, 0), V((b[0] - a[0]) / l, (b[1] - a[1]) / l, (b[2] - a[2]) / l)); trim.push([new T.CylinderGeometry(r, r, l, 6).applyQuaternion(q).translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), '#23282b']); };
-    for (const s of [-1, 1]) { bar([s * .56, .8, .8], [s * .5, 1.72, .15]); bar([s * .5, 1.72, .15], [s * .5, 1.72, -.75]); bar([s * .5, 1.72, -.75], [s * .56, .8, -1.4]); bar([s * .5, .6, 1.24], [s * .8, .46, 1.24], .06); bar([s * .5, .6, -1.24], [s * .8, .46, -1.24], .06); trim.push([box(.46, .16, .5, s * .28, .84, -.35), '#8e1f2c'], [box(.46, .62, .14, s * .28, 1.12, -.66), '#8e1f2c']); } bar([-.5, 1.72, .15], [.5, 1.72, .15]); bar([-.5, 1.72, -.75], [.5, 1.72, -.75]); trim.push([box(.9, .5, .7, 0, .95, -1.35), '#4a5054'], [box(1.2, .08, .08, 0, 1.8, .1), '#23282b']); for (const x of [-.45, -.15, .15, .45]) lamp.push([new T.CylinderGeometry(.11, .11, .08, 12).rotateX(Math.PI / 2).translate(x, 1.88, .14), '#fff1c9']); for (const s of [-1, 1]) lamp.push([box(.2, .14, .06, s * .45, .72, 1.72), '#fff1c9'], [box(.2, .08, .05, s * .5, .8, -1.62), '#ff4a35']);
-  } else {
-    if (t.pods) { trim.push([box(1.3, .24, .1, 0, .98, 1.98), '#23282b'], [box(1.5, .1, .5, 0, .34, 1.8), '#23282b']); for (const x of [-.48, -.16, .16, .48]) lamp.push([new T.CylinderGeometry(.13, .13, .06, 12).rotateX(Math.PI / 2).translate(x, .98, 2.05), '#fff1c9']); trim.push([box(.5, .16, .6, 0, 1.76, -.5), '#23282b']); for (const s of [-1, 1]) trim.push([box(.3, .34, .04, s * .78, .3, -1.72), '#8e1f2c']); }
-    paint.push([profile(t.body, W, .08), '#fff']); const c = t.cab, zs = c.map(p => p[0]), yt = Math.max(...c.map(p => p[1]));
-    trim.push([profile(c, W - .24, .06), '#22343c']); const tp = c.filter(p => p[1] > yt - .1).map(p => p[0]), a = Math.min(...tp), b = Math.max(...tp);
-    if (t.open) { for (const s of [-1, 1]) paint.push([box(.12, .36, 2.7, s * (W / 2 - .1), .8, -.6), '#fff']); for (const [z, w] of [[-.28, .62], [-1.62, 1.5]]) for (const x of w > 1 ? [0] : [-.42, .42]) trim.push([box(w, .5, .16, x, .86, z), '#8e1f2c'], [box(w, .1, .5, x, .66, z + .32), '#8e1f2c']); } else paint.push([box(W - .3, .07, b - a + .08, 0, yt + .05, (a + b) / 2), '#fff']);
-    for (const s of [-1, 1]) { const x = s * (W / 2 - .12); for (const [i, j] of [[0, 1], [c.length - 2, c.length - 1]]) { const [z0, y0] = c[i], [z1, y1] = c[j], l = Math.hypot(z1 - z0, y1 - y0); paint.push([box(.07, l, .1).rotateX(Math.atan2(z1 - z0, y1 - y0)).translate(x * .985, (y0 + y1) / 2, (z0 + z1) / 2), '#fff']); }
-      if (!t.bed && !t.open) paint.push([box(.05, yt - .92, .09, x * .99, (yt + .95) / 2, (a + b) / 2 - .05), '#fff']);
-      trim.push([box(.16, .12, .2, s * (W / 2 + .06), .98, zs[zs.length - 1] - .25), '#2b3236']);
-      lamp.push([box(.36, .13, .1, s * (W / 2 - .3), t.key === 'sport' ? .46 : .66, L - .01), '#fff1c9'], [box(.36, .13, .1, s * (W / 2 - .28), t.bed ? .56 : .76, -L - .02), '#ff4a35']); }
-    for (const s of [-1, 1]) { const x = s * (W / 2 + .005); for (const z of [b, (a + b) / 2 - .05, a]) trim.push([box(.012, .4, .018, x, .72, z), '#1b2024']); for (const z of [(a + b) / 2 + .12, a + .12]) trim.push([box(.03, .035, .16, x, .86, z), '#c9ced3']); trim.push([new T.CylinderGeometry(.06, .06, .16, 10).rotateX(Math.PI / 2).translate(s * .45, .34, -L - .03), '#9aa0a6']); }
-    for (const y of [.5, .57, .64]) trim.push([box(W * .36, .028, .03, 0, y, L + .075), '#c9ced3']); for (const z of [L + .095, -L - .095]) trim.push([box(.42, .13, .012, 0, .45, z), '#f4f4ee']); for (const x of [-.35, .2]) trim.push([box(.5, .018, .02).rotateZ(.12).translate(x, 1.02, zs[zs.length - 1] + .02), '#111418']);
-    trim.push([box(W * .96, .2, t.L * .97, 0, .34, 0), '#23282b'], [box(W * .5, .16, .06, 0, .5, L), '#2b3236'], [box(.36, .16, .05, 0, .5, -L), '#f4f2ea']);
-    if (t.bed) { for (const s of [-1, 1]) paint.push([box(.06, .3, 2.6, s * (W / 2 - .06), .88, -.7), '#fff']); paint.push([box(W, .3, .06, 0, .88, -2), '#fff']); trim.push([box(1, .5, .8, 0, 1, -.4), '#b98a55'], [box(.7, .4, .7, .2, .95, -1.4), '#a37745']); }
-    if (t.spoiler) { const y = t.pods ? 1.6 : t.wing ? 1.2 : 1.18, h = t.pods ? .5 : t.wing ? .34 : .2; paint.push([box(W * .9, .05, .3, 0, y, -1.95), '#fff'], [box(.06, h, .1, .6, y - h / 2, -1.92), '#fff'], [box(.06, h, .1, -.6, y - h / 2, -1.92), '#fff']); }
-    if (t.roof) paint.push([box(W * .82, .05, .4, 0, yt + .07, a - .26), '#fff']); if (t.flare) for (const s of [-1, 1]) for (const z of [-t.axle, t.axle]) paint.push([box(.16, .17, 1.02, s * (W / 2 + .01), t.key === 'shark' ? .74 : .8, z), '#fff'], [box(.14, .2, .2, s * (W / 2 + .01), .64, z - .47), '#fff'], [box(.14, .2, .2, s * (W / 2 + .01), .64, z + .47), '#fff']);
-    if (t.deko) { const ring = (x, y, z, n, c, f) => { for (let i = 0; i < n; i++) lamp.push([new T.SphereGeometry(.055, 6, 5).translate(...f(i / (n - 1), x, y, z)), c[i % c.length]]); }, R5 = ['#ffd23f', '#ff5ad0', '#6ff0ff', '#9dff7a', '#ff6a3a'];
-      paint.push([box(2.2, 2, 4.35, 0, 1.9, -.95), '#fff']); for (const y of [.94, 2.86]) trim.push([box(2.3, .1, 4.45, 0, y, -.95), '#ffc83a']); for (const s of [-1, 1]) { const q = s * 1.108; for (const z of [-3.12, 1.2]) trim.push([box(.08, 1.96, .1, s * 1.1, 1.9, z), '#ffc83a']); trim.push([new T.CylinderGeometry(.62, .62, .03, 30).rotateZ(Math.PI / 2).translate(q, 2, -.9), '#ff4a2a']); for (let i = 0; i < 14; i++) { const a = i * Math.PI / 13; trim.push([box(.02, .5, .07).translate(0, .95, 0).rotateX(a - Math.PI / 2).translate(q, 2, -.9), i % 2 ? '#ffd23f' : '#ffffff']); } for (let i = 0; i < 9; i++) trim.push([new T.CylinderGeometry(.3, .3, .05, 16).rotateZ(Math.PI / 2).translate(s * 1.112, 1.06 + (i % 2) * .08, -2.9 + i * .49), i % 2 ? '#2f8fd8' : '#8fe0ff']);
-        ring(s * 1.17, 2.86, 0, 20, R5, (k, x, y) => [x, y, -3.1 + k * 4.3]); ring(s * 1.17, .94, 0, 20, R5, (k, x, y) => [x, y, -3.1 + k * 4.3]); trim.push([box(.1, .2, 2, s * 1.05, .48, -.1), '#dfe6ea'], [new T.CylinderGeometry(.42, .42, .26, 14).rotateZ(Math.PI / 2).translate(s * .95, .42, -1.1), '#1b1d22'], [box(.14, .5, .1, s * 1.34, 1.9, 2.75), '#dfe6ea']); }
-      paint.push([box(2, .5, .5, 0, 2.66, 2.1), '#fff']); lamp.push([box(1.8, .36, .06, 0, 2.66, 2.37), '#fff3b0']); for (let i = -2; i < 3; i++) trim.push(i ? [new T.TorusGeometry(.1, .026, 5, 12, Math.PI).translate(i * .28, 2.63, 2.41), '#1f4fc0'] : [new T.CylinderGeometry(.13, .13, .03, 20).rotateX(Math.PI / 2).translate(0, 2.66, 2.41), '#c8201c']); ring(0, 2.95, 2.2, 11, R5, (k, x, y, z) => [-1 + k * 2, y, z]); trim.push([box(2.5, .34, .34, 0, .5, 3.2), '#e8edf0'], [box(2.5, .08, .5, 0, .3, 3.2), '#ffc83a']); ring(0, .5, 3.39, 9, ['#fff1c9', '#ffb04a'], (k, x, y, z) => [-1.1 + k * 2.2, y, z]); for (const s of [-1, 1]) for (const z of [0, 1]) trim.push([new T.CylinderGeometry(.05, .05, 1.1, 8).translate(s * (1 - z * .14), 2.3, 1.22), '#e8edf0']); lamp.push([box(1.5, .5, .03, 0, 1.95, -3.14), '#ffe08a']); trim.push([new T.CylinderGeometry(.19, .19, .04, 18).rotateX(Math.PI / 2).translate(0, 1.95, -3.16), '#c8201c']); }
-    if (t.hammer) { trim.push([box(W * 1.1, .05, .5, 0, .17, L + .06), '#17191d']); for (const s of [-1, 1]) trim.push([box(.05, .2, .46, s * W * .55, .25, L + .06), '#17191d'], [box(.05, .3, 1.1, s * (W / 2 + .03), .55, -.35), '#17191d']); }
-    if (t.stripe) trim.push([box(W + .02, .14, t.L * .8, 0, .72, 0), t.stripe]);
-    if (t.sign) lamp.push([box(.6, .2, .22, 0, 1.68, -.2), t.sign]);
-    if (t.bar) { lamp.push([box(.5, .14, .24, .36, 1.62, -.2), '#ff7a2f'], [box(.5, .14, .24, -.36, 1.62, -.2), '#45d6ff']); }
-  }
-  return [merge(paint), trim.length ? merge(trim) : null, merge(lamp)];
-}
-
 const m = new T.Matrix4(), m2 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(0, 0, 0, 'YXZ'), p3 = V(), s3 = V(1, 1, 1), SQ = V(1.08, .42, 1.04);
-const CAP = 24, ZERO = new T.Matrix4().makeScale(0, 0, 0);
-// 塗り分け: ボンネット・屋根・下回り(ツートン)・ストライプ
-const TWOTONE = ['hood', 'roof', 'lower', 'stripe'];
-function paintGeo(t) {
-  const L = t.L / 2, W = t.W, c = t.cab, yt = Math.max(...c.map(p => p[1])), tp = c.filter(p => p[1] > yt - .1).map(p => p[0]), a = Math.min(...tp), b = Math.max(...tp), front = Math.max(...c.map(p => p[0]));
-  const top = z => { let y = 0; t.body.forEach(([z0, y0], i) => { const [z1, y1] = t.body[(i + 1) % t.body.length]; if (z1 !== z0 && (z - z0) * (z - z1) <= 0) y = Math.max(y, y0 + (y1 - y0) * (z - z0) / (z1 - z0)); }); return y; };
-  const skin = (w, x, z0, z1, up = .088) => Array.from({ length: 8 }, (_, i) => { const d = (z1 - z0) / 8, p = z0 + d * i, y0 = top(p), y1 = top(p + d); return [box(w, .022, Math.hypot(d, y1 - y0) + .01).rotateX(-Math.atan2(y1 - y0, d)).translate(x, (y0 + y1) / 2 + up, p + d / 2), '#fff']; });
-  const roof = t.open ? [[box(.01, .01, .01), '#fff']] : [[box(W - .28, .03, b - a + .1, 0, yt + .09, (a + b) / 2), '#fff']];
-  return [merge(skin(W * .7, 0, front, L - .12)), merge(roof), merge([-1, 1].map(s => [box(.03, .24, t.L * .86, s * (W / 2 + .004), .56, 0), '#fff'])), merge([-.22, .22].flatMap(x => [...skin(.16, x, front, L - .12, .106), ...(t.open ? [] : [[box(.16, .032, b - a + .12, x, yt + .11, (a + b) / 2), '#fff']])]))];
-}
+const s2 = V(), CAP = 24;
+// 塗り分け: ボンネット・屋根・下回り(ツートン)・ストライプ。一台の色は全部、頂点の色に掛ける形で一回で描く
+const TWOTONE = [['hood', 'iHood'], ['roof', 'iRoof'], ['lower', 'iLow'], ['stripe', 'iStr']], EXTRA = ['iHood', 'iRoof', 'iLow', 'iStr', 'iLamp'];
+const GEO = {}; export const shape = (k, hi = true) => GEO[k + hi] ||= carGeo(TYPES[k], hi); export const wheel = (hi = true) => GEO['w' + hi] ||= wheelGeo(hi);
 // 車を1台だけの置物として作る (景品の見本)
-export function model(k, color) { const t = TYPES[k], [a, b, c] = carGeo(t), o = new T.Group(), std = { vertexColors: true, roughness: .3, metalness: .1 }; o.add(new T.Mesh(a, new T.MeshStandardMaterial({ color: color || t.colors[0], roughness: .32, metalness: .15 })), new T.Mesh(b, new T.MeshStandardMaterial(std)), new T.Mesh(c, new T.MeshBasicMaterial({ vertexColors: true }))); for (const g of paintGeo(t)) o.add(new T.Mesh(g, o.children[0].material)); const r = t.wr || .36, W = new T.CylinderGeometry(r, r, .28, 18).rotateZ(Math.PI / 2), m = new T.MeshStandardMaterial({ color: '#1d2022', roughness: .8 }); for (const x of [-1, 1]) for (const z of [-1, 1]) { const w = new T.Mesh(W, m); w.position.set(x * (t.W / 2 - .16), r, z * (t.axle || t.L * .31)); o.add(w); } return o; }
+export function model(k, color) { const t = TYPES[k], mat = gloss(), o = new T.Group(); mat.userData.paint.value.set(color || t.colors[0]); o.add(new T.Mesh(shape(k), mat)); if (t.wr) for (const x of [-1, 1]) for (const z of [-1, 1]) { const w = new T.Mesh(wheel(), mat); w.scale.set(t.two ? .13 : .32, t.wr, t.wr); w.rotation.y = x < 0 ? Math.PI : 0; w.position.set(x * (t.two ? .035 : t.W / 2 - .13), t.wr, z * t.axle); o.add(w); } return o; }
 export class Fleet {
-  constructor(scene) {
-    this.cars = []; this.sets = {};
-    const paint = new T.MeshStandardMaterial({ roughness: .32, metalness: .15 }), trim = new T.MeshStandardMaterial({ vertexColors: true, roughness: .3, metalness: .1 }), lamp = new T.MeshBasicMaterial({ vertexColors: true });
+  constructor(scene, low) {
+    this.cars = []; this.sets = {}; this.near2 = this.reach = low ? 22 * 22 : 36 * 36; this.most = low ? 6 : 10; const mat = this.mat = gloss({ parts: 1 }), hull = this.hull = gloss({ parts: 1, roughness: .55 }); // hull: 遠くの簡単な形
     const mk = (g, mat, n, sh) => { const o = new T.InstancedMesh(g, mat, n); o.castShadow = sh; o.receiveShadow = sh; o.frustumCulled = false; o.count = 0; scene.add(o); return o; };
-    for (const k in TYPES) { const [a, b, c] = carGeo(TYPES[k]); this.sets[k] = [mk(a, paint, CAP, true), mk(b, trim, CAP, true), mk(c, lamp, CAP, false)]; this.sets[k][0].setColorAt(0, col.set('#fff'));
-      const t = TYPES[k]; if (t.cab && t.body && !t.tank && !t.boat && !t.two) for (const g of paintGeo(t)) { const o = mk(g, paint, CAP, false); o.setColorAt(0, col); this.sets[k].push(o); } }
-    const w = merge([[new T.CylinderGeometry(1, 1, .7, 16).rotateZ(Math.PI / 2), '#1d2022'], [new T.CylinderGeometry(.58, .58, .74, 10).rotateZ(Math.PI / 2), '#b9bfc0'], [box(.76, .16, .9), '#6b7376']]);
-    this.wheels = mk(w, new T.MeshStandardMaterial({ vertexColors: true, roughness: .8 }), 320, true);
+    // 車種ごとに、近くの形と遠くの形の二つ
+    const car = (k, hi) => { const g = plain(shape(k, hi)), o = mk(g, hi ? mat : hull, CAP, true); for (const n of EXTRA) g.setAttribute(n, new T.InstancedBufferAttribute(new Float32Array(CAP * 3).fill(n === 'iLamp' ? 0 : -1), 3)); o.setColorAt(0, col.set('#fff')); o.old = []; return o; };
+    for (const k in TYPES) this.sets[k] = [car(k, true), car(k, false)];
+    const rim = new T.InstancedBufferAttribute(new Float32Array(960).fill(-1), 3), wh = hi => { const g = plain(wheel(hi)); for (const n of EXTRA) g.setAttribute(n, rim); const o = mk(g, hi ? mat : hull, 320, true); o.setColorAt(0, col.set('#fff')); return o; }; this.wheels = wh(true); this.tyres = wh(false);
     const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 128, 0, 0); gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(20, 128); g.lineTo(0, 0); g.lineTo(64, 0); g.lineTo(44, 128); g.fill();
     this.glowMat = new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), color: '#ffe6b0', transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
     this.glow = mk(new T.PlaneGeometry(5, 13).rotateX(-Math.PI / 2).rotateY(Math.PI).translate(0, .1, 8.6), this.glowMat, 100, false);
+    // 床下のやわらかい影。車が地面にのって見えるように
+    const d = document.createElement('canvas'); d.width = 64; d.height = 64; const x = d.getContext('2d'), im = x.createImageData(64, 64); for (let i = 0; i < 4096; i++) { const u = Math.abs((i % 64 + .5) / 32 - 1), v = Math.abs((Math.floor(i / 64) + .5) / 32 - 1), f = (1 - Math.max(0, u - .5) * 2) * (1 - Math.max(0, v - .66) / .34); im.data[i * 4 + 3] = 255 * Math.max(0, f) ** 1.6 * .62; } x.putImageData(im, 0, 0);
+    this.under = mk(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, .035, 0), new T.MeshBasicMaterial({ map: new T.CanvasTexture(d), color: '#000', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), 110, false); this.under.renderOrder = -1;
   }
   spawn(type, x, z, h, mode = 'parked', o = {}) {
     if (this.cars.filter(c => c.type.key === type).length >= CAP) return null;
@@ -130,20 +88,24 @@ export class Fleet {
     c.y = heightAt(x, z, 0); this.cars.push(c); return c;
   }
   remove(c) { const i = this.cars.indexOf(c); if (i >= 0) this.cars.splice(i, 1); c.gone = true; }
-  render(night, time) {
-    const n = {}; let w = 0, gl = 0; this.glowMat.opacity = night * .5;
-    for (const c of this.cars) {
-      const t = c.type, set = this.sets[t.key], i = n[t.key] = (n[t.key] ?? -1) + 1;
-      e.set(c.pitch, c.h, c.roll + c.lean); q.setFromEuler(e); m.compose(p3.set(c.x, c.y - (c.mods?.low ? .1 : 0), c.z), q, c.flat ? SQ : s3); for (const o of set) o.setMatrixAt(i, c === this.hide ? ZERO : m); const rim = c.mods?.rim || 0, wy = c.mods?.low ? .1 : 0;
-      col.set(c.glint || c.col); if (c.hp < 45) col.multiplyScalar(.55 + c.hp / 100); set[0].setColorAt(i, col);
-      for (let j = 3; j < set.length; j++) { const v = c.mods?.[TWOTONE[j - 3]]; if (!v) set[j].setMatrixAt(i, ZERO); else { col.set(v); if (c.hp < 45) col.multiplyScalar(.55 + c.hp / 100); set[j].setColorAt(i, col); } }
-      if (t.wr) for (const zz of [1, -1]) for (const xx of t.two ? [0] : [1, -1]) {
-        e.set(c.spin, zz > 0 ? -c.steer * .5 : 0, 0); q.setFromEuler(e); m2.compose(p3.set(xx * (t.W / 2 - .13), t.wr + wy, zz * t.axle), q, V(t.two ? .2 : .32, t.wr, t.wr)); this.wheels.setColorAt(w, col.set(c.mods?.rc || hook.rims?.[rim] || '#fff')); this.wheels.setMatrixAt(w++, m2.premultiply(m));
+  // eye: 見ている所。近い車だけ細かい形で描く (なければ全部こまかく)
+  render(night, time, eye) {
+    const n = {}; let w = 0, wf = 0, gl = 0, un = 0; this.glowMat.opacity = night * .5; const beam = Math.max(0, Math.min(1, night * 1.6)), blink = time * 1.5 % 1 < .5 ? 1 : 0;
+    const D = []; for (const c of this.cars) {
+      const t = c.type, d2 = eye ? (c.x - eye.x) ** 2 + (c.z - eye.z) ** 2 + (c.y - eye.y) ** 2 : 0, far = d2 > this.near2 * (c.far ? .86 : 1); c.far = far; if (d2 < this.reach) D.push(d2); const hid = c === this.hide, key = t.key + far, o = this.sets[t.key][far ? 1 : 0], i = hid ? 0 : n[key] = (n[key] ?? -1) + 1, md = c.mods, low = md?.low ? .1 : 0;
+      e.set(c.pitch, c.h, c.roll + c.lean); q.setFromEuler(e); m.compose(p3.set(c.x, c.y - low, c.z), q, c.flat ? SQ : s3); const rim = md?.rim || 0, hurt = c.hp < 45 ? .55 + c.hp / 100 : 1, on = c.hp > 0 && c.mode !== 'parked';
+      if (!hid) { o.setMatrixAt(i, m); o.setColorAt(i, col.set(c.glint || c.col).multiplyScalar(hurt)); const A = o.geometry.attributes, sig = (md?.hood || '') + (md?.roof || '') + '/' + (md?.lower || '') + '/' + (md?.stripe || '') + '/' + (md?.hood ? 1 : 0) + hurt;
+      if (o.old[i] !== sig) { o.old[i] = sig; for (const [k, a] of TWOTONE) { const v = md?.[k]; if (v) { col.set(v).multiplyScalar(hurt); A[a].setXYZ(i, col.r, col.g, col.b); } else A[a].setXYZ(i, -1, -1, -1); A[a].needsUpdate = true; } }
+      const v = c.vx * Math.sin(c.h) + c.vz * Math.cos(c.h); A.iLamp.setXYZ(i, on ? beam : 0, on && (c.ctl.hand || c.ctl.throttle < -.05 && v > .5 || c.stall > 0 && c.mode === 'traffic') ? 1 : 0, on && c.mode !== 'player' && Math.abs(c.steer) > .22 ? blink * Math.sign(c.steer) : 0); }
+      if (t.wr && d2 < 12100) for (const zz of [1, -1]) for (const xx of [1, -1]) {
+        const st = zz > 0 ? -c.steer * .5 : 0; e.set(xx < 0 ? -c.spin : c.spin, xx < 0 ? st + Math.PI : st, 0); q.setFromEuler(e); m2.compose(p3.set(xx * (t.two ? .035 : t.W / 2 - .13), t.wr + low, zz * t.axle), q, s2.set(t.two ? .13 : .32, t.wr, t.wr)).premultiply(m); const fw = far || d2 > 300, W = fw ? this.tyres : this.wheels, j = fw ? wf++ : w++; W.setColorAt(j, col.set(md?.rc || hook.rims?.[rim] || '#fff')); W.setMatrixAt(j, m2);
       }
-      if (!t.boat && c.mode !== 'parked' && c.hp > 0) { const on = c.y > -.5 || roads.tun(c.x, c.z, c.y); this.glow.setMatrixAt(gl++, on ? m : ZERO); }
+      if (!t.boat && !(c.air > .05) && Math.abs(c.roll) < .6 && un < 110) { m2.makeScale(t.W * (t.two ? 1.5 : 1.3), 1, t.L * 1.16).premultiply(m); m2.elements[13] += low; this.under.setMatrixAt(un++, m2); }
+      if (!t.boat && on && (c.y > -.5 || roads.tun(c.x, c.z, c.y))) this.glow.setMatrixAt(gl++, m);
     }
-    for (const k in this.sets) for (const o of this.sets[k]) { o.count = (n[k] ?? -1) + 1; o.visible = o.count > 0; o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true; }
-    this.wheels.count = w; this.wheels.instanceMatrix.needsUpdate = true; if (this.wheels.instanceColor) this.wheels.instanceColor.needsUpdate = true; this.glow.count = gl; this.glow.instanceMatrix.needsUpdate = true;
+    this.near2 = D.length > this.most ? Math.max(81, D.sort((a, b) => a - b)[this.most]) : this.reach; // くわしい形で描くのは、近い順に決まった台数まで
+    const put = (o, k) => { o.count = k; o.visible = k > 0; if (!k) return; o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true; if (o.old) o.geometry.attributes.iLamp.needsUpdate = true; };
+    for (const k in this.sets) { put(this.sets[k][0], (n[k + false] ?? -1) + 1); put(this.sets[k][1], (n[k + true] ?? -1) + 1); } put(this.wheels, w); put(this.tyres, wf); put(this.under, un); put(this.glow, night > .02 ? gl : 0);
   }
 }
 

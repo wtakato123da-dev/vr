@@ -91,6 +91,8 @@ npm start        # http://localhost:8080 (Node.js だけで動く。インスト
 - `src/scenes.js` 名場面の台本と敵の主要人物の姿 / `src/cinema.js` 場面を流す仕組み (カメラ、字幕、演技) / `src/villains.js` ボス戦の技と予告、運河の水門
 - `src/oldtown.js` 沈んだ町「旧潮時」の地形と家並み、満ちてくる海、碑文、住人
 - `src/main.js` 操作、カメラ、警備隊、毎フレームの処理
+- `src/coach.js` 乗り物の形を組む道具と質感 (塗装・ガラス・めっき・灯り。映りこみは式で出す) / `src/bodies.js` 車・バイク・水上バイク・戦車の形 (近くの形と遠くの形) / `src/hull.js` 飛行機とヘリの部品 / `src/rail.js` 電車・ゴンドラ・トロッコ・コースター・砲塔・貨物船
+- `src/spot.js` 狙撃の目印 (的の居場所、画面の外への矢印、構えた時の向き合わせ)
 - `src/gfx.js` 画質の段と自動調整 / `src/lean.js` 塗りの計算と描く量を減らす工夫 (main.js の最初に読みこむ)
 - `src/ui.js` / `src/audio.js` 画面表示 / 効果音とラジオ
 - `src/citypop.js` オリジナル曲3つ(楽譜と音源の合成) / `src/music-worker.js` 裏での合成 / `src/mymusic.js` 自分の音楽ファイル / `src/jukebox.js` 音楽の画面

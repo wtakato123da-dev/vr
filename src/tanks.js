@@ -5,16 +5,16 @@ import { angDiff, merge, box, LOOKS, pick } from './actors.js';
 import { TANKS, inCamp } from './camp.js';
 import { BATTLES } from './battles.js';
 import { sfx } from './audio.js';
+import { gloss } from './coach.js';
+import { turretGeo, gunGeo } from './rail.js';
 const $ = id => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), M = new T.Matrix4(), M2 = new T.Matrix4(), Q = new T.Quaternion(), E = new T.Euler(0, 0, 0, 'YXZ'), P0 = V(), S1 = V(1, 1, 1), C = new T.Color(), UP = V(0, 1, 0), GR = 7, VS = 130;
 const cyl = (r0, r1, l, z, n = 12, x = 0, y = 0) => new T.CylinderGeometry(r0, r1, l, n).rotateX(Math.PI / 2).translate(x, y, z + l / 2);
 const MOUNT = [0, 1.42, -.15], GUN = [0, .44, 1.35], LEN = 4.3; // 砲塔の付け根、砲の付け根、砲身の長さ
 export class Tanks {
   constructor(g, scene, io) {
     this.g = g; this.io = io; this.scene = scene; this.shells = []; this.marks = []; this.crew = []; this.cd = this.mcd = 0; this.zoom = 0; this.fov = 62; this.mg = false; this.stage = null; this.o = V(); this.d = V(0, 0, 1); this.aim = V(); this.dist = 9; this.wait = 0; this.kick = 0;
-    const paint = new T.MeshStandardMaterial({ roughness: .55, metalness: .1 }), trim = new T.MeshStandardMaterial({ vertexColors: true, roughness: .6 }), im = (geo, m, n, sh = true) => { const o = new T.InstancedMesh(geo, m, n); o.count = 0; o.frustumCulled = false; o.castShadow = sh; o.setColorAt(0, C.set('#fff')); scene.add(o); return o; };
-    this.tur = im(merge([[new T.CylinderGeometry(1.02, 1.42, .72, 8).rotateY(.39).scale(1, 1, 1.28).translate(0, .4, 0), '#fff'], [box(1.15, .56, .7, 0, .42, 1.35), '#fff'], [box(1.5, .5, .9, 0, .42, -1.75), '#fff'], [new T.CylinderGeometry(.42, .46, .28, 12).translate(-.42, .88, -.3), '#fff']]), paint, 24);
-    this.trim = im(merge([[new T.CylinderGeometry(.34, .34, .06, 12).translate(-.42, 1.05, -.3), '#2b3236'], [new T.CylinderGeometry(.3, .3, .06, 12).translate(.45, .79, -.2), '#3a4146'], [new T.CylinderGeometry(.018, .012, 2.4, 5).translate(.8, 1.9, -1.8), '#23282b'], [box(.12, .12, .5, .45, .98, .2), '#2b3236'], [cyl(.03, .03, .8, .4, 6, .45, 1), '#23282b'], [box(1.7, .3, .5, 0, .42, -2.35), '#7a6f4e'], ...[-1, 1].flatMap(s => [0, 1, 2].map(i => [cyl(.06, .06, .3, .55 + i * .16, 7, s * (1.18 - i * .05), .56), '#3a4146']))]), trim, 24);
-    this.gun = im(merge([[cyl(.2, .24, .7, 0), '#fff'], [cyl(.115, .14, LEN - .6, .5), '#fff'], [cyl(.17, .17, .5, LEN - .35), '#fff'], [cyl(.18, .18, .6, 1.9), '#fff']]), paint, 24);
+    const trim = new T.MeshStandardMaterial({ vertexColors: true, roughness: .6 }), im = (geo, m, n, sh = true) => { const o = new T.InstancedMesh(geo, m, n); o.count = 0; o.frustumCulled = false; o.castShadow = sh; o.setColorAt(0, C.set('#fff')); scene.add(o); return o; };
+    const [tb, tt] = turretGeo(), steel = gloss({ roughness: .55 }); this.tur = im(tb, steel, 24); this.trim = im(tt, steel, 24); this.gun = im(gunGeo(LEN), steel, 24);
     this.pin = im(merge([[box(.08, .9, .08, 0, .45, 0), '#3a4146'], [box(.16, .2, .8, 0, .98, .1), '#2b3236'], [cyl(.035, .035, .9, .45, 7, 0, 1), '#23282b'], [box(.8, .5, .05, 0, 1, .42), '#5d6650']]), trim, 24);
     this.ply = im(merge([[box(3.2, .9, .12, 0, .75, 0), '#fff'], [box(1.7, .7, .12, 0, 1.5, 0), '#fff'], [new T.CircleGeometry(.42, 16).translate(0, 1.1, .08), '#e2452c'], [new T.CircleGeometry(.2, 12).translate(0, 1.1, .09), '#fff'], [box(.1, 1, .1, -1.1, 0, -.1), '#8a5a34'], [box(.1, 1, .1, 1.1, 0, -.1), '#8a5a34']]), new T.MeshStandardMaterial({ vertexColors: true, roughness: .8, side: T.DoubleSide }), 16);
     this.ball = im(merge([[new T.SphereGeometry(.16, 8, 6).scale(1, 1, 3.4), '#fff']]), new T.MeshBasicMaterial({ color: '#ffd98a' }), 24, false); }

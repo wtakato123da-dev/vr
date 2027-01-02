@@ -1,0 +1,43 @@
+// 飛行機・ヘリ・電車の形の部品。world.js の Builder と同じ呼び方で使え、できあがりは coach.js の質感 (塗装・ガラス・金属) になる
+import * as T from '../vendor/three.module.min.js';
+import { lerp } from './world.js';
+import { Kit, TRIM, BODY, GLASS, CHROME, GLOW, GLOSS } from './coach.js';
+const PI = Math.PI, GL = '#22343c';
+// 色から種類を決める
+const KIND = { [GL]: GLASS, '#3a4146': GLOSS, '#ff8a3a': GLOW, '#fff1c9': GLOW, '#ffb84a': GLOW, '#fff6dc': GLOW }; for (const c of ['#22272a', '#2b3236', '#23282b', '#1b1f22', '#12151a', '#6b4526', '#a8743c', '#2b2f31', '#3a3d3f', '#6d6256', '#2f7a80']) KIND[c] = TRIM; for (const c of ['#9fb0b4', '#c3cbd0', '#8a9694', '#b9b4a6']) KIND[c] = CHROME;
+export class Hull {
+  constructor(base = BODY) { this.k = new Kit(); this.base = base; }
+  get p() { return this.k.p; }
+  kind(c) { return KIND[c] ?? this.base; }
+  quad(a, b, c, d, col, kd) { this.k.quad(a, b, c, d, col, kd ?? this.kind(col)); }
+  geo(g, col, x = 0, y = 0, z = 0, kd) { this.k.geo(g, col, kd ?? this.kind(col), x, y, z); }
+  box(x0, y0, z0, x1, y1, z1, col, kd) { const w = Math.abs(x1 - x0), h = Math.abs(y1 - y0), d = Math.abs(z1 - z0), m = Math.min(w, h, d), a = [w, h, d, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, col, kd ?? this.kind(col)]; m > .18 ? this.k.soft(...a, Math.min(.12, m * .2)) : this.k.box(...a); }
+  build() { return this.k.build(false); }
+}
+// 点の列をなめらかにつなぐ
+const flow = (P, n = 3) => { const O = []; for (let i = 0; i < P.length - 1; i++) { const a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], d = P[Math.min(P.length - 1, i + 2)]; for (let j = 0; j < n; j++) { const t = j / n, t2 = t * t, t3 = t2 * t, f = k => { const m0 = (c[k] - a[k]) * .42, m1 = (d[k] - b[k]) * .42; return (2 * t3 - 3 * t2 + 1) * b[k] + (t3 - 2 * t2 + t) * m0 + (-2 * t3 + 3 * t2) * c[k] + (t3 - t2) * m1; }; O.push([f(0), Math.max(.001, f(1))]); } } O.push(P.at(-1)); return O; };
+const F = [0, .03, .12, .3, .6, 1], UP = [.42, .74, .94, 1, .8, .4], LO = [.42, .18, .05, 0, .05, .36], HT = [.08, .5, .85, 1, .8, .1]; // 翼の断面: 前から後ろへ。丸い前ぶちと、薄い後ろぶち
+// b 胴 / R 回る羽根 / X 羽根の置き場所
+export function tools(b, R, X) {
+  const LN = '#1d2327', tips = { w: 0 };
+  const lathe = (pts, seg = 14) => { const m = Math.max(...pts.map(p => p[1])); return new T.LatheGeometry(flow(pts, pts.length > 5 ? 2 : 3).map(([z, r]) => new T.Vector2(Math.max(r, .001), z)), m < .36 ? 12 : m < .8 ? 18 : Math.max(20, Math.round(seg * 1.3))).rotateX(PI / 2); };
+  const wing = (x0, x1, r, t, y0, y1, th, c) => {
+    for (const s of [-1, 1]) { const q = (...v) => s > 0 ? b.quad(...v, c) : b.quad(...v.reverse(), c), at = (u, i, V) => { const f = F[i]; return [s * lerp(x0, x1, u), lerp(y0, y1, u) + th * lerp(1, .5, u) * V[i], lerp(lerp(r[1], r[0], f), lerp(t[1], t[0], f), u)]; }; for (let i = 0; i < 5; i++) { q(at(1, i, UP), at(1, i + 1, UP), at(0, i + 1, UP), at(0, i, UP)); q(at(0, i, LO), at(0, i + 1, LO), at(1, i + 1, LO), at(1, i, LO)); q(at(1, i, LO), at(1, i + 1, LO), at(1, i + 1, UP), at(1, i, UP)); } q(at(0, 5, UP), at(1, 5, UP), at(1, 5, LO), at(0, 5, LO)); }
+    const ch = r[1] - r[0]; if (x1 - x0 > 2.4 && ch > .9 && x1 > tips.w * .9) { // 動翼の線
+      for (const s of [-1, 1]) { const P = (u, f, o = .006) => { let i = 0; while (i < 4 && F[i + 1] < f) i++; const v = lerp(UP[i], UP[i + 1], (f - F[i]) / (F[i + 1] - F[i])); return [s * lerp(x0, x1, u), lerp(y0, y1, u) + th * lerp(1, .5, u) * v + o, lerp(lerp(r[1], r[0], f), lerp(t[1], t[0], f), u)]; }, w = .022 / ch, l = (a, b2) => b.quad(P(...a), P(...b2), P(b2[0], b2[1] + w), P(a[0], a[1] + w), LN, TRIM), du = .02 / (x1 - x0), m = u => b.quad(P(u, .74), P(u + du, .74), P(u + du, .97), P(u, .97), LN, TRIM); l([.14, .74], [.93, .74]); for (const u of [.14, .54, .93]) m(u); } }
+    if (x1 > tips.w) Object.assign(tips, { w: x1, y: y1 + th * .3, z: lerp(t[1], t[0], .25), c: x1 - x0 }); };
+  const fin = (x, y0, y1, r, t, c, th = .12, lean = 0) => { const at = (u, i, e) => [x + lean * u + e * th / 2 * lerp(1, .5, u) * HT[i], lerp(y0, y1, u), lerp(lerp(r[1], r[0], F[i]), lerp(t[1], t[0], F[i]), u)]; for (let i = 0; i < 5; i++) { b.quad(at(0, i, 1), at(0, i + 1, 1), at(1, i + 1, 1), at(1, i, 1), c); b.quad(at(1, i, -1), at(1, i + 1, -1), at(0, i + 1, -1), at(0, i, -1), c); b.quad(at(1, i, 1), at(1, i + 1, 1), at(1, i + 1, -1), at(1, i, -1), c); } b.quad(at(0, 5, 1), at(0, 5, -1), at(1, 5, -1), at(1, 5, 1), c);
+    if (y1 - y0 > .9) for (const e of [-1, 1]) { const P = (u, f) => [x + lean * u + e * (th / 2 * lerp(1, .5, u) * .8 + .006), lerp(y0, y1, u), lerp(lerp(r[1], r[0], f), lerp(t[1], t[0], f), u)]; b.quad(P(.12, .66), P(.9, .66), P(.9, .675), P(.12, .675), LN, TRIM); } };
+  const ring = (P, x, y, z, n, c, kd) => { for (let i = 0; i < n; i++) { const a = i / n * PI * 2, d = (i + 1) / n * PI * 2, p = ([w, r], q) => [x + w, y + Math.cos(q) * r, z + Math.sin(q) * r]; for (let j = 0; j < P.length - 1; j++) b.quad(p(P[j], a), p(P[j], d), p(P[j + 1], d), p(P[j + 1], a), c, kd); } };
+  const wheel = (x, z, r = .3, y = r) => { const w = r * .35; ring([[-w, r * .56], [-w, r * .86], [-w * .62, r], [w * .62, r], [w, r * .86], [w, r * .56]], x, y, z, 16, '#1b1e20', TRIM); for (const s of [-1, 1]) ring(s < 0 ? [[-w * .8, .001], [-w * .8, r * .2], [-w * .5, r * .3], [-w, r * .56]] : [[w, r * .56], [w * .5, r * .3], [w * .8, r * .2], [w * .8, .001]], x, y, z, 12, '#c9d0d3', CHROME); };
+  const ell = (x, y, z, a, h, d, c, B = b) => { B.geo(new T.SphereGeometry(1, ...(Math.max(a, h, d) < .6 ? [12, 8] : [20, 14])).scale(a, h, d), c, x, y, z); if (c !== GL || d < .8) return; for (const q of [-.42, .22]) { const w = .035 / d, e = f => Math.sqrt(1 - f * f) * 1.014, n = 12, p = (i, f) => [x + Math.cos(i / n * PI) * a * e(f), y + Math.sin(i / n * PI) * h * e(f), z + f * d]; for (let i = 0; i < n; i++) B.quad(p(i, q - w), p(i, q + w), p(i + 1, q + w), p(i + 1, q - w), '#2b3236', GLOSS); } };
+  // だ円の胴の前に張る、丸い風防。胴と同じ面に重ねるので、境目がきれいに出る。ang 広さ / tip 上向きの角度
+  const dome = (x, y, z, a, h, d, ang = 1.25, tip = .3, posts = [0]) => { const k = 1.012, g = new T.SphereGeometry(k, 24, 10, 0, PI * 2, 0, ang).rotateX(PI / 2 - tip).scale(a, h, d); b.geo(g, GL, x, y, z); const on = (u, v) => { const e = new T.Vector3(Math.sin(u) * Math.cos(v), Math.cos(u), Math.sin(u) * Math.sin(v)).applyAxisAngle(new T.Vector3(1, 0, 0), PI / 2 - tip).multiply(new T.Vector3(a, h, d)).multiplyScalar(1.02); return [x + e.x, y + e.y, z + e.z]; }; for (let i = 0; i < 28; i++) { const p = i / 28 * PI * 2, q = (i + 1) / 28 * PI * 2; b.quad(on(ang - .05, p), on(ang + .05, p), on(ang + .05, q), on(ang - .05, q), '#2b3236', GLOSS); } for (const v of posts) for (const s of [0, PI]) for (let i = 0; i < 7; i++) { const p = i / 7 * ang, q = (i + 1) / 7 * ang, w = u => .022 / Math.max(.12, Math.sin(u)); b.quad(on(p, v + s - w(p)), on(q, v + s - w(q)), on(q, v + s + w(q)), on(p, v + s + w(p)), '#2b3236', GLOSS); } };
+  // 回転体の胴に沿って張る窓。[前, 後ろ] と、真上からの角度 [内, 外]
+  const pane = (pts, Y, z0, z1, a0, a1, c = GL, sk = 0) => { const P = flow(pts, 3), R = z => { let i = 0; while (i < P.length - 2 && P[i + 1][0] < z) i++; return lerp(P[i][1], P[i + 1][1], (z - P[i][0]) / (P[i + 1][0] - P[i][0])); }, at = (i, j, s) => { const a = lerp(a0, a1, i / 3), z = lerp(z0, z1, j / 2) - sk * i / 3, r = R(z) + .025; return [s * Math.sin(a) * r, Y + Math.cos(a) * r, z]; }; for (const s of [1, -1]) for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { const v = [at(i, j, s), at(i, j + 1, s), at(i + 1, j + 1, s), at(i + 1, j, s)]; b.quad(...(s > 0 ? v : v.reverse()), c); } };
+  // 先へ細くなる、ねじれた羽根
+  const prop = (z, y, r, c, x = 0) => { if (!R.p.length) for (let q = 0; q < 3; q++) { const S = [.1, .3, .6, .88, 1].map((u, i) => { const w = r * [.06, .1, .095, .07, .03][i], tw = [1.05, .8, .5, .34, .28][i], a = q / 3 * PI * 2, o = (e, dz) => { const X2 = u * r, Y2 = e * Math.cos(tw); return [X2 * Math.cos(a) - Y2 * Math.sin(a), X2 * Math.sin(a) + Y2 * Math.cos(a), e * Math.sin(tw) + dz]; }; return [o(-w, .012), o(w, .012), o(w, -.012), o(-w, -.012)]; }); for (let i = 0; i < 4; i++) { R.quad(S[i][0], S[i + 1][0], S[i + 1][1], S[i][1], i === 3 ? '#e8b23a' : '#2b3236'); R.quad(S[i][3], S[i][2], S[i + 1][2], S[i + 1][3], i === 3 ? '#e8b23a' : '#2b3236'); } } if (!X.length) R.geo(lathe([[-.06, .2], [.08, .2], [.26, .15], [.4, .07], [.46, .01]]), c); X.push({ y, z, x, ax: 'z', sp: 38, r }); };
+  // 翼の端の灯り (左が赤、右が緑) と、尾の白
+  const lights = (tail = true) => { if (tips.w < 2 || tips.c < 1) return; const g = () => new T.SphereGeometry(1, 8, 6).scale(.07, .05, .14); b.geo(g(), '#ff3b2a', tips.w, tips.y, tips.z, GLOW); b.geo(g(), '#35e06a', -tips.w, tips.y, tips.z, GLOW); };
+  return { lathe, wing, fin, wheel, ell, prop, lights, ring, dome, pane };
+}

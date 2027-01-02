@@ -6,6 +6,8 @@ import { LOOK } from './scenes.js';
 import { coif } from './dress.js';
 import { SHAFT } from './dune.js';
 import { sfx } from './audio.js';
+import { gloss } from './coach.js';
+import { tubGeo } from './rail.js';
 const PI = Math.PI, H2 = PI / 2, GAUGE = 3.3, X0 = 9640, Y0 = 60;
 /* ---------- 線路 ---------- */ // 長さ、曲がり、上り下り、景色
 const SEG = [[60, 0, 0, 'mine'], [70, .5, -3, 'mine'], [60, -.9, -4, 'mine'], [50, .2, 0, 'mine'], [70, 0, -6, 'hall'], [90, .9, -5, 'hall'], [60, -.4, -2, 'hall'], [60, 0, -2, 'hall'], [60, -.7, 0, 'bone'], [90, .6, -4, 'bone'], [60, -.3, -2, 'bone'], [80, -.4, -5, 'lake'], [100, .9, 0, 'lake'], [70, -.8, 2, 'lake'], [40, 0, -2, 'drop'], [60, 0, -17, 'drop'], [50, 0, -2, 'drop'], [80, .5, 0, 'temple'], [90, -1, -2, 'temple'], [60, .4, 2, 'temple'], [60, 0, 6, 'gate'], [100, 0, 11, 'gate'], [70, 0, 2, 'gate']];
@@ -47,7 +49,7 @@ export class Cart {
     // 宝石
     { this.gems = new T.InstancedMesh(new T.OctahedronGeometry(.26, 0), new T.MeshBasicMaterial({ color: '#6ff0e2' }), GEMS.length); this.gems.frustumCulled = false; G.add(this.gems); }
     // 車
-    { const b = new Builder(); b.box(-.72, .32, -1, .72, .5, 1, '#3a2f28'); for (const k of [-1, 1]) { b.box(k * .78 - .06, .45, -1.05, k * .78 + .06, 1.15, 1.05, '#ffffff'); b.box(-.8, .45, k * 1.02 - .06, .8, 1.15, k * 1.02 + .06, '#ffffff'); b.box(k * .8 - .09, 1.1, -1.12, k * .8 + .09, 1.22, 1.12, '#8a8f92'); b.box(-.88, 1.1, k * 1.05 - .08, .88, 1.22, k * 1.05 + .08, '#8a8f92'); for (const e of [-1, 1]) b.geo(new T.CylinderGeometry(.27, .27, .12, 12).rotateZ(H2), '#2a2a2e', k * .56, .33, e * .62); } b.geo(new T.CylinderGeometry(.16, .2, .2, 10).rotateX(H2), '#fff3b0', 0, .85, 1.16); const g = b.build(); this.geo = g; this.pool = Array.from({ length: 7 }, () => { const m = new T.Mesh(g, new T.MeshStandardMaterial({ vertexColors: true, roughness: .6, metalness: .25 })); m.castShadow = true; m.visible = false; G.add(m); return m; }); }
+    { const g = tubGeo(); this.geo = g; this.pool = Array.from({ length: 7 }, () => { const m = new T.Mesh(g, gloss({ roughness: .5 })); m.castShadow = true; m.visible = false; G.add(m); return m; }); }
     // 追ってくる鉄砲水
     { const b = new Builder(); for (let q = 0; q < 26; q++) b.geo(new T.IcosahedronGeometry(1 + R() * 1.5, 1), pick(['#bfeff0', '#7fd0d4', '#e8ffff', '#4fb0b8'], R), (R() - .5) * 11, .5 + R() * 4, -R() * 7); this.surf = new T.Mesh(b.build(), new T.MeshStandardMaterial({ vertexColors: true, roughness: .25, transparent: true, opacity: .93 })); this.surf.visible = false; G.add(this.surf); }
     this.ray = Array.from({ length: 6 }, () => { const m = new T.Mesh(new T.CylinderGeometry(.03, .03, 1, 5).rotateX(H2), new T.MeshBasicMaterial({ color: '#ffe89a', transparent: true, blending: T.AdditiveBlending, depthWrite: false })); m.visible = false; G.add(m); return m; }); this.eye = Array.from({ length: 4 }, () => { const m = new T.Mesh(new T.OctahedronGeometry(.24, 0), new T.MeshBasicMaterial({ color: '#ff3a2a' })); m.visible = false; G.add(m); return m; }); this.lamp = new T.PointLight('#ffc070', 60, 34, 1.5); G.add(this.lamp); this.lamp2 = new T.PointLight('#ffd9a0', 40, 30, 1.6); G.add(this.lamp2); }
