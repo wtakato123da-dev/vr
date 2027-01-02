@@ -30,6 +30,7 @@ export const ramps = [
   { x: -90, z: 301, dir: Math.PI / 2, len: 13, w: 6, h: 2.8 },
   { x: 150, z: -301, dir: -Math.PI / 2, len: 13, w: 6, h: 2.8 },
 ];
+export const NAGIN = [[-545, -722], [-480, -736], [-400, -738], [-320, -731], [-262, -731], [-231, -742], [-208, -763], [-197.5, -777.5], [-185.7, -794.1]]; // 大環状線から凪野へ下りる道の通り道
 export const roads = { h: null, wall: null, tun: () => false }; // 湾岸大環状線 (hwy.js): 路面の高さ、壁、海底トンネル
 export const INDOOR = 2000; // これより東は店の中
 export const ISL = { x0: 560, x1: 1200, z0: -290, z1: 290 }; // 東の沖の島 (island.js)
