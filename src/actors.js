@@ -228,7 +228,7 @@ export const node = v => clamp(Math.round(v / P + N / 2), 0, N);
 export function driveTo(c, tx, tz, dt, speed = 1, direct = 45) {
   const D = Math.hypot(tx - c.x, tz - c.z); let gx = tx, gz = tz;
   const onRoad = Math.abs(c.x - line(node(c.x))) < 9 || Math.abs(c.z - line(node(c.z))) < 9, same = Math.min(Math.abs(tx - c.x), Math.abs(tz - c.z)) < 7;
-  if (D > 14 && !(same && onRoad && D < 90) && D > (direct > 20 ? 16 : 14)) {
+  if (direct >= 0 && D > 14 && !(same && onRoad && D < 90) && D > (direct > 20 ? 16 : 14)) {
     const bi = node(tx), bj = node(tz); if (!c.wp) c.wp = [node(c.x + Math.sin(c.h) * 14), node(c.z + Math.cos(c.h) * 14)];
     const [i, j] = c.wp; if (Math.hypot(line(i) - c.x, line(j) - c.z) < 13) { const di = bi - i, dj = bj - j; if (di || dj) c.wp = Math.abs(di) >= Math.abs(dj) ? [i + Math.sign(di), j] : [i, j + Math.sign(dj)]; else c.wp = null; }
     if (c.wp) { gx = line(c.wp[0]); gz = line(c.wp[1]); }

@@ -142,14 +142,14 @@ const old = g.old = new OldTown(g, scene, { ...gio, through: fade }), ruin = g.r
 function guards(dt) {
   const lv = g.level, cops = g.cars.filter(c => c.mode === 'cop'); let seen = false, contact = false;
   if (!lv) { g.heat = Math.max(0, g.heat - dt * .02); bust = 0; }
-  if (lv && cops.length < [0, 1, 2, 3, 4, 6][lv] && (copT -= dt) < 0) { copT = 2.2; const s = randomLane(player.x, player.z, 75, 150); if (s) { const c = fleet.spawn('guard', s.x, s.z, 0, 'cop', { cr: 1 }); if (c) { placeTraffic(c, s.i, s.j, s.d, s.s); c.v = 0; c.wp = null; } } }
+  if (lv && cops.length < [0, 1, 2, 3, 4, 6][lv] && (copT -= dt) < 0) { copT = 2.2; const s = randomLane(player.x, player.z, 75, 150); if (s) { const c = fleet.spawn('guard', s.x, s.z, 0, 'cop', { cr: 1 }); if (c) { placeTraffic(c, s.i, s.j, s.d, s.s); c.v = 0; c.wp = null; } } else if (hwy.near) { const q = hwy.guard(), c = q && fleet.spawn('guard', q.x, q.z, q.h, 'cop', { cr: 1 }); if (c) Object.assign(c, q, { wp: null }); } }
   const under = player.y < -1.5, pv = g.air ? 9 : player.car ? Math.abs(player.car.vf || 0) : 0;
   for (const c of cops) {
     const D = Math.hypot(c.x - player.x, c.z - player.z), foot = !g.air && !player.car || pv < 3; if (D < (under && c.y > -1 ? 20 : 62) && (!g.air || player.y < 45 && !g.air.t.quiet)) seen = true;
     if (D > 190 || c.hp <= 0) { if (D > 60) fleet.remove(c); else c.ctl.throttle = 0; continue; }
     if (!c.crew) { c.ctl = { throttle: 0, steer: 0, hand: 1 }; if (D > 80) fleet.remove(c); continue; }
     if (foot && D < 13) { c.ctl.throttle = c.vf > 1 ? -1 : 0; c.ctl.hand = 1; if (Math.abs(c.vf || 0) < 3) { c.crew = 0; const sd = Math.random() < .5 ? 1 : -1; g.peds.push({ x: c.x + Math.cos(c.h) * 1.6 * sd, z: c.z - Math.sin(c.h) * 1.6 * sd, y: c.y, h: c.h, v: 0, ph: 0, look: LOOKS.guard(), mode: 'chase', guard: 1, t: 0, vx: 0, vy: 0, vz: 0, down: 0, scale: 1.02 }); sfx('door'); } }
-    else driveTo(c, player.x + (player.car ? player.car.vx * .35 : 0), player.z + (player.car ? player.car.vz * .35 : 0), dt, .8 + lv * .06);
+    else if (hwy.near && (q => q && (driveTo(c, q.x, q.z, dt, .9 + lv * .06, -1), 1))(hwy.lead(c))) ; else driveTo(c, player.x + (player.car ? player.car.vx * .35 : 0), player.z + (player.car ? player.car.vz * .35 : 0), dt, .8 + lv * .06);
   }
   for (const p of g.peds) if (p.guard && !p.ko) { const D = Math.hypot(p.x - player.x, p.z - player.z); if (D < 45 && player.y < 45) seen = true; if (D > 70) p.dead = 1; if (D < 1.9 && p.mode === 'chase' && Math.abs(p.y - player.y) < 1.5 && pv < 3 && !tanks.on) contact = true; }
   bust = clamp(bust + (contact ? dt : -dt * .7), 0, 1.4); $('bust').hidden = bust < .1; $('bustbar').style.width = bust / 1.4 * 100 + '%'; if (bust >= 1.4) out('確保された', '反則金', .12, [PLACES.hq.x, PLACES.hq.z]);
