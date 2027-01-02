@@ -177,8 +177,8 @@ export class Shokudo {
   /* ---------- 毎フレーム ---------- */
   step(dt) {
     const g = this.g, p = g.player; this.t += dt; if (this.dirty) this.hang(); if (g.hour * 1 !== this.h0) { this.h0 = g.hour; const H12 = g.hour % 12; this.h1.rotation.z = H12 / 12 * PI * 2; this.h2.rotation.z = g.hour % 1 * PI * 2; }
-    if (g.inside.eat > 0) { p.v = 0; p.h = PI; if (Math.random() < dt * 9) this.io.puff(p.x + (Math.random() - .5) * .1, 1.02, -1.84, { up: .5, r: .035, grow: .5, life: 1.1, c: '#f4f1ea' }); if ((g.inside.eat -= dt) <= 0) { g.inside.eat = 0; this.ate(); } }
-    if (Math.random() < dt * 5) this.io.puff(X + (Math.random() < .5 ? -3.1 : -1.9) + (Math.random() - .5) * .3, 1.5, D0 + .46, { up: .7, r: .09, grow: .9, life: 1.5, c: '#eef0ec' });
+    if (g.inside.eat > 0) { p.v = 0; p.h = PI; if (Math.random() < dt * 9) this.io.puff(p.x + (Math.random() - .5) * .1, 1.02, -1.84, { s: .25, up: .45, r: .02, grow: .09, life: 1.1, c: '#f4f1ea' }); if ((g.inside.eat -= dt) <= 0) { g.inside.eat = 0; this.ate(); } }
+    if (Math.random() < dt * 8) this.io.puff(X + (Math.random() < .5 ? -3.1 : -1.9) + (Math.random() - .5) * .3, 1.5, D0 + .46, { s: .3, up: .6, r: .03, grow: .12, life: 1.5, c: '#eef0ec' });
     const o = this.ob; if (o) { const a = p.x - X, want = p.z < .6 && p.z > -2 && a < 4 ? clamp(a, -3.6, 3) : this.t % 26 > 17 ? -2.4 : -.6, x = o.x - X, e = want - x, m = clamp(e, -dt * 1.3, dt * 1.3), go = Math.abs(e) > .12; if (go) { o.x += m; o.v = 1.3; o.ph += dt * 4.4; o.h += (Math.sign(e) * PI / 2 * .8 - o.h) * Math.min(1, dt * 8); } else { o.v = 0; const t = Math.hypot(p.x - o.x, p.z - o.z) < 5 ? Math.atan2(p.x - o.x, p.z - o.z) : 0; o.h += (clamp(t, -1.2, 1.2) - o.h) * Math.min(1, dt * 6); } o.pose = go ? '' : this.t % 9 > 6 ? 'talk' : 'stand'; }
     this.tv.material.color.setHSL(.55 + Math.sin(this.t * .7) * .12, .5, .55 + Math.sin(this.t * 5.1) * .05 + Math.sin(this.t * 2.3) * .06);
     // となりの席の話が聞こえる
