@@ -4,7 +4,7 @@ import { loop, START } from './inaka.js';
 import { OX } from './oldtown.js';
 import { CAST, SCENES, REELS, cu, two, ots, wide, GATE } from './scenes.js';
 import { mane } from './manes.js';
-const E = '#241c1a', DINER = [-138, 106], PIERS = [PIER.x, 362], QUAY = [258, 154], GAR = [141.6, 45], SHORE = [9, 312], NORTH = [36, -342], STREET = [83, 258], HQ = [150, -30], STAND = [-158, -718], PORT = [621, -49], TOP = [-1520, 12], BASE = [-712, 6], ROOM = { at: [0, 0], room: 0 }, s0 = loop[(START - 3 + loop.length) % loop.length], TEA = [s0.x - Math.cos(s0.h) * 8.5, s0.z + Math.sin(s0.h) * 8.5];
+const E = '#241c1a', DINER = [-138, 106], PIERS = [PIER.x, 362], QUAY = [258, 154], GAR = [141.6, 45], SHORE = [9, 312], NORTH = [36, -342], STREET = [83, 258], HQ = [150, -30], STAND = [-158, -718], PORT = [621, -49], TOP = [-1520, 12], BASE = [-712, 6], ROOM = { at: [0, 0], room: 30 }, s0 = loop[(START - 3 + loop.length) % loop.length], TEA = [s0.x - Math.cos(s0.h) * 8.5, s0.z + Math.sin(s0.h) * 8.5];
 Object.assign(CAST, {
   tatsu: { name: 'タツ', v: 180, look: { ch: 'tatsu', skin: '#e3b08a', hair: '#c96b3c', spike: '#c96b3c', top: '#23282b', sleeve: '#23282b', bot: '#2d5f9d', shoe: '#8f4a37', eye: E }, o: { face: 'smile' } }, ruka: { name: 'ルカ', v: 320, look: { ch: 'ruka', skin: '#c98f66', ...mane('ruka'), top: '#f4c430', sleeve: '#c98f66', bot: '#23282b', scarf: '#e2452c', shoe: '#f0ead8', eye: E } },
   sota: { name: 'ソウタ', v: 230, look: { ch: 'sota', skin: '#f2cfae', hair: '#3a2a20', top: '#e98fb0', sleeve: '#f2cfae', bot: '#2f3340', shoe: '#f0ead8', eye: E } }, yuki: { name: 'ユキ', v: 335, look: { ch: 'yuki', skin: '#f5d9bf', ...mane('yuki'), top: '#5fa8dc', sleeve: '#5fa8dc', hat: '#f0ead8', scarf: '#f4f1ea', bot: '#f0ead8', shoe: '#23282b', eye: E } } });
