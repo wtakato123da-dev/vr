@@ -66,7 +66,7 @@ const s2 = V(), CAP = 24;
 const TWOTONE = [['hood', 'iHood'], ['roof', 'iRoof'], ['lower', 'iLow'], ['stripe', 'iStr']], EXTRA = ['iHood', 'iRoof', 'iLow', 'iStr', 'iLamp'];
 const GEO = {}; export const shape = (k, hi = true) => GEO[k + hi] ||= carGeo(TYPES[k], hi); export const wheel = (hi = true) => GEO['w' + hi] ||= wheelGeo(hi);
 // 車を1台だけの置物として作る (景品の見本)
-export function model(k, color) { const t = TYPES[k], mat = gloss(), o = new T.Group(); mat.userData.paint.value.set(color || t.colors[0]); o.add(new T.Mesh(shape(k), mat)); if (t.wr) for (const x of [-1, 1]) for (const z of [-1, 1]) { const w = new T.Mesh(wheel(), mat); w.scale.set(t.two ? .13 : .32, t.wr, t.wr); w.rotation.y = x < 0 ? Math.PI : 0; w.position.set(x * (t.two ? .035 : t.W / 2 - .13), t.wr, z * t.axle); o.add(w); } return o; }
+export function model(k, color) { const t = TYPES[k], mat = gloss(), rm = gloss(), o = new T.Group(); mat.userData.paint.value.set(color || t.colors[0]); o.add(new T.Mesh(shape(k), mat)); if (t.wr) for (const x of [-1, 1]) for (const z of [-1, 1]) { const w = new T.Mesh(wheel(), rm); w.scale.set(t.two ? .13 : .32, t.wr, t.wr); w.rotation.y = x < 0 ? Math.PI : 0; w.position.set(x * (t.two ? .035 : t.W / 2 - .13), t.wr, z * t.axle); o.add(w); } return o; }
 export class Fleet {
   constructor(scene, low) {
     this.cars = []; this.sets = {}; this.near2 = this.reach = low ? 22 * 22 : 36 * 36; this.most = low ? 6 : 10; const mat = this.mat = gloss({ parts: 1 }), hull = this.hull = gloss({ parts: 1, roughness: .55 }); // hull: 遠くの簡単な形
@@ -96,7 +96,7 @@ export class Fleet {
       e.set(c.pitch, c.h, c.roll + c.lean); q.setFromEuler(e); m.compose(p3.set(c.x, c.y - low, c.z), q, c.flat ? SQ : s3); const rim = md?.rim || 0, hurt = c.hp < 45 ? .55 + c.hp / 100 : 1, on = c.hp > 0 && c.mode !== 'parked';
       if (!hid) { o.setMatrixAt(i, m); o.setColorAt(i, col.set(c.glint || c.col).multiplyScalar(hurt)); const A = o.geometry.attributes, sig = (md?.hood || '') + (md?.roof || '') + '/' + (md?.lower || '') + '/' + (md?.stripe || '') + '/' + (md?.hood ? 1 : 0) + hurt;
       if (o.old[i] !== sig) { o.old[i] = sig; for (const [k, a] of TWOTONE) { const v = md?.[k]; if (v) { col.set(v).multiplyScalar(hurt); A[a].setXYZ(i, col.r, col.g, col.b); } else A[a].setXYZ(i, -1, -1, -1); A[a].needsUpdate = true; } }
-      const v = c.vx * Math.sin(c.h) + c.vz * Math.cos(c.h); A.iLamp.setXYZ(i, on ? beam : 0, on && (c.ctl.hand || c.ctl.throttle < -.05 && v > .5 || c.stall > 0 && c.mode === 'traffic') ? 1 : 0, on && c.mode !== 'player' && Math.abs(c.steer) > .22 ? blink * Math.sign(c.steer) : 0); }
+      const v = c.vx * Math.sin(c.h) + c.vz * Math.cos(c.h); A.iLamp.setXYZ(i, on ? beam : 0, on && (c.ctl?.hand || c.ctl?.throttle < -.05 && v > .5 || c.stall > 0 && c.mode === 'traffic') ? 1 : 0, on && c.mode !== 'player' && Math.abs(c.steer) > .22 ? blink * Math.sign(c.steer) : 0); }
       if (t.wr && d2 < 12100) for (const zz of [1, -1]) for (const xx of [1, -1]) {
         const st = zz > 0 ? -c.steer * .5 : 0; e.set(xx < 0 ? -c.spin : c.spin, xx < 0 ? st + Math.PI : st, 0); q.setFromEuler(e); m2.compose(p3.set(xx * (t.two ? .035 : t.W / 2 - .13), t.wr + low, zz * t.axle), q, s2.set(t.two ? .13 : .32, t.wr, t.wr)).premultiply(m); const fw = far || d2 > 300, W = fw ? this.tyres : this.wheels, j = fw ? wf++ : w++; W.setColorAt(j, col.set(md?.rc || hook.rims?.[rim] || '#fff')); W.setMatrixAt(j, m2);
       }
