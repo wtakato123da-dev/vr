@@ -140,7 +140,7 @@ export class Fleet {
       if (t.wr) for (const zz of [1, -1]) for (const xx of t.two ? [0] : [1, -1]) {
         e.set(c.spin, zz > 0 ? -c.steer * .5 : 0, 0); q.setFromEuler(e); m2.compose(p3.set(xx * (t.W / 2 - .13), t.wr + wy, zz * t.axle), q, V(t.two ? .2 : .32, t.wr, t.wr)); this.wheels.setColorAt(w, col.set(c.mods?.rc || hook.rims?.[rim] || '#fff')); this.wheels.setMatrixAt(w++, m2.premultiply(m));
       }
-      if (!t.boat && c.mode !== 'parked' && c.hp > 0) { const on = c.y > -.5; this.glow.setMatrixAt(gl++, on ? m : ZERO); }
+      if (!t.boat && c.mode !== 'parked' && c.hp > 0) { const on = c.y > -.5 || roads.tun(c.x, c.z, c.y); this.glow.setMatrixAt(gl++, on ? m : ZERO); }
     }
     for (const k in this.sets) for (const o of this.sets[k]) { o.count = (n[k] ?? -1) + 1; o.visible = o.count > 0; o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true; }
     this.wheels.count = w; this.wheels.instanceMatrix.needsUpdate = true; if (this.wheels.instanceColor) this.wheels.instanceColor.needsUpdate = true; this.glow.count = gl; this.glow.instanceMatrix.needsUpdate = true;
@@ -171,7 +171,7 @@ export function stepCar(c, dt, g) {
   const ox = c.x, oz = c.z; c.x += c.vx * dt; c.z += c.vz * dt; const sp = Math.hypot(c.vx, c.vz) || 1, tip = t.L * .45;
   const ng = heightAt(c.x, c.z, c.y - under), tg = heightAt(c.x + c.vx / sp * tip, c.z + c.vz / sp * tip, c.y - under);
   if (ng - c.y > .75 || tg - c.y > 1.2) { c.x = ox; c.z = oz; g.crash?.(c, sp); c.vx *= -.3; c.vz *= -.3; }
-  const sd = shoreDist(c.x, c.z); if (c.z < -EDGE - 60 && c.x < 430 && c.z > -1240) { if (c.z < -1035 && Math.abs(c.x + 60) < 12) ; else { const k = 1.5 * dt; c.vx += (Math.max(0, -390 - c.x) - Math.max(0, c.x - 360)) * k; c.vz += (Math.max(0, -1120 - c.z)) * k; } } else if (sd > 150) { const k = (sd - 150) * 1.5 * dt; c.vx -= Math.sign(c.x) * k * (Math.abs(c.x) > EDGE ? 1 : 0); c.vz -= Math.sign(c.z) * k * (Math.abs(c.z) > EDGE ? 1 : 0); }
+  const sd = shoreDist(c.x, c.z); if (sd > 60 && roads.h && roads.h(c.x, c.z, c.y) !== null) ; /* 大環状線の上は、沖へ出てよい */ else if (c.z < -EDGE - 60 && c.x < 430 && c.z > -1240) { if (c.z < -1035 && Math.abs(c.x + 60) < 12) ; else { const k = 1.5 * dt; c.vx += (Math.max(0, -390 - c.x) - Math.max(0, c.x - 360)) * k; c.vz += (Math.max(0, -1120 - c.z)) * k; } } else if (sd > 150) { const k = (sd - 150) * 1.5 * dt; c.vx -= Math.sign(c.x) * k * (Math.abs(c.x) > EDGE ? 1 : 0); c.vz -= Math.sign(c.z) * k * (Math.abs(c.z) > EDGE ? 1 : 0); }
   // 上下
   const gr = heightAt(c.x, c.z, c.y - under), base = floating ? Math.max(gr, g.tide - .12 + Math.sin(g.time * 2 + c.x) * .06) : gr;
   if (c.air <= 0) { const dy = base - c.y; if (dy < -.32 || (c.vy > 2.2 && dy < .02)) c.air = .001; else { // 坂をのぼり続けた車だけが飛ぶ。縁石のような一段は、車輪が乗りこえて終わり
@@ -203,12 +203,10 @@ export function carPairs(cars, g) {
 /* ---------- 交通 (左側通行) ---------- */
 const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]], LANE = 3.3, IN = 10;
 const ok = (i, j) => i >= 0 && j >= 0 && i <= N && j <= N;
-// 高速道路の出口の坂が下りている道の区間。街の車は通らない
-export const shut = new Set(); const bar = (i, j, a, b) => shut.has(a > i || b > j ? `${i},${j},${a},${b}` : `${a},${b},${i},${j}`);
 export function placeTraffic(c, i, j, d, s) { c.i = i; c.j = j; c.d = d; c.s = s; c.v = 8; c.turn = null; c.cruise = 9 + Math.random() * 5; lanePos(c); c.y = 0; }
 function lanePos(c) { const [dx, dz] = DIRS[c.d]; c.x = line(c.i) + dx * c.s + dz * LANE; c.z = line(c.j) + dz * c.s - dx * LANE; c.h = Math.atan2(dx, dz); }
 export function randomLane(px, pz, r0, r1) {
-  for (let k = 0; k < 14; k++) { const i = Math.random() * (N + 1) | 0, j = Math.random() * (N + 1) | 0, d = Math.random() * 4 | 0; if (!ok(i + DIRS[d][0], j + DIRS[d][1]) || bar(i, j, i + DIRS[d][0], j + DIRS[d][1])) continue; const s = IN + Math.random() * (P - 26), x = line(i) + DIRS[d][0] * s, z = line(j) + DIRS[d][1] * s, D = Math.hypot(x - px, z - pz); if (D > r0 && D < r1) return { i, j, d, s, x, z }; } return null;
+  for (let k = 0; k < 14; k++) { const i = Math.random() * (N + 1) | 0, j = Math.random() * (N + 1) | 0, d = Math.random() * 4 | 0; if (!ok(i + DIRS[d][0], j + DIRS[d][1])) continue; const s = IN + Math.random() * (P - 26), x = line(i) + DIRS[d][0] * s, z = line(j) + DIRS[d][1] * s, D = Math.hypot(x - px, z - pz); if (D > r0 && D < r1) return { i, j, d, s, x, z }; } return null;
 }
 export function stepTraffic(c, dt, g) {
   c.stall = Math.max(0, c.stall - dt); const fx = Math.sin(c.h), fz = Math.cos(c.h); let want = c.turn ? 6 : c.cruise, blockedBy = null;
@@ -220,7 +218,7 @@ export function stepTraffic(c, dt, g) {
   const x0 = c.x, z0 = c.z;
   if (c.turn) { const t = c.turn; t.t = Math.min(1, t.t + c.v * dt / t.len); const a = 1 - t.t, b = t.t; c.x = a * a * t.p[0] + 2 * a * b * t.p[2] + b * b * t.p[4]; c.z = a * a * t.p[1] + 2 * a * b * t.p[3] + b * b * t.p[5]; const tx = a * (t.p[2] - t.p[0]) + b * (t.p[4] - t.p[2]), tz = a * (t.p[3] - t.p[1]) + b * (t.p[5] - t.p[3]); c.steer = clamp(-angDiff(Math.atan2(tx, tz), c.h) * 8, -1, 1); c.h = Math.atan2(tx, tz); if (t.t >= 1) { c.i = t.i; c.j = t.j; c.d = t.d; c.s = IN; c.turn = null; } }
   else { c.steer = 0; c.s += c.v * dt; lanePos(c); if (c.s >= P - IN) {
-    const opts = [0, 1, 3].map(k => (c.d + k) % 4).filter(d => ok(ni + DIRS[d][0], nj + DIRS[d][1]) && !bar(ni, nj, ni + DIRS[d][0], nj + DIRS[d][1])), d = opts.length ? pick(opts.concat(opts.filter(o => o === c.d))) : (c.d + 2) % 4, [ex, ez] = DIRS[d], X = line(ni), Z = line(nj);
+    const opts = [0, 1, 3].map(k => (c.d + k) % 4).filter(d => ok(ni + DIRS[d][0], nj + DIRS[d][1])), d = opts.length ? pick(opts.concat(opts.filter(o => o === c.d))) : (c.d + 2) % 4, [ex, ez] = DIRS[d], X = line(ni), Z = line(nj);
     const p = [c.x, c.z, 0, 0, X + ex * IN + ez * LANE, Z + ez * IN - ex * LANE]; if (d === c.d) { p[2] = (p[0] + p[4]) / 2; p[3] = (p[1] + p[5]) / 2; } else { p[2] = X + dz * LANE + ez * LANE; p[3] = Z - dx * LANE - ex * LANE; } c.turn = { p, t: 0, i: ni, j: nj, d, len: Math.hypot(p[4] - p[0], p[5] - p[1]) * 1.1 }; } }
   c.vx = (c.x - x0) / dt; c.vz = (c.z - z0) / dt; c.y = heightAt(c.x, c.z, 0); c.vf = c.v; c.spin += c.v * dt / c.type.wr;
 }
@@ -232,7 +230,7 @@ export function driveTo(c, tx, tz, dt, speed = 1, direct = 45) {
   const onRoad = Math.abs(c.x - line(node(c.x))) < 9 || Math.abs(c.z - line(node(c.z))) < 9, same = Math.min(Math.abs(tx - c.x), Math.abs(tz - c.z)) < 7;
   if (D > 14 && !(same && onRoad && D < 90) && D > (direct > 20 ? 16 : 14)) {
     const bi = node(tx), bj = node(tz); if (!c.wp) c.wp = [node(c.x + Math.sin(c.h) * 14), node(c.z + Math.cos(c.h) * 14)];
-    const [i, j] = c.wp; if (Math.hypot(line(i) - c.x, line(j) - c.z) < 13) { const di = bi - i, dj = bj - j; if (di || dj) { const w = Math.abs(di) >= Math.abs(dj), A = [i + Math.sign(di), j], B = [i, j + Math.sign(dj)], n = w ? A : B, m = w ? B : A; c.wp = !shut.size || !bar(i, j, ...n) ? n : (w ? dj : di) && !bar(i, j, ...m) ? m : w ? [i, j + (j < N ? 1 : -1)] : [i + (i < N ? 1 : -1), j]; } else c.wp = null; }
+    const [i, j] = c.wp; if (Math.hypot(line(i) - c.x, line(j) - c.z) < 13) { const di = bi - i, dj = bj - j; if (di || dj) c.wp = Math.abs(di) >= Math.abs(dj) ? [i + Math.sign(di), j] : [i, j + Math.sign(dj)]; else c.wp = null; }
     if (c.wp) { gx = line(c.wp[0]); gz = line(c.wp[1]); }
   } else c.wp = null;
   const a = angDiff(Math.atan2(gx - c.x, gz - c.z), c.h), u = c.ctl, gd = Math.hypot(gx - c.x, gz - c.z), vf = c.vf || 0; u.hand = 0;

@@ -1,152 +1,123 @@
-// 海上の湾岸環状線 (左側通行の2車線)、岸へ下りる4本の分岐、走る車
+// 湾岸大環状線の見た目: 路面、壁、橋脚、海底トンネル、出入口の島、標識、明かり、潮風PA。形は hwy.js、走る車と人は hwylife.js
 import * as T from '../vendor/three.module.min.js';
-import { roads, solids, addSolid, line as grid0, N as GN, P } from './world.js';
-import { shut } from './actors.js';
-const ZS = 410, H = 10, W = 7, RW = 4.5, LEN = 150; // 北は街の北端の道の上 (凪野の山と潮テレビをよける)
-const sm = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
-// コースター・大橋・沖の物を越えるために、そこだけ高くする
-const lift = (x, z) => 10 * Math.max(x > 300 ? sm((110 - Math.abs(z + 20)) / 70) : 0, z > 330 ? sm((110 - Math.abs(x + 232)) / 70) : 0);
-// 本線の道すじを点の列で作る (東→南→西→北の順に1周)
-const PTS = [];
-const line = (x0, z0, x1, z1) => { for (let i = 0, n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 2); i < n; i++) PTS.push([x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n]); };
-const arc = (x, z, a0) => { for (let i = 0; i < 80; i++) { const a = a0 + i / 80 * Math.PI / 2; PTS.push([x + Math.cos(a) * 100, z + Math.sin(a) * 100]); } };
-line(350, -188, 350, 310); arc(250, 310, 0); line(250, 410, -290, 410); arc(-290, 310, Math.PI / 2); line(-390, 310, -390, 0);
-for (let i = 0; i < 100; i++) PTS.push([-390 + 102 * sm(i / 100), -i * 1.8]); // 街の西端の道へ寄る
-line(-288, -180, -288, -188); arc(-188, -188, Math.PI); line(-188, -288, 250, -288); arc(250, -188, Math.PI * 1.5);
-const DIST = [0]; for (let i = 1; i <= PTS.length; i++) { const a = PTS[i - 1], b = PTS[i % PTS.length]; DIST.push(DIST[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
-const TOTAL = DIST[PTS.length];
-function at(d) {
-  d = ((d % TOTAL) + TOTAL) % TOTAL; let lo = 0, hi = PTS.length;
-  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (DIST[m] <= d) lo = m; else hi = m; }
-  const a = PTS[lo], b = PTS[(lo + 1) % PTS.length], L = DIST[lo + 1] - DIST[lo] || 1, t = (d - DIST[lo]) / L;
-  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, (b[0] - a[0]) / L, (b[1] - a[1]) / L];
+import { Builder, addSolid, canvas, tex, FONT, clamp, lerp, shoreDist } from './world.js';
+import { main, at, LEN, HW, LOW, HUBS, RING, ramps, rampIn, rampOut, rampY, links, LANE2, TUN, PA, setup, deckY } from './hwy.js';
+const PI = Math.PI, W1 = '#cdd0d2', W2 = '#b3b8bd', W3 = '#8f969d', TEAL = '#1f9aa3', RED = '#e2452c', wrap = s => ((s % LEN) + LEN) % LEN, hubD = s => { let m = 1e9, h = null; for (const H of HUBS) { const d = wrap(s - H.s + LEN / 2) - LEN / 2; if (Math.abs(d) < Math.abs(m)) { m = d; h = H; } } return [m, h]; };
+/* ---------- 路面の絵 ---------- */
+function asphalt(c, w, h, base = '#50545b', n = 2600) { c.fillStyle = base; c.fillRect(0, 0, w, h); for (let i = 0; i < n; i++) { const v = Math.random(); c.fillStyle = v < .5 ? 'rgba(20,22,26,.16)' : 'rgba(210,214,220,.09)'; c.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1 + Math.random() * 2); } }
+const LINE = '#eef0ec';
+// 本線: 左端が右の路肩、幅 19m、たて 20m。上半分はふつうの所、下半分は合流の所
+const mainTex = q => tex(canvas(1024 * q, 1024 * q, (c, W, H) => { asphalt(c, W, H); const X = m => (m + HW) / (HW * 2) * W, w = .17 / 19 * W, V = H / 2; for (const s of [1, -1]) for (const l of [2.65, 6.15]) for (const k of [-.8, .8]) { const x = X(s * (l + k)), g = c.createLinearGradient(x - W * .022, 0, x + W * .022, 0); g.addColorStop(0, 'rgba(26,28,32,0)'); g.addColorStop(.5, 'rgba(26,28,32,.2)'); g.addColorStop(1, 'rgba(26,28,32,0)'); c.fillStyle = g; c.fillRect(x - W * .022, 0, W * .044, H); }
+  for (const s of [1, -1]) for (const k of [0, 1]) { const y0 = k * V; c.fillStyle = 'rgba(200,204,208,.1)'; c.fillRect(X(s > 0 ? 7.9 : -HW), y0, 1.6 / 19 * W, V); c.fillStyle = LINE; c.fillRect(X(s * .9) - w / 2, y0, w, V); c.fillRect(X(s * 4.4) - w / 2, y0, w, V * .4); if (!k) c.fillRect(X(s * 7.9) - w / 2, y0, w, V); else for (let i = 0; i < 5; i++) c.fillRect(X(s * 7.9) - w, y0 + V * i / 5, w * 2, V / 10); } }));
+// 坂: 左端が外の壁ぎわ、幅 8m、たて 20m。上半分は車線がふえる所、下半分は一車線
+const rampTex = q => tex(canvas(512 * q, 1024 * q, (c, W, H) => { asphalt(c, W, H, '#555960', 1800); const w = .17 / 8 * W; c.fillStyle = LINE; c.fillRect(.8 / 8 * W, 0, w, H); c.fillRect(5.4 / 8 * W, H / 2, w, H / 2); for (let i = 0; i < 2; i++) { const y = H / 2 + (i + .5) * H / 4; c.strokeStyle = 'rgba(238,240,236,.55)'; c.lineWidth = w; c.beginPath(); c.moveTo(W * .28, y + 14 * q); c.lineTo(W * .395, y - 14 * q); c.lineTo(W * .51, y + 14 * q); c.stroke(); } }));
+// 円形の交差点: 左端が内、幅 14m、たて 20m。下半分は出入りの口
+const ringTex = q => tex(canvas(512 * q, 1024 * q, (c, W, H) => { asphalt(c, W, H, '#53575e', 2200); const w = .17 / 14 * W, V = H / 2; c.fillStyle = LINE; c.fillRect(.6 / 14 * W, 0, w, H); c.fillRect(13.2 / 14 * W, 0, w, V); for (let i = 0; i < 5; i++) c.fillRect(13.2 / 14 * W - w / 2, V + V * i / 5, w * 2, V / 10); for (const y of [0, V]) for (const k of [0, .5]) c.fillRect(W / 2 - w / 2, y + V * k, w, V * .2); }));
+const linkTex = q => tex(canvas(512 * q, 512 * q, (c, W, H) => { asphalt(c, W, H, '#585b60', 1600); const w = .16 / 9.2 * W; c.fillStyle = LINE; c.fillRect(.45 / 9.2 * W, 0, w, H); c.fillRect(W - .45 / 9.2 * W - w, 0, w, H); c.fillRect(W / 2 - w / 2, 0, w, H * .25); c.fillRect(W / 2 - w / 2, H * .5, w, H * .25); }));
+const lotTex = q => tex(canvas(256 * q, 256 * q, (c, W, H) => asphalt(c, W, H, '#5a5d62', 900)));
+const bayTex = q => tex(canvas(256 * q, 512 * q, (c, W, H) => { asphalt(c, W, H, '#5a5d62', 1100); const w = .14 / 2.8 * W; c.fillStyle = LINE; c.fillRect(0, 0, w / 2, H * .94); c.fillRect(W - w / 2, 0, w / 2, H * .94); c.fillRect(0, H * .03, W * .09, w); c.fillRect(W * .91, H * .03, W * .09, w); }));
+/* ---------- 標識: 一枚の絵に全部描く ---------- */
+const CELLS = 4, CW = 512, CH = 200, NAME = { east: '東の海', north: '北の岬', west: '西の沖', south: '潮風PA' }, TO = { east: '潮時シティ・鳶ノ島・黒鉄島', north: '砂潮ヶ原', west: '凪野・白嶺岳', south: '潮時シティ・潮風PA' }, next = (k, d, n = 1) => NAME[HUBS[(k + d * n + 8) % 4].id];
+const GREEN = '#0f7a50', BLUE = '#1b5fa8', list = [], sign = (key, draw) => list.push([key, draw]);
+const panel = (c, col) => { c.fillStyle = col; c.fillRect(0, 0, CW, CH); c.strokeStyle = '#fff'; c.lineWidth = 6; c.beginPath(); c.roundRect(9, 9, CW - 18, CH - 18, 16); c.stroke(); }, put = (c, t, x, y, s, w = 470, al = 'center') => { c.fillStyle = '#fff'; c.font = `${s}px ${FONT}`; c.textAlign = al; c.textBaseline = 'middle'; c.fillText(t, x, y, w); };
+const arrow = (c, x, y, a, s) => { c.save(); c.translate(x, y); c.rotate(a); c.scale(s, s); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(0, -34); c.lineTo(26, -4); c.lineTo(9, -4); c.lineTo(9, 32); c.lineTo(-9, 32); c.lineTo(-9, -4); c.lineTo(-26, -4); c.closePath(); c.fill(); c.restore(); };
+HUBS.forEach((H, k) => { const id = H.id; sign('pre' + k, c => { panel(c, GREEN); put(c, `${NAME[id]} 出口`, 256, 56, 46); put(c, TO[id], 256, 112, 32); put(c, '300m 先', 256, 160, 34); }); sign('ex' + k, c => { panel(c, GREEN); put(c, NAME[id], 300, 62, 54, 370); put(c, TO[id], 300, 124, 28, 380); put(c, '出口', 300, 164, 30); arrow(c, 58, 104, -PI / 4, 1.5); });
+  for (const d of [1, -1]) { sign(`go${k}${d}`, c => { panel(c, GREEN); put(c, `${next(k, d)}・${next(k, d, 2)}`, 256, 62, 44, 450); put(c, `湾岸大環状線 ${d > 0 ? '内回り' : '外回り'}`, 256, 116, 30); arrow(c, 170, 160, PI, .8); arrow(c, 342, 160, PI, .8); }); sign(`on${k}${d}`, c => { panel(c, GREEN); put(c, `大環状線 ${d > 0 ? '内回り' : '外回り'}`, 292, 62, 42, 390); put(c, `${next(k, d)}・${next(k, d, 2)} 方面`, 292, 124, 32, 390); arrow(c, 56, 102, -PI / 5, 1.3); }); } });
+sign('nose', c => { c.fillStyle = '#f2b632'; c.fillRect(0, 0, CW, CH); c.fillStyle = '#17191d'; c.beginPath(); for (let i = -2; i < 9; i++) { c.moveTo(i * 80, CH); c.lineTo(i * 80 + 40, CH); c.lineTo(i * 80 + 40 + 90, 0); c.lineTo(i * 80 + 90, 0); } c.fill(); panel(Object.assign(c, {}), GREEN); put(c, '出口', 256, 104, 110); });
+const DEST = ['潮時シティ', '鳶ノ島', '黒鉄島', '砂潮ヶ原', '凪野', '白嶺岳']; for (const n of DEST) sign('to' + n, c => { panel(c, BLUE); put(c, n, 300, 104, 66, 360); arrow(c, 62, 100, -PI / 6, 1.5); });
+sign('in', c => { panel(c, GREEN); put(c, '湾岸大環状線', 256, 70, 56); put(c, '入口', 256, 146, 50); }); sign('tun', c => { c.fillStyle = '#20282e'; c.fillRect(0, 0, CW, CH); put(c, '潮風海底トンネル', 256, 104, 56); });
+sign('pa', c => { c.fillStyle = '#f7f3e8'; c.fillRect(0, 0, CW, CH); c.fillStyle = TEAL; c.fillRect(0, CH - 26, CW, 26); c.beginPath(); c.arc(98, 88, 60, 0, 7); c.fill(); put(c, 'P', 98, 94, 92); c.fillStyle = '#17323a'; c.font = `92px ${FONT}`; c.fillText('潮風PA', 330, 92, 320); });
+const shopS = (k, t, s, bg, fg = '#fff') => sign(k, c => { c.fillStyle = bg; c.fillRect(0, 0, CW, CH); c.fillStyle = fg; c.globalAlpha = .9; c.fillRect(20, 20, CW - 40, 4); c.fillRect(20, CH - 24, CW - 40, 4); c.globalAlpha = 1; c.font = `84px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, 256, 84, 450); c.font = `34px ${FONT}`; c.fillText(s, 256, 150, 440); });
+shopS('s1', '浜焼き 潮風', '貝・いか・焼きおにぎり', '#c8452c'); shopS('s2', '海の駅みやげ', '塩むすび・干物・旗', '#23506a'); shopS('s3', 'ピット潮風', '修理と改造', '#2a2d33', '#ffd23f'); shopS('s4', 'お手洗い', '24時間', '#e8e4d8', '#23506a'); shopS('s5', '環状一番勝負', 'レース受付中', '#17191d', '#ff6a3a');
+const atlas = q => { const rows = Math.ceil(list.length / CELLS), t = tex(canvas(CELLS * CW * q, rows * CH * q, c => { c.scale(q, q); list.forEach(([, f], i) => { c.save(); c.translate(i % CELLS * CW, Math.floor(i / CELLS) * CH); c.beginPath(); c.rect(0, 0, CW, CH); c.clip(); f(c); c.restore(); }); }), false); return [t, k => { const i = list.findIndex(q => q[0] === k), x = i % CELLS / CELLS, y = 1 - (Math.floor(i / CELLS) + 1) / rows, e = .002; return [x + e, y + e, x + 1 / CELLS - e, y + e, x + 1 / CELLS - e, y + 1 / rows - e, x + e, y + 1 / rows - e]; }]; };
+/* ---------- 組み立て ---------- */
+export function buildExpressway(scene, low) {
+  setup(); const q = low ? .5 : 1, all = new T.Group(), R = { main: new Builder(), ramp: new Builder(), ring: new Builder(), link: new Builder(), lot: new Builder(), bay: new Builder() }, S = new Builder(), B = new Builder(), TN = new Builder(), TR = new Builder(), GN = new Builder(), GT = new Builder(), pools = [], QA = {}, QB = {}, QC = {}; const [signT, uvOf] = atlas(low ? .5 : .8);
+  const pt = (o, l, y) => [o.x + Math.cos(o.h) * l, y, o.z - Math.sin(o.h) * l], band = (D, a, b, l0, y0, l1, y1, c, l2 = l0, l3 = l1, z0 = y0, z1 = y1) => D.quad(pt(a, l0, a.y + y0), pt(b, l2, b.y + z0), pt(b, l3, b.y + z1), pt(a, l1, a.y + y1), c);
+  const solid = (x, z, r, y0, y1) => addSolid(x - r, z - r, x + r, z + r, y0, y1);
+  // 看板: 中心、向き (見る人が進む向き)、大きさ
+  const board = (k, x, y, z, h, w, hh, back = 1) => { const c = Math.cos(h), s = Math.sin(h), P = (l, v, d = 0) => [x + c * l - s * d, y + v, z - s * l - c * d]; S.quad(P(w / 2, -hh / 2, .02), P(-w / 2, -hh / 2, .02), P(-w / 2, hh / 2, .02), P(w / 2, hh / 2, .02), '#fff', uvOf(k)); if (back) B.quad(P(-w / 2, -hh / 2, -.04), P(w / 2, -hh / 2, -.04), P(w / 2, hh / 2, -.04), P(-w / 2, hh / 2, -.04), '#8f979c'); };
+  const post = (x, y0, y1, z, r = .12, c = '#8f979c') => B.box(x - r, y0, z - r, x + r, y1, z + r, c, 0, 'fbrl');
+  // --- 本線
+  const K = Math.round(LEN / 20) * 4, DS = LEN / K, tunZ = o => Math.abs(o.x - TUN.x) < 6 && Math.abs(o.z) < TUN.z1 ? Math.abs(o.z) : 1e9, bridge = o => Math.abs(o.x - 405) < 30 && Math.abs(o.z) < 12 || Math.abs(o.x + 60) < 12 && o.z < -1200 && o.z > -1260;
+  for (let k = 0; k < K; k++) { const s0 = k * DS, a = at(s0, 0, QA), b = at(s0 + DS, 0, QB), m = s0 + DS / 2, d = Math.abs(hubD(m)[0]), merge = d > 172 && d < 228, zone = d < 236, v = (k % 4) / 8 + (merge ? 0 : .5), z = tunZ(a), roof = z < TUN.roof, cut = !roof && z < TUN.z1;
+    (roof ? TR : R.main).quad(pt(a, -HW, a.y), pt(b, -HW, b.y), pt(b, HW, b.y), pt(a, HW, a.y), '#fff', [0, v, 0, v + .125, 1, v + .125, 1, v]);
+    // 中央分離帯
+    const D = roof ? TN : B, mc = roof ? '#a39c8a' : W1; for (const e of [1, -1]) { band(D, a, b, e * .3, 0, e * .16, .8, mc); } band(D, a, b, -.16, .8, .16, .8, roof ? '#b5ad98' : '#dfe1e0');
+    if (roof) { const h = TUN.H; for (const e of [1, -1]) { band(D, a, b, e * (HW + .1), 0, e * (HW + .4), .95, '#8d8674'); band(D, a, b, e * (HW + .4), .95, e * (HW + .4), 3.1, '#d8cfb6'); band(D, a, b, e * (HW + .4), 3.1, e * (HW + .1), h, '#8b8574'); band(GT, a, b, e * (HW - .9), h - .12, e * (HW - 1.5), h - .12, k % 2 ? '#fff0c8' : '#e9cf96'); band(D, a, b, e * (HW + .36), 1.55, e * (HW + .36), 1.75, TEAL); if (k % 12 === 3) band(GT, a, b, e * (HW + .34), 2.1, e * (HW + .34), 2.5, '#58e08a', e * (HW + .34), e * (HW + .34)); } band(D, a, b, HW + .1, h, -HW - .1, h, '#5b5a55'); if (k % 16 === 8) for (const e of [1, -1]) { const g = new T.CylinderGeometry(.55, .55, 3.4, 10).rotateX(PI / 2); D.geo(g, '#6f747a', a.x + e * 2.4, a.y + h - .8, a.z); } continue; }
+    if (cut) { for (const e of [1, -1]) { const l = e * (HW + .1), top = Math.max(TUN.top, 0); B.quad(pt(a, l, a.y), pt(b, l, b.y), pt(b, l + e * .25, Math.max(b.y + .85, top)), pt(a, l + e * .25, Math.max(a.y + .85, top)), W2); if (a.y > top - .85) band(B, a, b, l + e * .25, .85, l + e * .5, .85, W1); else band(B, a, b, l + e * .25, top + .5 - a.y, l + e * .25, top - a.y, W1, l + e * .25, l + e * .25, top + .5 - b.y, top - b.y); } continue; }
+    // 壁と桁
+    for (const e of [1, -1]) { const w0 = e * HW, w1 = e * (HW + .32); if (d < 169) { band(B, a, b, w0, 0, w0 + e * .06, .85, W1); band(B, a, b, w0 + e * .06, .85, w1, .85, '#e1e3e2'); band(B, a, b, w1, .85, w1, -.35, W2); band(B, a, b, w1, -.35, w1, -1, TEAL); } else if (!zone) { band(B, a, b, w0, 0, w0 + e * .06, .85, W1); band(B, a, b, w0 + e * .06, .85, w1, .85, '#e1e3e2'); band(B, a, b, w1, .85, w1, -.35, W2); band(B, a, b, w1, -.35, w1, -1, TEAL); } band(B, a, b, w1, -1, e * 5.6, -1.75, W3); } band(B, a, b, 5.6, -1.75, -5.6, -1.75, '#7c838a');
+    if (k % 3 === 0) for (const e of [1, -1]) { if (d < 169 || !zone) { const o = pt(a, e * (HW - .01), a.y + .62); GT.box(o[0] - .07, o[1], o[2] - .07, o[0] + .07, o[1] + .12, o[2] + .07, '#ffb347'); } }
+    // 道路灯 (中央に立ち、両がわへ腕)
+    if (k % 8 === 4 && !bridge(a) && !(d < 34 && 0)) { const c = Math.cos(a.h), s = Math.sin(a.h), L = (l, y, r, y1, l1 = l) => B.box(Math.min(a.x + c * l, a.x + c * l1) - r, y, Math.min(a.z - s * l, a.z - s * l1) - r, Math.max(a.x + c * l, a.x + c * l1) + r, y1, Math.max(a.z - s * l, a.z - s * l1) + r, '#98a1a6'); L(0, a.y + .7, .11, a.y + 8.6); for (const e of [1, -1]) { const g = new T.BoxGeometry(2.6, .1, .12).rotateY(a.h); B.geo(g, '#98a1a6', a.x + c * e * 1.3, a.y + 8.6, a.z - s * e * 1.3); const h = new T.BoxGeometry(1.1, .12, .4).rotateY(a.h); GN.geo(h, '#ffe9c0', a.x + c * e * 2.5, a.y + 8.5, a.z - s * e * 2.5); pools.push([a.x + c * e * 4.6, a.y + .05, a.z - s * e * 4.6, a.h, Math.atan(main[a.i].g), 17]); } } }
+  // 橋脚: 島の中心から 45m、そのあと 42m ごと
+  for (let s = 0; s < LEN; s += 3) { const [d] = hubD(s), e = Math.abs(d); let on = false; for (const t of [11, 46]) if (e >= t - 1.5 && e < t + 1.5) on = true; if (e > 50) { const r = (e - 46) % 42; if (r < 3 && e > 60) on = true; } if (!on) continue; const a = at(s, 0, QC); if (a.y < 2.6 || tunZ(a) < 1e8 || bridge(a)) continue; const g = new T.BoxGeometry(3.4, 1, 2.2).rotateY(a.h), y0 = e < 30 ? LOW : -8.5; g.scale(1, a.y - 1.7 - y0, 1); B.geo(g, W3, a.x, (a.y - 1.7 + y0) / 2, a.z); B.geo(new T.BoxGeometry(12, 1.1, 2.6).rotateY(a.h), W2, a.x, a.y - 2.2, a.z); if (e >= 30) B.geo(new T.BoxGeometry(5.6, 2, 4.4).rotateY(a.h), W3, a.x, -5.4, a.z); solid(a.x, a.z, 1.7, -9, a.y - 1.9); }
+  // --- 坂
+  for (const r of ramps) { const H = r.hub, n = 44, D0 = 236, d0 = 25, ds = (D0 - d0) / n, f = r.side, P = d => { const o = at(H.s + r.e * d, 0, {}); o.y = rampY(d, o.y) - (d < 31 ? .02 : 0); return o; };
+    for (let k = 0; k < n; k++) { const d1 = d0 + k * ds, d2 = d1 + ds, a = P(d1), b = P(d2), i1 = rampIn(d1), i2 = rampIn(d2), o1 = rampOut(d1), o2 = rampOut(d2), v = ((r.off ? n - k : k) % 4) / 8 + (d1 > 171 ? .5 : 0), dv = r.off ? -.125 : .125, v0 = r.off ? v + (v % .5 === 0 ? 0 : 0) : v; const va = r.off ? (((n - k) % 4) || 4) / 8 + (d1 > 171 ? .5 : 0) : v0;
+      R.ramp.quad(pt(a, f * i1, a.y), pt(b, f * i2, b.y), pt(b, f * o2, b.y), pt(a, f * o1, a.y), '#fff', [(o1 - i1) / 8, va, (o2 - i2) / 8, va + dv, 0, va + dv, 0, va]);
+      const inR = d2 < 29; if (!inR) { const w = (l, m, g) => { band(B, a, b, f * l, 0, f * (l + g * .06), .85, W1, f * m, f * (m + g * .06)); band(B, a, b, f * (l + g * .06), .85, f * (l + g * .3), .85, '#e1e3e2', f * (m + g * .06), f * (m + g * .3)); band(B, a, b, f * (l + g * .3), .85, f * (l + g * .3), -.3, W2, f * (m + g * .3), f * (m + g * .3)); band(B, a, b, f * (l + g * .3), -.3, f * (l + g * .3), -.9, TEAL, f * (m + g * .3), f * (m + g * .3)); }; w(o1, o2, 1); if (d2 < 171) w(i1, i2, -1); band(B, a, b, f * (i1 - (d1 < 171 ? .3 : 0)), -.9, f * (o1 + .3), -.9, '#7c838a', f * (i2 - (d2 < 171 ? .3 : 0)), f * (o2 + .3)); } }
+    for (const d of [62, 98, 134]) { const o = P(d), m = f * (rampIn(d) + rampOut(d)) / 2, c = pt(o, m, 0); if (o.y < 2.6) continue; B.geo(new T.CylinderGeometry(.95, .95, o.y + 7.6, 10), W3, c[0], (o.y - .9 - 8.5) / 2, c[2]); B.geo(new T.BoxGeometry(6, .7, 1.7).rotateY(o.h), W2, c[0], o.y - 1.2, c[2]); solid(c[0], c[2], .9, -9, o.y - 1); }
+    { const o = P(171), c = pt(o, f * 10.1, o.y); B.geo(new T.CylinderGeometry(.5, .5, 1.1, 12), '#f2b632', c[0], c[1] + .55, c[2]); B.geo(new T.CylinderGeometry(.52, .52, .28, 12), '#17191d', c[0], c[1] + .6, c[2]); if (r.off) { post(c[0], c[1], c[1] + 4, c[2], .08); board('nose', c[0], c[1] + 3.5, c[2], o.h + (r.side > 0 ? 0 : PI), 2.9, 1.15); } }
+    if (!r.off) { const o = P(37), c = pt(o, f * (rampOut(37) + .9), LOW); post(c[0], LOW - .5, LOW + 3.9, c[2]); board(`on${H.k}${r.side}`, c[0], LOW + 3.3, c[2], o.h + (r.side > 0 ? 0 : PI), 4, 1.56); } }
+  // --- 案内の門
+  for (const H of HUBS) for (const f of [1, -1]) for (const [d, one] of [[300, 1], [181, 0]]) { const o = at(H.s - f * d, 0, {}), l1 = one ? HW + .9 : rampOut(d) + .9, h = o.h + (f > 0 ? 0 : PI), c = l => pt(o, f * l, o.y); for (const l of [0, l1]) { const p = c(l); post(p[0], p[1] - .9, p[1] + 6.9, p[2], .17); } for (const y of [5.9, 6.8]) { const m = c(l1 / 2); B.geo(new T.BoxGeometry(l1, .16, .16).rotateY(o.h), '#8f979c', m[0], m[1] + y, m[2]); } if (one) { const p = c(5); board('pre' + H.k, p[0], p[1] + 6.4, p[2], h, 6.6, 2.58); } else { const p = c(4.2), e = c(11.2); board(`go${H.k}${f}`, p[0], p[1] + 6.4, p[2], h, 6, 2.34); board('ex' + H.k, e[0], e[1] + 6.4, e[2], h, 6, 2.34); } }
+  // --- 円形の交差点の島
+  const grassC = ['#7ea35a', '#86ab61', '#759a52'], edge = (x0, z0, x1, z1, nx, nz, wall, mx = nx, mz = nz) => { const P = (x, z, d, y) => x === x0 && z === z0 ? [x + nx * d, y, z + nz * d] : [x + mx * d, y, z + mz * d]; if (wall) { B.quad(P(x0, z0, 0, LOW), P(x1, z1, 0, LOW), P(x1, z1, .05, LOW + .85), P(x0, z0, .05, LOW + .85), W1); B.quad(P(x0, z0, .05, LOW + .85), P(x1, z1, .05, LOW + .85), P(x1, z1, .35, LOW + .85), P(x0, z0, .35, LOW + .85), '#e1e3e2'); B.quad(P(x0, z0, .35, LOW + .85), P(x1, z1, .35, LOW + .85), P(x1, z1, .35, LOW - .1), P(x0, z0, .35, LOW - .1), W2); } B.quad(P(x0, z0, 0, LOW - .03), P(x1, z1, 0, LOW - .03), P(x1, z1, 1.2, LOW - .05), P(x0, z0, 1.2, LOW - .05), W2); B.quad(P(x0, z0, 1.2, LOW - .05), P(x1, z1, 1.2, LOW - .05), P(x1, z1, 8, -5.4), P(x0, z0, 8, -5.4), '#8a8f90'); };
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, block = (x, y, z) => B.geo(new T.BoxGeometry(1.5, 1.1, 1.3).rotateY(rnd() * 3).rotateX(rnd() * .8 - .4), rnd() < .5 ? '#a3a8a8' : '#949a9b', x, y, z), bush = (x, y, z, r, c) => B.geo(new T.IcosahedronGeometry(r, 1).scale(1, .8, 1), c || ['#4f7f45', '#5d8f4c', '#477a4a'][rnd() * 3 | 0], x, y + r * .5, z), tree = (x, y, z, k = 1) => { B.geo(new T.CylinderGeometry(.14 * k, .2 * k, 2.4 * k, 6), '#7a6248', x, y + 1.2 * k, z); B.geo(new T.IcosahedronGeometry(1.5 * k, 1).scale(1, .9, 1), ['#4f7f45', '#5d8f4c', '#477a4a'][rnd() * 3 | 0], x, y + 3.1 * k, z); };
+  const inPA = (x, z) => x > PA.x0 && x < PA.x1 && z > PA.z0 && z < PA.z1;
+  for (const H of HUBS) { const n = 32, V = (a, r, y) => [H.x + Math.sin(a) * r, y, H.z + Math.cos(a) * r]; for (let k = 0; k < n; k++) { const a = k / n * PI * 2, b = (k + 1) / n * PI * 2, m = (a + b) / 2, ox = H.x + Math.sin(m) * (RING.R + .5), oz = H.z + Math.cos(m) * (RING.R + .5), pa = inPA(ox, oz), gap = e => deckY(H.x + Math.sin(e) * (RING.R + .5), H.z + Math.cos(e) * (RING.R + .5), LOW + .1) !== null, open = gap(m) || gap(a * .8 + b * .2) || gap(a * .2 + b * .8), v = (k % 4) / 8 + (open || pa ? 0 : .5);
+      R.ring.quad(V(a, RING.r, LOW), V(a, RING.R, LOW), V(b, RING.R, LOW), V(b, RING.r, LOW), '#fff', [0, v, 1, v, 1, v + .125, 0, v + .125]);
+      for (let j = 0; j < 4; j++) { const p = lerp(a, b, j / 4), u = lerp(a, b, (j + 1) / 4), c = (p + u) / 2; if (!inPA(H.x + Math.sin(c) * (RING.R + 1), H.z + Math.cos(c) * (RING.R + 1))) edge(...[0, 2].map(i => V(p, RING.R, 0)[i]), ...[0, 2].map(i => V(u, RING.R, 0)[i]), Math.sin(p), Math.cos(p), !gap(c), Math.sin(u), Math.cos(u)); }
+      B.quad(V(a, RING.r, LOW), V(b, RING.r, LOW), V(b, RING.r, LOW + .22), V(a, RING.r, LOW + .22), k % 2 ? '#f4f1e4' : RED); B.quad(V(a, RING.r, LOW + .22), V(b, RING.r, LOW + .22), V(b, RING.r - .5, LOW + .22), V(a, RING.r - .5, LOW + .22), W1); B.quad(V(a, RING.r - .5, LOW + .21), V(b, RING.r - .5, LOW + .21), V(b, .01, LOW + .2), V(a, .01, LOW + .2), grassC[k % 3]); if (!pa && !open && k % 1 === 0) for (let j = 0; j < 2; j++) { const u = m + (rnd() - .5) * .16, r = RING.R + 3 + rnd() * 4.5; block(H.x + Math.sin(u) * r, LOW - (r - RING.R - 1.2) + .2, H.z + Math.cos(u) * r); } }
+    for (let k = 0; k < 26; k++) { const a = rnd() * 7, r = 4 + rnd() * 10, x = H.x + Math.sin(a) * r, z = H.z + Math.cos(a) * r; bush(x, LOW + .1, z, .5 + rnd() * .7, k % 5 === 0 ? ['#d8688a', '#e8c04a', '#f0ead8'][k % 3] : 0); }
+    for (let k = 0; k < 8; k++) { const a = H.h + PI / 8 + k * PI / 4, x = H.x + Math.sin(a) * (RING.r - 1.2), z = H.z + Math.cos(a) * (RING.r - 1.2); post(x, LOW, LOW + 4.3, z, .08); GN.box(x - .28, LOW + 4.3, z - .28, x + .28, LOW + 4.55, z + .28, '#ffe9c0'); pools.push([x + Math.sin(a) * 4, LOW + .05, z + Math.cos(a) * 4, a, 0, 13]); } }
+  // --- 陸へ渡る道
+  const skirt = { 潮時シティ: '#cdb98d', 鳶ノ島: '#a9b583', 黒鉄島: '#b0a684', 砂潮ヶ原: '#dcbd84', 凪野: '#8faa66', 白嶺岳: '#e9f0f7' };
+  for (const r of links) { const p = r.pts, H = r.hub, n = p.length, inR = o => Math.hypot(o.x - H.x, o.z - H.z); let v = 0; for (let i = 0; i < n - 1; i += 2) { const a0 = p[i], b0 = p[Math.min(n - 1, i + 2)], ra = inR(a0), rb = inR(b0), L = Math.hypot(b0.x - a0.x, b0.z - a0.z), dv = L / 20; if (rb < RING.R - 1.5) { v += dv; continue; } const a = { ...a0, y: a0.y - (ra < RING.R ? .02 : 0) }, b = b0; R.link.quad(pt(a, -LANE2, a.y), pt(b, -LANE2, b.y), pt(b, LANE2, b.y), pt(a, LANE2, a.y), '#fff', [0, v, 0, v + dv, 1, v + dv, 1, v]); v += dv; if (ra < RING.R - .4) continue;
+      for (const e of [1, -1]) { const w0 = e * LANE2, w1 = e * (LANE2 + .3); if (!a0.open) { band(B, a, b, w0, 0, w0 + e * .05, .85, W1); band(B, a, b, w0 + e * .05, .85, w1, .85, '#e1e3e2'); band(B, a, b, w1, .85, w1, -.3, W2); band(B, a, b, w1, -.3, w1, -.9, TEAL); if (shoreDist(a.x, a.z) <= 0) band(B, a, b, w1, -.9, w1, a0.g - a.y - 1.5, W3, w1, w1, -.9, b0.g - b.y - 1.5); } else band(B, a, b, w0, -.005, e * (LANE2 + 2), a0.g - a.y - .5, skirt[r.n], w0, e * (LANE2 + 2), -.005, b0.g - b.y - .5); } if (!a0.open) band(B, a, b, LANE2 + .3, -.9, -LANE2 - .3, -.9, '#7c838a'); if (i % 10 === 4 && !a0.open && shoreDist(a.x, a.z) > 4) { B.geo(new T.BoxGeometry(6, a.y + 7.6, 1.4).rotateY(a.h), W3, a.x, (a.y - .9 - 8.5) / 2, a.z); solid(a.x, a.z, .9, -9, a.y - 1); } if (i % 14 === 6) { const e = i % 28 === 6 ? 1 : -1, c = pt(a, e * (LANE2 + .5), a.y); post(c[0], a.y - .6, a.y + 5.6, c[2], .08); const g = pt(a, e * (LANE2 - .5), a.y); B.geo(new T.BoxGeometry(1.2, .08, .08).rotateY(a.h), '#98a1a6', (c[0] + g[0]) / 2, a.y + 5.6, (c[2] + g[2]) / 2); GN.box(g[0] - .3, a.y + 5.45, g[2] - .3, g[0] + .3, a.y + 5.57, g[2] + .3, '#ffe9c0'); pools.push([a.x, a.y + .06, a.z, a.h, 0, 13]); } }
+    const s = p.find(o => inR(o) > RING.R + 2.5), t = p[n - 5], c = pt(s, -LANE2 - .9, LOW), d = pt(t, -LANE2 - 1, t.y); post(c[0], LOW - 3, LOW + 3.5, c[2]); board('to' + r.n, c[0], LOW + 2.9, c[2], s.h, 3.7, 1.45); post(d[0], t.y - .5, t.y + 3.6, d[2]); board('in', d[0], t.y + 3, d[2], t.h + PI, 3.9, 1.52); addSolid(d[0] - .15, d[2] - .15, d[0] + .15, d[2] + .15, -1, t.y + 3.6); }
+  // --- 海底トンネルの人工の島「風見の島」
+  for (const f of [1, -1]) { const X = TUN.x, t = TUN.top, w = TUN.w + .25, Z = TUN.wide, g = '#86a860', quadY = (x0, z0, x1, z1, c) => B.flat(x0, Math.min(z0, z1), x1, Math.max(z0, z1), t, c); for (let z = TUN.z0; z < TUN.z1 - 1; z += 12) { const a = f * z, b = f * Math.min(TUN.z1, z + 12), c = grassC[(z / 12 | 0) % 3]; quadY(X + w, a, X + Z, b, c); quadY(X - Z, a, X - w, b, c); if (z + 12 <= TUN.roof) quadY(X - w, a, X + w, b, c); else if (z < TUN.roof) quadY(X - w, a, X + w, f * TUN.roof, c); }
+    const P = (x, y, z) => [x, y, z * f], sl = '#8a8f90', z0 = TUN.z0, z1 = TUN.z1; for (const e of [1, -1]) B.quad(P(X + e * Z, t, z0), P(X + e * Z, t, z1), P(X + e * (Z + 9), -5.6, z1 + 6), P(X + e * (Z + 9), -5.6, z0 - 6), sl); B.quad(P(X - Z, t, z0), P(X + Z, t, z0), P(X + Z + 9, -5.6, z0 - 6), P(X - Z - 9, -5.6, z0 - 6), sl); for (const e of [1, -1]) B.quad(P(X + e * w, t, z1), P(X + e * Z, t, z1), P(X + e * (Z + 9), -5.6, z1 + 6), P(X + e * w, -5.6, z1 + 6), sl); B.quad(P(X - w, LOW - .7, z1), P(X + w, LOW - .7, z1), P(X + w, -5.6, z1 + 6), P(X - w, -5.6, z1 + 6), sl);
+    // 入口の門
+    const ry = at(main[0].i, 0, {}), zr = TUN.roof, yr = deckY(X, f * zr, -3) ?? -3.6; B.box(X - w - 2, yr + TUN.H, f > 0 ? zr : -zr - 1.4, X + w + 2, t + 2.2, f > 0 ? zr + 1.4 : -zr, '#dfe1e0'); B.box(X - w - 2, t + 2.2, f > 0 ? zr - .3 : -zr - 1.7, X + w + 2, t + 2.6, f > 0 ? zr + 1.7 : -zr + .3, TEAL); for (const e of [1, -1]) { B.box(X + e * (w + 1) - 1, t - .2, f > 0 ? zr : -zr - 1.4, X + e * (w + 1) + 1, t + 2.2, f > 0 ? zr + 1.4 : -zr, '#dfe1e0'); } board('tun', X, t + 1, f * (zr + 1.44), f > 0 ? PI : 0, 9, 1.5, 0); addSolid(X - w - 2, f > 0 ? zr : -zr - 1.4, X + w + 2, f > 0 ? zr + 1.4 : -zr, t - 1.9, t + 2.6);
+    // 風の塔 (換気塔)
+    const tz = f * 150; for (const [dx, h, c] of [[-6, 27, '#f4f2ea'], [6, 21, '#f4f2ea']]) { const n = 10; for (let i = 0; i < n; i++) { const y0 = t + h * i / n, y1 = t + h * (i + 1) / n, r = k => 4.2 - 1.6 * Math.sin(k * 2.2) - k * .8, a = r(i / n), b = r((i + 1) / n); B.geo(new T.CylinderGeometry(b, a, y1 - y0, 14, 1, true).scale(1, 1, .62), i % 2 ? c : '#e6e4dc', X + dx, (y0 + y1) / 2, tz); } B.geo(new T.CylinderGeometry(2.1, 2.1, .3, 14).scale(1, 1, .62), TEAL, X + dx, t + h, tz); GN.geo(new T.CylinderGeometry(2.16, 2.16, .24, 14).scale(1, 1, .62), '#7df0e2', X + dx, t + h - .6, tz); addSolid(X + dx - 3.4, tz - 2, X + dx + 3.4, tz + 2, t - 1, t + h); }
+    for (let k = 0; k < 26; k++) { const z = 92 + rnd() * 200, e = rnd() < .5 ? 1 : -1, x = X + e * (w + 3 + rnd() * (Z - w - 6)); if (Math.abs(z - 150) < 7 && Math.abs(x - X) < 13) continue; k % 3 ? bush(x, t, z * f, .6 + rnd() * .9) : tree(x, t, z * f, .9 + rnd() * .5); } for (let k = 0; k < 70; k++) { const e = rnd() < .5 ? 1 : -1, z = z0 + rnd() * (z1 - z0), r = rnd() * 6.5 + 1; block(X + e * (Z + r), t - r * .9 + .2, z * f); } for (let k = 0; k < 22; k++) { const r = rnd() * 5 + .5; block(X + (rnd() - .5) * Z * 2, t - r * 1.3 + .2, (z0 - r) * f); } }
+  // --- 潮風PA
+  pa({ B, GN, GT, R, S, board, post, edge, block, tree, bush, rnd, pools, pt });
+  // --- 仕上げ
+  const lam = (map, o) => new T.MeshLambertMaterial({ map, ...o }), M = { main: lam(mainTex(q)), ramp: lam(rampTex(q)), ring: lam(ringTex(q)), link: lam(linkTex(q)), lot: lam(lotTex(q)), bay: lam(bayTex(q)) }; for (const k in M) M[k].map.anisotropy = low ? 4 : 8; for (const k of ['ring']) M[k].side = T.DoubleSide; M.ramp.side = T.DoubleSide; signT.anisotropy = low ? 2 : 4;
+  const add = (b, m, sh, rc = true) => { if (!b.p.length) return null; const o = new T.Mesh(b.build(), m); o.castShadow = sh; o.receiveShadow = rc; all.add(o); return o; }; for (const k in M) add(R[k], M[k], false); add(B, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), true); add(TN, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }), true, false); add(TR, new T.MeshBasicMaterial({ map: M.main.map, color: '#b8ac92' }), false, false); const sm = new T.MeshBasicMaterial({ map: signT }), gn = new T.MeshBasicMaterial({ vertexColors: true }), gt = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }); add(S, sm, false, false); add(GN, gn, false, false); add(GT, gt, false, false);
+  const gl = canvas(64, 64, c => { const g = c.createRadialGradient(32, 32, 2, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,.85)'); g.addColorStop(.5, 'rgba(255,255,255,.3)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); }), pm = new T.MeshBasicMaterial({ map: tex(gl, false), color: '#ffc27a', transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), pool = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-PI / 2), pm, pools.length), X = new T.Matrix4(), E = new T.Euler(0, 0, 0, 'YXZ'), Q = new T.Quaternion(); pools.forEach(([x, y, z, h, g, r], i) => pool.setMatrixAt(i, X.compose(new T.Vector3(x, y, z), Q.setFromEuler(E.set(-g, h, 0)), new T.Vector3(r, 1, r * 1.5)))); pool.computeBoundingSphere(); pool.renderOrder = 1; all.add(pool);
+  scene.add(all); const C0 = new T.Color('#3a3d42'), C1 = new T.Color('#ffffff');
+  return { all, render(night) { pm.opacity = night * .42; pool.visible = night > .02; gn.color.copy(C0).lerp(C1, night); sm.color.setScalar(lerp(1, .78, night)); } };
 }
-const exit = (d0, IN, t) => { const [x, z, tx, tz] = at(d0 - t * LEN), o = IN * sm(t * 1.6); return [x - tz * o, H * (1 - sm((t - .3) / .7)), z + tx * o]; };
-
-const PA = { x0: -10, x1: 100, z0: ZS + 6, z1: ZS + 50 }; // 潮風パーキングエリア (南の本線の外側)
-
-// 海底トンネル: 西の本線の外側へ分かれ、海の下をくぐって本線へ戻る
-const tunnel = t => { const m = Math.min(t, 1 - t) * 300; return [-390 - 24 * sm(m / 80), H - 17 * sm((m - 30) / 115), 305 - 300 * t]; };
-export { at, exit, lift, TOTAL };
-
-export function buildExpressway(scene, getG) {
-  // 分岐の位置: 地上に下りる先が建物にかからない角度を、4方向から選ぶ
-  // 分岐 [分かれる位置, 内側への寄り]: 街の建物やコースターに重ならない場所を調べて決めた
-  const starts = [[464, 60], [972, 130], [2212, 75]];
-  const paths = [{ w: W, pts: Array.from({ length: 1401 }, (_, i) => { const [x, z] = at(i / 1400 * TOTAL); return [x, H + lift(x, z), z]; }) },
-    ...starts.map(([d0, IN]) => ({ w: RW, pts: Array.from({ length: 141 }, (_, i) => exit(d0, IN, i / 140)) })), { w: RW, tun: 1, pts: Array.from({ length: 251 }, (_, i) => tunnel(i / 250)) }];
-  // 坂が下りている街の道は、街の車が通らないようにする
-  for (const [d0, IN] of starts) for (let t = .3; t <= 1; t += .02) { const [x, y, z] = exit(d0, IN, t); if (y > 4.2) continue; for (let i = 0; i <= GN; i++) { const U = (z - grid0(0)) / P, V = (x - grid0(0)) / P, u = Math.floor(U), v = Math.floor(V), mid = q => q % 1 > .15 && q % 1 < .85; if (Math.abs(x - grid0(i)) < 11 && mid(U) && u >= 0 && u < GN) shut.add(`${i},${u},${i},${u + 1}`); if (Math.abs(z - grid0(i)) < 11 && mid(V) && v >= 0 && v < GN) shut.add(`${v},${i},${v + 1},${i}`); } }
-  const grid = new Map(), key = (i, j) => i * 4096 + j; // ます目ごとに、まわり一つ分までの道を入れておき、一度で引く
-  for (const p of paths) for (let i = 1; i < p.pts.length; i++) { const A = p.pts[i - 1], B = p.pts[i], s = { A, B, p }; const ci = Math.floor(A[0] / 16), cj = Math.floor(A[2] / 16); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const k = key(ci + a, cj + b); (grid.get(k) || grid.set(k, []).get(k)).push(s); } }
-  // (x, z) にある路面の高さ。skip は自分の道を除くとき
-  const find = (x, z, y, skip, m = 0) => { let v = null; const ci = Math.floor(x / 16), cj = Math.floor(z / 16); const L = grid.get(key(ci, cj)); if (L) for (const { A, B, p } of L) { if (p === skip) continue; const dx = B[0] - A[0], dz = B[2] - A[2], t = Math.min(1, Math.max(0, ((x - A[0]) * dx + (z - A[2]) * dz) / (dx * dx + dz * dz))); if (Math.hypot(x - A[0] - dx * t, z - A[2] - dz * t) > p.w - m) continue; const h = A[1] + (B[1] - A[1]) * t; if (y > h - 1.6 && y < h + 3 && (v === null || h > v)) v = h; } if (x > PA.x0 && x < PA.x1 && z > PA.z0 && z < PA.z1 && y > H - 1.6 && y < H + 3) v = v === null ? H : Math.max(v, H); return v; };
-  const road = [], wall = [], line = [], post = [], sign = [], glow = [];
-  const box = (list, sx, sy, sz, x, y, z, ry = 0, rx = 0) => list.push([sx, sy, sz, x, y, z, ry, rx]);
-  for (const p of paths) {
-    let run = 0;
-    for (let i = 1; i < p.pts.length; i++) {
-      const [ax, ay, az] = p.pts[i - 1], [bx, by, bz] = p.pts[i], dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz), ry = Math.atan2(dx, dz), rx = -Math.atan2(by - ay, L), x = (ax + bx) / 2, y = (ay + by) / 2, z = (az + bz) / 2, nx = dz / L, nz = -dx / L;
-      box(road, p.w * 2, .4, L + .5, x, y - (p.w === W ? .21 : .23), z, ry, rx);
-      for (const s of [-1, 1]) { const ex = x + nx * s * p.w, ez = z + nz * s * p.w; if (find(ex, ez, y, p, .3) !== null) continue; // 合流の口は壁をあける
-        box(wall, .4, 1, L + .3, ex, y + .5, ez, ry, rx); if (y > 1.2 || p.tun) { addSolid(ex - .35, ez - .35, ex + .35, ez + .35, y - 1, y + 1.4); solids[solids.length - 1].rail = 1; } }
-      run += L; if (p.w === W) { if (run % 10 < 5) box(line, .2, .02, L, x, y + .01, z, ry); }
-      box(wall, p.w * 2 + .5, .5, L + .5, x, y - .66, z, ry, rx); // 路面の下の桁
-      if (i % (p.w === W ? 18 : 14) === 0 && y > 1.5 && Math.max(Math.abs(x), Math.abs(z)) > 306) { box(post, 2, y + 7, 2, x, (y - 8) / 2, z, ry); box(post, p.w * 1.7, .8, 2.2, x, y - 1.3, z, ry); } // 海の底からのT字の橋脚
-      if (p.tun && y < 3.5) { // トンネルの壁・天井・明かり
-        box(wall, p.w * 2 + 1.4, .5, L + .4, x, y + 5.4, z, ry, rx); for (const s of [-1, 1]) box(post, .5, 5.6, L + .4, x + nx * s * (p.w + .35), y + 2.6, z + nz * s * (p.w + .35), ry, rx);
-        if (i % 4 === 0) for (const s of [-1, 1]) box(glow, .15, .25, 1.4, x + nx * s * (p.w + .05), y + 3.6, z + nz * s * (p.w + .05), ry, rx); }
-      if (p.w === W && i % 175 === 0) { for (const s of [-1, 1]) box(post, .35, 5.6, .35, x + nx * s * (p.w + .3), y + 2.8, z + nz * s * (p.w + .3), ry); box(sign, p.w * 1.4, 1.6, .2, x, y + 5.4, z, ry); } // 案内標識
-    }
-  }
-  roads.h = (x, z, y) => find(x, z, y);
-  roads.tun = (x, z, y) => y < 3 && y > -11 && x < -398 && z > 0 && z < 310; // 海面より下でも水に沈まない
-  const G = new T.BoxGeometry(), M = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), v = new T.Vector3(), sc = new T.Vector3();
-  const set = (mesh, i, sx, sy, sz, x, y, z, ry, rx = 0) => mesh.setMatrixAt(i, M.compose(v.set(x, y, z), q.setFromEuler(e.set(rx, ry, 0, 'YXZ')), sc.set(sx, sy, sz)));
-  const make = (n, color) => { const m = new T.InstancedMesh(G, new T.MeshLambertMaterial({ color }), n); m.frustumCulled = false; m.userData.hw = 1; scene.add(m); return m; };
-  // 動かない部品は色だけ変えて一つにまとめ、場所ごとに区切る。画面の外の区切りは描かれない
-  { const M1 = new T.MeshLambertMaterial({ color: '#ffffff' }), K = new Map(), c = new T.Color(); for (const [list, color] of [[road, '#43474f'], [wall, '#b9bec6'], [line, '#f4f1e4'], [post, '#7d828c'], [sign, '#1f7a4d']]) for (const b of list) { const k = Math.floor(b[3] / 130) + ',' + Math.floor(b[5] / 130); (K.get(k) || K.set(k, []).get(k)).push([b, color]); }
-    for (const L of K.values()) { const m = new T.InstancedMesh(G, M1, L.length); L.forEach(([b, color], i) => { set(m, i, ...b); m.setColorAt(i, c.set(color)); }); m.computeBoundingSphere(); m.userData.hw = 1; m.matrixAutoUpdate = false; scene.add(m); } }
-  const lm = new T.InstancedMesh(G, new T.MeshBasicMaterial({ color: '#ffb347' }), glow.length); lm.userData.hw = 1; glow.forEach((b, i) => set(lm, i, ...b)); lm.computeBoundingSphere(); scene.add(lm);
-  // 走る車 (左側通行: 外側の車線と内側の車線で向きが逆)
-  const N = 24, body = make(N, '#ffffff'), cab = make(N, '#26313f'), C = new T.Color(), colors = ['#d8432f', '#f0ead8', '#2d6fb0', '#ffd23f', '#3a8a5a', '#c9ccd4'];
-  for (let i = 0; i < N; i++) body.setColorAt(i, C.set(colors[i % colors.length]));
-  body.onBeforeRender = () => { const t = performance.now() / 1000; for (let i = 0; i < N; i++) { const d = i % 2 ? -1 : 1, [px, pz, tx, tz] = at(i * TOTAL * .618 + d * t * (d > 0 ? 17 : 20)), x = px + tz * d * 3.5, z = pz - tx * d * 3.5, h = Math.atan2(d * tx, d * tz); set(body, i, 2, .7, 4.2, x, H + lift(x, z) + .65, z, h); set(cab, i, 1.8, .6, 2, x, H + lift(x, z) + 1.3, z, h); } body.instanceMatrix.needsUpdate = cab.instanceMatrix.needsUpdate = true; };
-  race(scene, getG, make, set);
-  parking(scene, getG, make, set);
-}
-
-// 首都高レース: ゲートの近くでボタンを押すと、並んで 3・2・1 のあと出走。1周してライバル3台と競う
-function race(scene, getG, make, set) {
-  const GZ = 150, XE = 350, START = 188 + GZ;
-  const pts = Array.from({ length: 800 }, (_, i) => at(i / 800 * TOTAL));
-  const where = (x, z) => { let b = 0, bd = 1e9; pts.forEach((p, i) => { const d = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (d < bd) { bd = d; b = i; } }); return b / 800 * TOTAL; };
-  const gate = make(8, '#f4f1e4'), flag = make(6, '#17222b');
-  [-1, 1].forEach((s, i) => set(gate, i, .5, 6, .5, XE + s * 7.6, H + 3, GZ, 0));
-  for (let i = 0; i < 6; i++) { set(gate, i + 2, 1.25, .6, .25, XE - 6.25 + i * 2.5, H + 6.2 - (i % 2) * .6, GZ, 0); set(flag, i, 1.25, .6, .25, XE - 6.25 + i * 2.5, H + 5.6 + (i % 2) * .6, GZ, 0); }
-  const R = [['#d8432f', 'アカエイ', 29], ['#2d6fb0', 'アオザメ', 32], ['#ffd23f', 'キハダ', 35]].map(([c, name, v], i) => ({ name, v, off: (i - 1) * 3.6, body: make(1, c), top: make(1, '#26313f') }));
-  const hud = document.createElement('div');
-  hud.style.cssText = 'position:fixed;top:22%;left:50%;transform:translateX(-50%);z-index:5;pointer-events:none;white-space:pre;text-align:center;color:#fff;font-weight:bold;font-size:18px;text-shadow:0 2px 6px #000';
-  document.body.append(hud);
-  const btn = document.createElement('button');
-  btn.textContent = '首都高レースに挑戦'; btn.style.cssText = 'position:fixed;top:38%;left:50%;transform:translateX(-50%);z-index:6;font-size:18px;font-weight:bold;padding:12px 24px;border-radius:12px;border:0;background:#ffd23f;color:#17222b;display:none';
-  btn.onclick = () => { const G = getG(), c = G.player.car; if (!c) return; if (G.story.cur) return G.ui.toast('仕事の途中だ。終わってからにしよう'); if (G.level) return G.ui.toast('警戒が解けてからにしよう'); run = { t: 0, me: 0, d: START, off: 0, wait: 3 }; R.forEach(r => r.s = 0); c.x = XE + 3.5; c.z = GZ; c.y = H; c.h = G.camYaw = 0; c.v = 0; hud.textContent = ''; };
-  document.body.append(btn);
-  let run = null, last = performance.now(), cool = 0;
-  const fmt = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`;
-  const stop = (a, b) => { run = null; hud.textContent = ''; cool = 8; getG().ui.banner(a, b); };
-  gate.onBeforeRender = () => {
-    const g = getG(), now = performance.now(), dt = g.state === 'play' ? Math.min((now - last) / 1000, .1) : 0; last = now;
-    hud.style.display = g.state === 'play' ? '' : 'none';
-    const p = g.player, c = p?.car, on = c && c.y > H - 2 && c.y < H + 14;
-    const d = on ? where(c.x, c.z) : 0;
-    cool -= dt;
-    btn.style.display = !run && cool <= 0 && g.state === 'play' && on && Math.abs(c.x - XE) < 8 && Math.abs(c.z - GZ) < 30 ? '' : 'none';
-    if (run?.wait > 0) {
-      const n = Math.ceil(run.wait); run.wait -= dt;
-      if (c) { c.x = XE + 3.5; c.z = GZ; c.v = 0; }
-      hud.textContent = String(n); if (run.wait <= 0) g.ui.banner('GO!', '首都高を1周');
-    } else if (run) {
-      run.t += dt; run.off = on ? 0 : run.off + dt;
-      if (on) { let m = d - run.d; if (m > TOTAL / 2) m -= TOTAL; if (m < -TOTAL / 2) m += TOTAL; run.me += m; run.d = d; }
-      R.forEach(r => r.s = Math.min(TOTAL, r.s + r.v * (1 + Math.sin(run.t * .4 + r.v) * .08) * dt));
-      const rank = 1 + R.filter(r => r.s > run.me).length;
-      if (run.off > 4 || !c) stop('レース中止', 'コースを外れた');
-      else if (run.me >= TOTAL - 4) {
-        const best = g.save.hwBest, t = run.t, prize = [3000, 1500, 500, 0][rank - 1];
-        if (!best || t < best) g.save.hwBest = t; g.save.money += prize; g.store();
-        stop(`${rank}位でゴール!`, `${fmt(t)} ・ ${!best || t < best ? '新記録' : 'ベスト ' + fmt(best)} ・ 賞金 ¥${prize}`);
-      } else hud.textContent = `首都高レース ${rank}位/4台\n${fmt(run.t)}　残り ${Math.max(0, Math.round(TOTAL - run.me))}m`;
-    }
-    for (const r of R) {
-      const [x, zz, tx, tz] = at(START + (run ? r.s : 0)), px = x + tz * r.off, pz = zz - tx * r.off, h = Math.atan2(tx, tz), k = run ? 1 : 0;
-      set(r.body, 0, 2 * k, .7 * k, 4.4 * k, px, H + lift(px, pz) + .65, pz, h); set(r.top, 0, 1.8 * k, .55 * k, 1.9 * k, px, H + lift(px, pz) + 1.25, pz, h);
-      r.body.instanceMatrix.needsUpdate = r.top.instanceMatrix.needsUpdate = true;
-    }
-  };
-}
-
-function parking(scene, getG, make, set) {
-  const { x0, x1, z0, z1 } = PA, cx = (x0 + x1) / 2, W0 = x1 - x0, floor = make(1, '#4a4f58'), white = make(26, '#f4f1e4'), rail = make(7, '#b9bec6'), shop = make(1, '#efe3c8'), roof = make(1, '#1f9aa3'), wood = make(8, '#8a6242');
-  set(floor, 0, W0, .5, z1 - ZS - W + .2, cx, H - .28, (ZS + W + z1) / 2, 0);
-  for (let i = 0; i < 13; i++) set(white, i, .18, .02, 6, x0 + 14 + i * 4, H + .01, z0 + 12, 0);
-  for (let i = 0; i < 13; i++) set(white, i + 13, 1.6, .02, .3, x0 + 8 + i * 8, H + .01, z0 + 2, 0);
-  const wall = (i, ax, az, bx, bz) => { set(rail, i, bx - ax + .4, 1, bz - az + .4, (ax + bx) / 2, H + .5, (az + bz) / 2, 0); addSolid(ax - .3, az - .3, bx + .3, bz + .3, H - .5, H + 1.4); solids[solids.length - 1].rail = 1; };
-  wall(0, x0, z1, x1, z1); wall(1, x0, z0 + 1.5, x0, z1); wall(2, x1, z0 + 1.5, x1, z1);
-  set(shop, 0, 24, 4, 9, cx, H + 2, z1 - 6, 0); set(roof, 0, 26, .6, 11, cx, H + 4.3, z1 - 6.5, 0);
-  addSolid(cx - 12, z1 - 10.5, cx + 12, z1 - 1.5, H - .5, H + 4); solids[solids.length - 1].rail = 1;
-  for (let i = 0; i < 4; i++) { const x = x0 + 8 + (i % 2) * 7, z = z1 - 8 + (i > 1 ? 4 : 0); set(wood, i * 2, 3, .15, .8, x, H + .55, z, 0); set(wood, i * 2 + 1, 2.6, .5, .15, x, H + .25, z, 0); }
-  for (let i = 3; i < 7; i++) set(rail, i, .25, 3, .25, x1 - 8 - (i - 3) * 3, H + 1.5, z1 - 3, 0);
-  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const k = cv.getContext('2d'); k.fillStyle = '#1f7a4d'; k.fillRect(0, 0, 512, 128); k.fillStyle = '#fff'; k.font = 'bold 72px sans-serif'; k.textAlign = 'center'; k.fillText('P 潮風PA', 256, 90);
-  const sign = new T.Mesh(new T.PlaneGeometry(12, 3), new T.MeshBasicMaterial({ map: new T.CanvasTexture(cv), side: T.DoubleSide })); sign.position.set(cx, H + 6.2, z1 - 12); sign.userData.hw = 1; scene.add(sign);
-  const bar = document.createElement('div'); bar.style.cssText = 'position:fixed;top:36%;left:12px;z-index:6;display:none;flex-direction:column;gap:8px'; document.body.append(bar);
-  const item = (label, yen, act) => { const b = document.createElement('button'); b.textContent = yen ? `${label} ¥${yen}` : label; b.style.cssText = 'font-size:16px;font-weight:bold;padding:10px 14px;border-radius:10px;border:0;background:#f7eeda;color:#17222b'; b.onclick = () => { const g = getG(); if (g.save.money < yen) return g.ui.toast('お金が足りない'); const msg = act(g, g.player); if (msg === false) return; g.save.money -= yen; g.store(); if (msg) g.ui.toast(msg); }; bar.append(b); };
-  item('ベンチで休憩', 0, (g, p) => { p.hp = Math.max(p.hp, 100); return 'ひと休みして体力が回復した'; });
-  item('浜焼き弁当', 600, (g, p) => { p.hp = Math.max(p.hp, 100); g.save.walk = (g.save.walk || 0) + 300; return 'おいしい! 体力回復・足腰の経験アップ'; });
-  item('車の修理', 500, (g, p) => { if (!p.car) { g.ui.toast('車に乗って利用しよう'); return false; } p.car.hp = 100; return '車が直った'; });
-  item('車の改造', 0, (g, p) => { if (!p.car) { g.ui.toast('車に乗って利用しよう'); return false; } g.tune.open(p.car); return ''; });
-  floor.onBeforeRender = () => {};
-  white.onBeforeRender = () => { const g = getG(), p = g.player, a = p?.car || p; bar.style.display = g.state === 'play' && a && a.y > H - 2 && a.x > x0 && a.x < x1 && a.z > z0 && a.z < z1 ? 'flex' : 'none'; };
-  // 地図を開かなくても気づけるように、近づいたら一度だけ知らせる
-  let told = false; const near = white.onBeforeRender; white.onBeforeRender = () => { near(); const g = getG(), a = g.player?.car; if (!told && a && a.y > H - 2 && Math.abs(a.z - ZS) < 8 && a.x > x1 && a.x < x1 + 90) { told = true; g.ui.toast('まもなく左に 潮風PA'); } if (a && a.x < x0 - 100) told = false; };
+/* ---------- 潮風PA: 駐車場、建物、展望の広場 ---------- */
+export const SHOP = { x0: -112, x1: -40, z0: 585, z1: 598, H: 5 }, PIT = { x: -33, z: 588 }, DESK2 = { x: -117, z: 583 }, BENCH = [[-141, 596], [-134, 596], [-127, 596]], BAYS = [{ x: -128, z: 556, n: 26, h: 0 }, { x: -128, z: 561.6, n: 26, h: PI }, { x: 2, z: 556, n: 12, h: 0 }, { x: 2, z: 561.6, n: 12, h: PI }];
+function pa({ B, GN, GT, R, S, board, post, edge, block, tree, bush, rnd, pools }) {
+  const { x0, x1, z0, z1 } = PA, H = HUBS[3], y = LOW, inH = (x, z) => Math.hypot(x - H.x, z - H.z) < RING.R; for (let x = x0; x < x1; x += 10) for (let z = z0; z < z1; z += 10) { const a = Math.min(x1, x + 10), b = Math.min(z1, z + 10); R.lot.quad([x, y - .02, b], [a, y - .02, b], [a, y - .02, z], [x, y - .02, z], '#fff', [0, 0, (a - x) / 5, 0, (a - x) / 5, (b - z) / 5, 0, (b - z) / 5]); }
+  for (let x = x0; x < x1; x += 5) { edge(x, z1, x + 5, z1, 0, 1, true); if (!inH(x, z0) || !inH(x + 5, z0)) { if (!inH(x + 2.5, z0 + 1)) edge(x, z0, x + 5, z0, 0, -1, true); } } for (let z = z0; z < z1 - 1; z += 4.625) { edge(x0, z, x0, z + 4.625, -1, 0, true); edge(x1, z, x1, z + 4.625, 1, 0, true); } for (let k = 0; k < 90; k++) { const r = 1 + rnd() * 6; k % 3 ? block(x0 + rnd() * (x1 - x0), y - r + .2, z1 + r + 1) : block(k % 2 ? x1 + r + 1 : x0 - r - 1, y - r + .2, z0 + rnd() * (z1 - z0)); }
+  // 駐車ます
+  for (const b of BAYS) { const w = b.n * 2.8, a = b.z, c = b.z + 5.6; R.bay.quad([b.x, y, b.h ? a : c], [b.x + w, y, b.h ? a : c], [b.x + w, y, b.h ? c : a], [b.x, y, b.h ? c : a], '#fff', b.h ? [0, 1, b.n, 1, b.n, 0, 0, 0] : [0, 1, b.n, 1, b.n, 0, 0, 0]); }
+  for (const [x, w] of [[-128, 72.8], [2, 33.6]]) { B.box(x, y, 561.35, x + w, y + .14, 561.85, W1, 0, 'fbrlt'); for (const e of [0, 1]) { const X = x + e * w, s = e ? 1 : -1; B.box(Math.min(X, X + s * 3), y, 556.2, Math.max(X, X + s * 3), y + .16, 567, '#7ea35a', 0, 'fbrlt'); for (const z of [558.5, 562, 565]) bush(X + s * 1.5, y, z, .8); tree(X + s * 1.5, y, 560.2, .9); } }
+  const arrowP = (x, z, h) => { const c = Math.cos(h), s = Math.sin(h), P = (l, f) => [x + c * l + s * f, y + .015, z - s * l + c * f]; B.quad(P(.15, -1.6), P(-.15, -1.6), P(-.15, .6), P(.15, .6), '#eef0ec'); B.quad(P(.55, .6), P(0, 1.7), P(0, 1.7), P(-.55, .6), '#eef0ec'); }; for (const [x, z, h] of [[-92, 551, -PI / 2], [-28, 551, PI / 2], [-110, 573, PI / 2], [-60, 573, PI / 2], [0, 573, PI / 2], [20, 551, PI / 2]]) arrowP(x, z, h);
+  // 本館: 波の形の屋根と、ガラスの正面
+  const { x0: a, x1: b, z0: c, z1: d, H: h } = SHOP; B.box(a, y, c, b, y + .18, d, '#c9c3b4'); B.box(a, y + .18, c + 3, b, y + h, d, '#efe8d8'); addSolid(a, c + 3, b, d, -1, y + h); for (let k = 0; k < 24; k++) { const u = a + (b - a) * k / 24, v = a + (b - a) * (k + 1) / 24, f = x => y + h + .6 + Math.sin((x - a) / (b - a) * PI * 4) * .55 + Math.sin((x - a) / (b - a) * PI) * 1.2; B.quad([u, f(u), c - 2.2], [v, f(v), c - 2.2], [v, f(v) + .5, d + 1], [u, f(u) + .5, d + 1], k % 2 ? '#1f9aa3' : '#1c8f98'); B.quad([u, f(u) - .35, c - 2.2], [v, f(v) - .35, c - 2.2], [v, f(v), c - 2.2], [u, f(u), c - 2.2], '#f4f2ea'); B.quad([u, f(u) - .35, c - 2.2], [v, f(v) - .35, c - 2.2], [v, f(v) + .15, d + 1], [u, f(u) + .15, d + 1], '#d9cfb8'); B.quad([u, y + h - .1, c + 3], [v, y + h - .1, c + 3], [v, f(v), c + 3], [u, f(u), c + 3], '#efe8d8'); } for (let k = 0; k <= 8; k++) { const x = a + .6 + (b - a - 1.2) * k / 8; B.box(x - .16, y, c - 1.2, x + .16, y + h + .8, c - .88, '#f4f2ea', 0, 'fbrl'); addSolid(x - .16, c - 1.2, x + .16, c - .88, -1, y + h); }
+  const shop = (u, v, k, glow, col) => { const m = (u + v) / 2; GN.box(u + .5, y + .9, c + 2.9, v - .5, y + 2.9, c + 2.96, glow, 0, 'b'); B.box(u + .3, y + .18, c + 2.5, v - .3, y + 1.15, c + 2.94, col, 0, 'fbrlt'); addSolid(u + .3, c + 2.5, v - .3, c + 3, -1, y + 1.15); for (let x = u + .5; x <= v - .4; x += (v - u - 1) / 4) B.box(x - .05, y + 1.15, c + 2.82, x + .05, y + 3, c + 2.95, '#f4f2ea'); board(k, m, y + 3.95, c + 2.86, 0, Math.min(7.6, v - u - 1), 1.7, 0); };
+  shop(a + 1, a + 21, 's1', '#ffd9a0', '#8a4a32'); shop(a + 23, a + 47, 's2', '#fff0d0', '#3b6076'); shop(b - 23, b - 11, 's4', '#e8f4ff', '#d8d4c8');
+  for (let k = 0; k < 5; k++) { const x = b - 9.4 + k * 1.75; B.box(x, y + .18, c + 1.9, x + 1.1, y + 2.1, c + 2.8, [RED, '#f4f2ea', TEAL, '#23506a', '#f2b632'][k], 0, 'fbrlt'); GT.box(x + .1, y + .9, c + 1.86, x + 1, y + 1.9, c + 1.9, ['#fff3d8', '#d8f4ff', '#f4ffe0', '#ffe8e0', '#f0f4ff'][k], 0, 'b'); } addSolid(b - 9.5, c + 1.9, b - .6, c + 2.9, -1, y + 2.1);
+  board('pa', -76, y + h + 4.2, c - 1, 0, 12, 4.7); for (const e of [-4.5, 4.5]) B.box(-76 + e - .15, y + h, c - .9, -76 + e + .15, y + h + 2.2, c - .6, '#8f979c');
+  // 浜焼きの屋台の道具と、長いす
+  for (let k = 0; k < 5; k++) { const x = a + 3 + k * 3.6, z = c - 3.6; B.box(x, y + .66, z - .4, x + 1.8, y + .74, z + .4, '#a87a4a'); for (const e of [.15, 1.55]) B.box(x + e, y, z - .1, x + e + .1, y + .66, z + .1, '#7a5636', 0, 'fbrl'); for (const e of [-.85, .7]) { B.box(x, y + .38, z + e, x + 1.8, y + .44, z + e + .28, '#a87a4a'); } addSolid(x, z - .5, x + 1.8, z + .5, -1, y + .8); }
+  // ピット: 修理と改造
+  { const X = PIT.x - 7, Z = 584; B.box(X, y, Z + 9, X + 15, y + 5, Z + 9.4, '#dfe1e0'); B.box(X, y, Z, X + .4, y + 5, Z + 9, '#dfe1e0'); B.box(X + 14.6, y, Z, X + 15, y + 5, Z + 9, '#dfe1e0'); B.box(X - .4, y + 5, Z - 1.6, X + 15.4, y + 5.5, Z + 9.8, '#2a2d33'); addSolid(X, Z + 9, X + 15, Z + 9.4, -1, y + 5); addSolid(X, Z, X + .4, Z + 9, -1, y + 5); addSolid(X + 14.6, Z, X + 15, Z + 9, -1, y + 5); for (const e of [3.9, 11]) { B.box(X + e - 1.5, y + .01, Z + 1, X + e + 1.5, y + .05, Z + 7, '#f2b632', 0, 'ftb'); GN.box(X + e - 1.6, y + 4.85, Z + 2, X + e + 1.6, y + 4.95, Z + 6, '#eaf6ff', 0, 'd'); } for (let k = 0; k < 4; k++) B.geo(new T.CylinderGeometry(.42, .42, .3, 12), '#23262b', X + 1.3, y + .15 + k * .3, Z + 8); B.box(X + 12.6, y, Z + 7.6, X + 14.4, y + 1.1, Z + 8.8, RED); board('s3', X + 7.5, y + 4.15, Z - 1.64, 0, 8.4, 1.5, 0); B.box(X, y + 3.3, Z - 1.6, X + 15, y + 5, Z - 1.5, '#2a2d33'); }
+  // 環状一番勝負の受付
+  { const { x, z } = DESK2; for (const e of [-1.9, 1.9]) post(x + e, y, y + 3.5, z, .09, RED); board('s5', x, y + 2.6, z - .1, 0, 3.9, 1.52, 0); B.box(x - 1.95, y + 1.8, z - .06, x + 1.95, y + 3.4, z + .06, '#17191d'); B.box(x - 1.2, y, z - .9, x + 1.2, y + 1, z - .3, '#23262e'); for (let k = 0; k < 12; k++) for (let j = 0; j < 2; j++) B.box(x - 1.2 + k * .2, y + .7 + j * .14, z - .92, x - 1 + k * .2, y + .84 + j * .14, z - .9, (k + j) & 1 ? '#f4efe4' : '#17191d', 0, 'b'); addSolid(x - 1.95, z - .95, x + 1.95, z + .1, -1, y + 3.4); }
+  // 展望の広場: 板張り、ベンチ、望遠鏡、旗
+  for (let k = 0; k < 15; k++) B.box(-147 + k * 2, y, 588, -147.1 + k * 2 + 2, y + .12, 604.4, k % 2 ? '#b0845a' : '#a67b52', 0, 'ftbrl'); for (const [x, z] of BENCH) { B.box(x - 1.1, y + .5, z - .25, x + 1.1, y + .58, z + .25, '#8a5f3c'); B.box(x - 1.1, y + .62, z - .32, x + 1.1, y + 1.05, z - .26, '#8a5f3c'); for (const e of [-.9, .8]) B.box(x + e, y + .1, z - .2, x + e + .1, y + .5, z + .2, '#5d6468'); addSolid(x - 1.1, z - .3, x + 1.1, z + .25, -1, y + 1); } for (const x of [-144, -124]) { B.geo(new T.CylinderGeometry(.06, .1, 1.2, 8), '#5d6468', x, y + .7, 603); B.geo(new T.CylinderGeometry(.12, .16, .7, 8).rotateX(PI / 2 - .12), '#e9ecec', x, y + 1.4, 603); } for (let k = 0; k < 6; k++) { const x = -148.6, z = 540 + k * 8; post(x, y, y + 6.4, z, .05, '#dfe3e4'); B.quad([x, y + 5, z], [x, y + 5, z + 1.9], [x, y + 6.3, z + 1.9], [x, y + 6.3, z], [TEAL, '#f4f2ea', RED, '#f2b632', TEAL, '#f4f2ea'][k]); }
+  for (let k = 0; k < 9; k++) { const x = 20 + (k % 5) * 4.4, z = 580 + (k / 5 | 0) * 14 + rnd() * 4; tree(x, y, z, 1 + rnd() * .4); } B.box(16, y, 576, 39.4, y + .18, 605.4, '#86a860', 0, 'fbrlt');
+  for (const [x, z] of [[-120, 548], [-90, 571], [-60, 548.6], [-30, 571], [10, 548], [30, 571], [-132, 571], [-132, 586]]) { post(x, y, y + 7.4, z, .1); GN.box(x - .7, y + 7.4, z - .25, x + .7, y + 7.55, z + .25, '#fff1d4'); pools.push([x, y + .05, z, 0, 0, 24]); } pools.push([-96, y + .22, 582, PI / 2, 0, 15], [-62, y + .22, 582, PI / 2, 0, 15]);
 }

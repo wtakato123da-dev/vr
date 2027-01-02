@@ -30,7 +30,7 @@ export const ramps = [
   { x: -90, z: 301, dir: Math.PI / 2, len: 13, w: 6, h: 2.8 },
   { x: 150, z: -301, dir: -Math.PI / 2, len: 13, w: 6, h: 2.8 },
 ];
-export const roads = { h: null, tun: () => false }; // 高速道路 (expressway.js)
+export const roads = { h: null, wall: null, tun: () => false }; // 湾岸大環状線 (hwy.js): 路面の高さ、壁、海底トンネル
 export const INDOOR = 2000; // これより東は店の中
 export const ISL = { x0: 560, x1: 1200, z0: -290, z1: 290 }; // 東の沖の島 (island.js)
 export const CAMP = { x0: 560, x1: 1200, z0: -1060, z1: -470 }; // その北の黒鉄島 (camp.js)
@@ -79,10 +79,9 @@ const EMPTY = [];
 export const near = (x, z) => grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) || EMPTY;
 // 円を箱から押し出す。戻り値は最後に当たった法線
 export function pushOut(p, r, y, out) {
-  let hit = null;
+  let hit = roads.wall?.(p, r, y, out) ? out : null;
   for (const ox of [-r, r]) for (const oz of [-r, r]) for (const s of near(p.x + ox, p.z + oz)) {
     if (y + 1 < s.y0 || y + .3 > s.y1) continue;
-    if (!s.rail && y > 4 && roads.h && roads.h(p.x, p.z, y) !== null) continue; // 高速の上はビルを抜ける
     const cx = clamp(p.x, s.x0, s.x1), cz = clamp(p.z, s.z0, s.z1);
     let dx = p.x - cx, dz = p.z - cz; const d = Math.hypot(dx, dz);
     if (d >= r) continue;
@@ -470,7 +469,7 @@ export function buildSky(scene, low) {
     fragmentShader: `uniform vec3 top,hor,sun,sunC;uniform float night,time,tide;varying vec3 w;${noise}
     float wv(vec2 p){return fb(p*.16+time*vec2(.09,.05))*1.3+fb(p*.5-time*vec2(.12,.17))*.5;}
     void main(){vec2 e=max(abs(w.xz)-${EDGE}.,0.);float s=length(e);float g=-min(s/60.,1.)*7.;if(w.x>430.){vec2 i=max(max(vec2(560.,-290.)-w.xz,w.xz-vec2(1200.,290.)),0.);float q=length(i);if(q<=0.)discard;g=max(g,-min(q/60.,1.)*7.);}if(w.x<-430.){vec2 i=max(max(vec2(-1780.,-460.)-w.xz,w.xz-vec2(-580.,460.)),0.);float q=length(i);if(q<=0.)discard;g=max(g,-min(q/60.,1.)*7.);}bool can=w.x>${CANAL.x0}.&&w.x<${CANAL.x1}.;if(can)g=min(g,-4.);
-    if(s<=0.&&!can)discard;float dep=tide-g;if(dep<=0.)discard;
+    if(s<=0.&&!can||abs(w.x+462.)<10.3&&abs(abs(w.z)-192.)<108.)discard;float dep=tide-g;if(dep<=0.)discard;
     vec3 V=cameraPosition-w;float D=length(V);V/=D;float k=1./(1.+D*.012);float a=wv(w.xz),b=wv(w.xz+vec2(.6,0.)),c=wv(w.xz+vec2(0.,.6));
     vec3 n=normalize(vec3((a-b)*k*1.1,1.,(a-c)*k*1.1));float f=.04+.96*pow(1.-max(dot(n,V),0.),4.);vec3 r=reflect(-V,n);
     float lit=mix(1.,.16,night);vec3 deep=vec3(.01,.16,.2)*lit,sh=vec3(.08,.42,.4)*lit;vec3 col=mix(sh,deep,smoothstep(0.,5.,dep));

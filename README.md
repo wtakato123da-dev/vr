@@ -56,14 +56,14 @@ npm start        # http://localhost:8080 (Node.js だけで動く。インスト
 - `src/flock.js` 新しい十機種 (曲技機、グライダー、熱気球、垂直離着陸機、飛行艇、超音速機、ステルス機、輸送機、大型ヘリ、背負いロケット) の形と動き、風と上昇気流、落とし物とつり荷 / `src/skyjobs.js` 「翼の章」の仕事と飛行クラブの種目、できばえの採点 / `src/skyclub.js` 飛行クラブの受付 (階級、日誌、図鑑) / `src/skytale.js` 「父の航路」の場面
 - `src/alps.js` 西の沖の雪山「白嶺岳」の地形、四つのコース、ゴンドラ、ふもとの村 / `src/slope.js` 滑りと跳び技、記録、ほかの滑走者 / `src/snowjobs.js` 雪の依頼 / `src/snowcup.js` 雪の大会 (スロープスタイル、ビッグエア、雪合戦レース、技くらべ)
 - `src/dune.js` 北の砂漠「砂潮ヶ原」の地形・道・大橋 / `src/oasis.js` その建物 (月ノ井の町、三つの拠点、鉄砂砦、神殿、鉱山) / `src/sandlife.js` 砂嵐と住人
-- `src/race.js` レースの十五コース (うち三つは土地をまたぐ長い道)、対戦・一騎打ち・杯・タイムアタック、道の読み上げ。`COURSES` に足すと増やせる
+- `src/race.js` レースの十六コース (うち三つは土地をまたぐ長い道)、対戦・一騎打ち・杯・タイムアタック、道の読み上げ。`COURSES` に足すと増やせる
 - `src/ruin.js` 地下遺跡「潮の神殿」の八つの罠と石板 / `src/cart.js` 鉱山のトロッコ (追撃、四台レース、計時)
 - `src/war.js` 拠点の旗を取り返す紛争制圧、狙撃手カゲロウ、鉄砂砦、首領シャクドウ / `src/dunetale.js` 砂の章「乾いた海の心臓」の台本
 - `src/hydro.js` 本編のあとの水の力 (変身、六つの技と段、合わせ技、評判) / `src/aqua.js` 水の見た目 / `src/kuromaku.js` 仲間のヒーローと「黒幕座」のヴィラン / `src/patrol.js` 街の事件とヒーロー編の仕掛け / `src/herotale.js` ヒーロー編の台本 (第1〜6話)
 - `src/amano.js` 空の上の海「天ノ海」の地形と建物 / `src/skylife.js` その行き来、住人、波乗り輪くぐり / `src/ryu.js` 水の竜アマリュウ / `src/kuromaku2.js` 後編のヴィラン / `src/amatale.js` ヒーロー編 後編の台本 (第7〜12話) / `src/kotoba.js` 「ことばの出前」八つの短い物語
 - `src/ehon.js` 紙細工の国「アルトコロ王国」の地形 / `src/kuni.js` その行き来、住人、宿屋と道具屋、異世界編の進行 / `src/ken.js` 剣と魔法、レベル / `src/mamono.js` 紙の魔物と宝箱 / `src/tenten.js` 四点王と魔王 / `src/isekaitale.js` 異世界編 前編の台本 / `src/isekaitale2.js` 後編の台本 / `src/uchikiri.js` 終わらせ屋ウチキリ / `src/yohaku.js` 余白の世界の鉛筆画
 - `src/tsubasa.js` 水の翼 (飛びかた、急降下、空の輪くぐり三コース、ボツ鳥と大きな「お蔵入り」) / `src/tsubasatale.js` その台本 (前後編)
-- `src/expressway.js` 湾岸環状線 (海上の高速道路、三つの出口、海底トンネル、潮風PA、首都高レース) / `src/medal.js` 立体の大型メダル台「潮騒コンボ」(カメラ、操作、抽選盤、大羅針盤の舞台) / `src/medalcore.js` その中身 (メダルと玉の物理、スロット、大漁タイム、航海記、五色の玉、ビンゴ、JP。描画なしでも動く) / `src/medallcd.js` 液晶と看板の絵 / `src/medalshow.js` 液晶の物語 (航海記の七章、大物リーチ、継続バトル、大羅針盤の賞) / `src/sex.js` 主人公の性別と呼ばれ方
+- `src/hwy.js` 湾岸大環状線の形 (一周約5kmの道すじ、四つの出入口の島、七本の連絡路、路面の高さと壁、道案内) / `src/expressway.js` その見た目 (路面、橋脚、標識、海底トンネル、潮風PA) / `src/hwylife.js` 左側を走り追い越しもする本物の車と、潮風PAの人 / `src/medal.js` 立体の大型メダル台「潮騒コンボ」(カメラ、操作、抽選盤、大羅針盤の舞台) / `src/medalcore.js` その中身 (メダルと玉の物理、スロット、大漁タイム、航海記、五色の玉、ビンゴ、JP。描画なしでも動く) / `src/medallcd.js` 液晶と看板の絵 / `src/medalshow.js` 液晶の物語 (航海記の七章、大物リーチ、継続バトル、大羅針盤の賞) / `src/sex.js` 主人公の性別と呼ばれ方
 - `src/guide.js` 次の仕事と目的地の案内
 - `src/travel.js` ファストトラベルの行き先と移動
 - `src/tv.js` テレビ局の番組 (クイズ、大追跡、玉合戦、ランキング)、`src/tvset.js` 建物とセット、`src/quizbook.js` クイズの問題
