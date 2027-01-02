@@ -55,7 +55,7 @@ export function deckY(x, z, y) {
   return v; }
 export const roadY = (x, z, y) => { const k = key(x, z); if (k < 0 || !cell[k] && !land[k]) return null; const v = deckY(x, z, y); return v === null ? pad(x, z, y) : v; };
 function pad(x, z, y) { // 人工の島は、海から登れる地面
-  if (y < LOW + UP) { let m = 99; for (const H of HUBS) { const d = Math.hypot(x - H.x, z - H.z); if (d < RING.r) return LOW + .22; m = Math.min(m, d - RING.R); } m = Math.min(m, Math.hypot(Math.max(PA.x0 - x, x - PA.x1, 0), Math.max(PA.z0 - z, z - PA.z1, 0))); if (m < 1.2) return LOW; if (m < 7) return LOW - (m - 1.2); /* ふちは消波ブロックの斜面 */ } const q = Math.abs(z); if (q > TUN.z0 && q < TUN.z1 && Math.abs(x - TUN.x) < TUN.wide && y < TUN.top + UP && y > TUN.top - 9 && (q < TUN.roof || Math.abs(x - TUN.x) > TUN.w)) return TUN.top; return null; }
+  if (y < LOW + UP) { let m = 99; for (const H of HUBS) { const d = Math.hypot(x - H.x, z - H.z); if (d < RING.r) return LOW + .22; m = Math.min(m, d - RING.R); } m = Math.min(m, Math.hypot(Math.max(PA.x0 - x, x - PA.x1, 0), Math.max(PA.z0 - z, z - PA.z1, 0))); if (m < 1.2) return z > 585 && z < 588 && x > -112 && x < -40 ? LOW + .18 : LOW; /* 店の前は一段高い */ if (m < 7) return LOW - (m - 1.2); /* ふちは消波ブロックの斜面 */ } const q = Math.abs(z); if (q > TUN.z0 && q < TUN.z1 && Math.abs(x - TUN.x) < TUN.wide && y < TUN.top + UP && y > TUN.top - 9 && (q < TUN.roof || Math.abs(x - TUN.x) > TUN.w)) return TUN.top; return null; }
 /* ---------- 壁: 走れる所を全部合わせた形から、はみ出した分だけ押し返す ---------- */
 const W = { d: 0, x: 0, z: 0 };
 export function wall(p, r, y, out) {
